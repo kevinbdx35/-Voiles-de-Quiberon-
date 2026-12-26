@@ -7,9 +7,10 @@ import { approach, dampAngle, headingOf, makeRng } from './util.js';
 
 const WALKERS = 7;
 const PUPILS = 10;
+const TOTAL = WALKERS + PUPILS + 1; // le dernier : l'homme au manteau bleu et au sac à dos jaune
 const ENDS = [-150, 170]; // bout nord et bout sud de la promenade
 
-/** Personnage de 1,75 m tourné vers −z. `aPart` : jambe ou bras (signe = côté) ; `aTint` : tissu teint par personne. */
+/** Personnage de 1,75 m tourné vers −z. `aPart` : jambe ou bras (signe = côté) ; `aTint` : 1 tissu teint par personne, 2 sac à dos, 3 manteau long. */
 function personGeometry() {
   const parts = [];
   const part = (build, limb = 0, tint = 0) => {
@@ -27,6 +28,16 @@ function personGeometry() {
     part((b) => { b.rod([s * 0.09, 0.05, 0], [s * 0.09, 0.92, 0], 0.062, '#2b3947', 0.08, 7); b.add(new THREE.BoxGeometry(0.09, 0.07, 0.23), '#3a3330', { pos: [s * 0.09, 0.035, -0.04] }); }, s);
     part((b) => b.rod([s * 0.23, 0.86, -0.02], [s * 0.19, 1.4, 0], 0.04, '#ffffff', 0.052, 6), s * 2, 1);
   }
+  // Manteau long et sac à dos, montrés seulement sur qui les porte.
+  part((b) => { b.rod([0, 0.6, 0], [0, 1.12, 0], 0.225, '#ffffff', 0.185, 10); b.capsule([0, 1.02, 0], [0, 1.36, 0], 0.19, '#ffffff'); b.rod([0, 1.44, 0], [0, 1.55, 0.01], 0.13, '#ffffff', 0.1, 8); }, 0, 3);
+  part((b) => {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    b.capsule([0, 1.06, 0.27], [0, 1.36, 0.25], 0.15, '#f7c51e');
+    b.add(box, '#f7c51e', { pos: [0, 1.2, 0.27], scale: [0.33, 0.46, 0.2] });
+    b.add(box, '#dba40f', { pos: [0, 1.08, 0.4], scale: [0.25, 0.2, 0.07] });
+    for (const s of [-1, 1]) b.add(box, '#dba40f', { pos: [s * 0.11, 1.27, -0.18], rot: [-0.08, 0, 0], scale: [0.05, 0.4, 0.04] });
+    for (const s of [-1, 1]) b.add(box, '#dba40f', { pos: [s * 0.11, 1.49, 0.02], scale: [0.05, 0.04, 0.4] });
+  }, 0, 2);
   const names = ['position', 'normal', 'color', 'aPart', 'aTint'];
   const g = new THREE.BufferGeometry();
   for (const name of names) {
@@ -51,10 +62,12 @@ function people(sky, n) {
   const shirt = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   g.setAttribute('aGait', gait);
   g.setAttribute('aShirt', shirt);
+  g.setAttribute('aCoat', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1, n - 1), 1));
   const m = chain(hazeMaterial(sky, { roughness: 0.9 }), 'person', (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart;\nattribute float aTint;\nattribute vec2 aGait;\nattribute vec3 aShirt;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, aShirt, aTint);')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart;\nattribute float aTint;\nattribute vec2 aGait;\nattribute vec3 aShirt;\nattribute float aCoat;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb, aShirt, mod(aTint, 2.0));')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (aTint > 1.5 && aCoat < 0.5) transformed = vec3(0.0, 1.2, 0.0);
         if (aPart != 0.0) {
           float hip = abs(aPart) > 1.5 ? 1.38 : 0.92;
           float swing = sin(aGait.x) * sign(aPart) * aGait.y * (abs(aPart) > 1.5 ? -0.4 : 0.48);
@@ -105,7 +118,7 @@ export class BeachLife {
     const rng = makeRng(5);
     this.rng = rng;
     this.group = new THREE.Group();
-    const { mesh, gait, shirt } = people(sky, WALKERS + PUPILS);
+    const { mesh, gait, shirt } = people(sky, TOTAL);
     this.mesh = mesh;
     this.gait = gait;
     this.group.add(mesh);
@@ -130,6 +143,10 @@ export class BeachLife {
       if (i === 0) this.first = p;
       return p;
     });
+    // Il flâne au bord de l'eau devant l'école et s'arrête souvent pour regarder les bateaux.
+    c.set('#1f55b5');
+    shirt.setXYZ(TOTAL - 1, c.r, c.g, c.b);
+    this.folk.push({ pupil: true, coat: true, x: 0, z: 0, pace: 0.85, size: 1.03, heading: Math.PI / 2, wait: 6, phase: 0, go: 0 });
     this.setTide(0, 0);
   }
 
@@ -153,7 +170,7 @@ export class BeachLife {
   }
 
   wander(p) {
-    p.tx = this.yard.x + this.rng() * 8;
+    p.tx = this.yard.x + (p.coat ? 6.5 + this.rng() * 2.5 : this.rng() * 8);
     p.tz = this.yard.z + this.rng() * 11;
     p.wait = 3 + this.rng() * 12;
   }
@@ -165,7 +182,7 @@ export class BeachLife {
       let dz = 0;
       if (p.pupil) {
         [dx, dz] = [p.tx - p.x, p.tz - p.z];
-        if (Math.hypot(dx, dz) < 0.3) { dx = dz = 0; if ((p.wait -= dt) < 0) this.wander(p); }
+        if (Math.hypot(dx, dz) < 0.3) { dx = dz = 0; if (p.coat) p.heading = dampAngle(p.heading, Math.PI / 2, 2, dt); if ((p.wait -= dt) < 0) this.wander(p); }
       } else {
         if (p.z < ENDS[0]) p.way = 1;
         if (p.z > ENDS[1]) p.way = -1;

@@ -3,6 +3,7 @@ import { drawCoursePreview, drawOutingPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
 import { conditionsText, weatherDetail } from '../weather.js';
 import { isDark } from '../sun.js';
+import { version } from '../../package.json';
 import { canFill, needsIcon } from './fullscreen.js';
 import { COURSES, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
 import { SKINS } from '../sailor.js';
@@ -106,7 +107,8 @@ export class Menu {
           <button type="button" class="btn" data-go="options">Options</button>
           <button type="button" class="btn" data-go="commands">Commandes</button>
         </nav>
-      </div>`);
+      </div>
+      <p class="version">Version ${version}</p>`);
     n.querySelector('[data-a=race]').addEventListener('click', () => this.api.start('race'));
     n.querySelector('[data-a=free]').addEventListener('click', () => this.api.start('free'));
     n.querySelector('[data-a=training]').addEventListener('click', () => this.api.start('training'));

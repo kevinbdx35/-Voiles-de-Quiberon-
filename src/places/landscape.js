@@ -7,6 +7,7 @@ import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
 import { coast, elevation, shoreFor } from './kerbourgnec.js';
+import { CAMPUS_PINES, begRohu, begRohuSign, isCampus, isYard } from './begrohu.js';
 
 const noise = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) * 0.5 + Math.sin(x * 0.053 - z * 0.041) * 0.3 + Math.sin(x * 0.13 + z * 0.17) * 0.2;
 
@@ -21,9 +22,16 @@ function axis(lo, hi, a, b, step, max) {
   return v;
 }
 
+/** Resserre un axe entre a et b, pour un relief plus précis autour de Beg Rohu. */
+const refine = (v, a, b, step) => v.flatMap((x, i) => {
+  const gap = (v[i + 1] ?? x) - x;
+  const n = x + gap > a && x < b ? Math.max(1, Math.ceil(gap / step)) : 1;
+  return Array.from({ length: n }, (_, k) => x + (gap * k) / n);
+});
+
 function terrain(material) {
-  const xs = axis(BOX[0], BOX[1], -8, 96, 4, 14);
-  const zs = axis(BOX[2], BOX[3], -80, 80, 5, 18);
+  const xs = refine(axis(BOX[0], BOX[1], -8, 96, 4, 14), 500, 700, 7);
+  const zs = refine(axis(BOX[2], BOX[3], -80, 80, 5, 18), 350, 520, 7);
   const nx = xs.length;
   const pos = [];
   const colors = [];
@@ -35,6 +43,7 @@ function terrain(material) {
   const grass = new THREE.Color('#7d9158');
   const lawn = new THREE.Color('#5f7a45');
   const path = new THREE.Color('#bdb5a3');
+  const tar = new THREE.Color('#99968e');
   for (const z of zs) for (const x of xs) {
     const h = elevation(x, z);
     const { d, sand } = coast(x, z);
@@ -45,6 +54,8 @@ function terrain(material) {
     for (let i = 0; d < 0 && i < REEFS.length; i += 3) c.lerp(rock, smoothstep(24, 14, Math.hypot(x - REEFS[i], z - REEFS[i + 1])));
     c.lerp(path, smoothstep(5, 8, d) * sand);
     c.lerp(grass, smoothstep(12, 17, d)).lerp(lawn, smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1));
+    if (x > 628 && x < 705 && z > 402 && z < 480) c.lerp(grass, smoothstep(5.5, 8, h)); // butte du fort
+    if (isYard(x, z)) c.copy(tar);
     colors.push(c.r, c.g, c.b);
   }
   const index = [];
@@ -90,13 +101,15 @@ function garden(b, box, i, at, rot, L, W, side, rng) {
   }
 }
 
-function houses(b) {
+function houses(town) {
   const rng = makeRng(29);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const roof = gable();
   const pick = (list) => list[(rng() * list.length) | 0];
   for (let i = 0; i < HOUSES.length; i += 6) {
     const [x, z, L, W, a, church] = HOUSES.slice(i, i + 6);
+    // Bâtiments de Beg Rohu : modelés à part, le tirage au sort des autres maisons reste le même.
+    const b = isCampus(x, z) ? new Builder() : town;
     const y = groundAt(x, z);
     const rot = [0, -a, 0];
     const u = [Math.cos(a), Math.sin(a)];
@@ -129,7 +142,7 @@ function houses(b) {
     }
   }
   // Jetée de Port d'Orange.
-  b.add(box, '#9b968a', { pos: [58, 0.6, -768], rot: [0, Math.atan2(107, 58), 0], scale: [124, 4.4, 5] });
+  town.add(box, '#9b968a', { pos: [58, 0.6, -768], rot: [0, Math.atan2(107, 58), 0], scale: [124, 4.4, 5] });
 }
 
 // Façade est de l'école : milieu, direction et normale vers la mer.
@@ -331,14 +344,15 @@ function pine() {
 }
 
 function trees(material) {
-  const n = TREES.length / 2;
+  const spots = [...TREES, ...CAMPUS_PINES];
+  const n = spots.length / 2;
   const rng = makeRng(83);
   const m = new THREE.InstancedMesh(pine(), material, n);
   const o = new THREE.Object3D();
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
-    const x = TREES[i * 2];
-    const z = TREES[i * 2 + 1];
+    const x = spots[i * 2];
+    const z = spots[i * 2 + 1];
     const s = 3 + rng() * 2.6;
     o.position.set(x, groundAt(x, z) - 0.3, z);
     o.scale.set(s, s * (0.8 + rng() * 0.45), s);
@@ -415,6 +429,7 @@ export function createKerbourgnec(def, sky) {
   const solid = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide });
   const town = new Builder();
   houses(town);
+  begRohu(town, groundAt);
   const reef = new Builder();
   const perches = rocks(reef).map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
   landmarks(town);
@@ -422,7 +437,7 @@ export function createKerbourgnec(def, sky) {
   const { y, poles } = school(club);
   const folk = new BeachLife(sky, poles);
   const life = new THREE.Mesh(new THREE.BufferGeometry(), solid);
-  const detail = [folk.group, new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [folk.group, new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
   ground.add(terrain(shoreline), ...detail);
