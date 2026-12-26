@@ -792,6 +792,7 @@ export class Game {
       const boat = this.boats[i];
       const s = r.state;
       const away = Math.hypot(s.x - this.world.camera.position.x, s.z - this.world.camera.position.z);
+      boat.rain = this.showers.level;
       boat.update(s, this.waves, step || 1e-5, away < 40);
       // Un adversaire collé à l'objectif boucherait toute la vue.
       boat.group.visible = i === 0 || away > 2.8 || this.world.camera.position.y > 5;

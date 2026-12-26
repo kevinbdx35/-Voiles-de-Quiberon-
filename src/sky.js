@@ -63,6 +63,17 @@ vec3 skyBase(vec3 d) {
 }
 `;
 
+/** Ombres des nuages au sol et sur l'eau. `uClouds` doit être déclaré avant. */
+export const CLOUD_GLSL = /* glsl */ `
+uniform vec2 uCloudShift;
+uniform float uCloudShade;
+uniform float uCover;
+float cloudShade(vec2 p) {
+  float n = texture2D(uClouds, p * 0.0013 + uCloudShift).r * 0.78 + 0.11; // une seule lecture : une ombre de nuage est floue
+  return 1.0 - uCloudShade * smoothstep(uCover, uCover + 0.28, n);
+}
+`;
+
 /** Dôme de ciel : dégradé, soleil et deux couches de nuages qui défilent avec le vent. */
 export class Sky {
   constructor() {
@@ -77,6 +88,10 @@ export class Sky {
       uDrift: { value: new THREE.Vector2() },
       uCover: { value: 0.5 },
       uGlow: { value: 1 },
+      uCloudShift: { value: new THREE.Vector2() },
+      uCloudShade: { value: 0 }, // force des ombres de nuages
+      uTime: { value: 0 },
+      uTide: { value: 0 },
       uMist: { value: 1 }, // épaisseur de la brume : 1 par temps clair
     };
     const material = new THREE.ShaderMaterial({
@@ -155,6 +170,8 @@ export class Sky {
     u.uHorizon.value.set(p.horizon);
     u.uSunColor.value.set(p.sun);
     u.uCover.value = p.cover;
+    // Ciel bouché : plus de soleil, donc plus d'ombres.
+    u.uCloudShade.value = 0.36 * (1 - (weather?.gray ?? 0)) * (night ? 0.4 : 1);
     this.visibility = weather?.visibility ?? CLEAR;
     this.setRain(0);
     const az = (course.windFrom + course.sun.azimuth) * DEG;
@@ -173,5 +190,8 @@ export class Sky {
     const v = this.uniforms.uDrift.value;
     v.x -= Math.sin(this.driftDir) * dt * 0.0014;
     v.y += Math.cos(this.driftDir) * dt * 0.0014;
+    const c = this.uniforms.uCloudShift.value; // 9 m/s au sol
+    c.x -= Math.sin(this.driftDir) * dt * 0.0117;
+    c.y += Math.cos(this.driftDir) * dt * 0.0117;
   }
 }

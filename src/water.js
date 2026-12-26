@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WAVES_GLSL } from './waves.js';
 import { GUST_GLSL } from './wind.js';
-import { SKY_GLSL } from './sky.js';
+import { CLOUD_GLSL, SKY_GLSL } from './sky.js';
 import { createWaterTexture } from './textures.js';
 
 const CELL = 0.8;
@@ -62,7 +62,11 @@ export class Water {
       uLampDir: { value: new THREE.Vector3(0, 0, -1) },
       uWaves: { value: null },
       uWavePhase: { value: waves.phases },
-      uTime: { value: 0 },
+      uTime: sky.uniforms.uTime,
+      uClouds: sky.uniforms.uClouds,
+      uCloudShift: sky.uniforms.uCloudShift,
+      uCloudShade: sky.uniforms.uCloudShade,
+      uCover: sky.uniforms.uCover,
       uCenter: { value: new THREE.Vector2() },
       uDetail: { value: createWaterTexture() },
       uDeep: { value: new THREE.Color('#04304f') },
@@ -79,7 +83,7 @@ export class Water {
       uPuff: { value: 1 },
       uShore: { value: null },
       uShoreRect: { value: new THREE.Vector4() },
-      uTide: { value: 0 },
+      uTide: sky.uniforms.uTide,
     });
     // uWaves : Vector4 par vague (tableau de vec4 aplati).
     this.uniforms.uWaves.value = waves.uniform;
@@ -142,6 +146,8 @@ export class Water {
         ${SKY_GLSL}
         ${GUST_GLSL}
         uniform sampler2D uDetail;
+        uniform sampler2D uClouds;
+        ${CLOUD_GLSL}
         uniform sampler2D uWake;
         uniform vec2 uWakeCenter;
         uniform float uWakeRange;
@@ -235,15 +241,20 @@ export class Water {
           float off = 1000.0;
           vec2 suv = (p - uShoreRect.xy) * uShoreRect.zw;
           if (uShoreRect.z > 0.0 && min(suv.x, suv.y) > 0.0 && max(suv.x, suv.y) < 1.0) off = texture2D(uShore, suv).r * 12.0 - 3.0 + uTide;
-          if (off < 8.0) {
+          if (off < 9.0) {
+            // Herbiers et roches du fond : taches brun-vert aux bords nets, visibles dans les petits fonds seulement.
+            float bed = texture2D(uClouds, p * 0.0052).r * 0.7 + d3.b * 0.3;
+            float weed = smoothstep(0.52, 0.64, bed) * smoothstep(0.9, 2.2, off) * smoothstep(8.5, 4.0, off);
             float patches = 0.75 + d3.b * 0.5;
             body = mix(body, vec3(0.075, 0.36, 0.36) * uGlow, exp(-off * 0.62) * 0.95 * patches);
             body = mix(body, vec3(0.42, 0.44, 0.32) * uGlow, smoothstep(1.2, 0.0, off) * 0.7);
+            body = mix(body, vec3(0.012, 0.085, 0.07) * uGlow, weed * 0.72);
           }
           body *= (0.55 + 0.6 * sunUp) * (0.62 + 0.38 * shadow);
-          body *= 1.0 - wake.b * 0.45;
+          float cloudy = cloudShade(p);
+          body *= (1.0 - wake.b * 0.45) * cloudy;
 
-          vec3 col = mix(body, refl, fres);
+          vec3 col = mix(body, refl * mix(1.0, cloudy, 0.6), fres);
           // Sous la risée, les rides serrées cassent le reflet clair de l'horizon : l'eau vire au bleu sombre.
           col *= mix(vec3(1.0), vec3(0.36, 0.46, 0.58), smoothstep(0.08, 0.62, gust));
 
@@ -252,7 +263,7 @@ export class Water {
           vec2 fine = (d4.xy - 0.5) * (0.35 + 0.65 * nearDetail) * 0.85 * ruffle;
           float ndh = max(dot(normalize(vec3(-slope.x - fine.x, 1.0, -slope.y - fine.y)), H), 0.0);
           float glint = pow(ndh, 900.0) * 7.0 + pow(ndh, 60.0) * 0.16;
-          col += uSunColor * glint * shadow * (0.35 + 0.65 * smoothstep(2.0, 30.0, dist));
+          col += uSunColor * glint * shadow * (cloudy * 2.0 - 1.0) * (0.35 + 0.65 * smoothstep(2.0, 30.0, dist));
 
           // Écume : sillages, contacts, moutons sur les crêtes par vent soutenu.
           float lace = texture2D(uDetail, p * 0.34 + rip * 0.12).a;
@@ -264,8 +275,12 @@ export class Water {
           foam = max(foam, cap * smoothstep(0.35, 0.8, web) * smoothstep(0.25, 0.6, uStrength) * vFade);
           if (off < 1.0) {
             // Vaguelettes qui viennent mourir sur le sable.
-            float swash = off * 14.0 + (d3.r - 0.5) * 5.0 + sin(uTime * 0.8 + p.y * 0.07 + p.x * 0.05) * 0.9;
+            // En mètres depuis la laisse : l'estran presque plat de basse mer garderait sinon une nappe d'écume démesurée.
+            vec2 side = vec2(24.0 * uShoreRect.z, 0.0);
+            float tilt = abs(texture2D(uShore, suv + side).r - texture2D(uShore, suv - side).r) * 0.25;
+            float swash = off / clamp(tilt, 0.014, 0.0714) + (d3.r - 0.5) * 5.0 + sin(uTime * 0.8 + p.y * 0.07 + p.x * 0.05) * 0.9;
             float line = smoothstep(2.6, 0.4, swash) + 0.7 * smoothstep(1.1, 0.0, abs(swash - 5.5 + fract(uTime * 0.11) * 3.0));
+            line *= mix(0.3, 1.0, smoothstep(-7.0, -0.5, swash)); // film d'eau très mince : il ne reste qu'une dentelle
             foam = max(foam, clamp(line, 0.0, 1.0) * smoothstep(0.2, 0.7, web));
           }
           vec3 foamCol = mix(uHorizon * 0.62, vec3(1.02, 1.0, 0.97) * uGlow, 0.45 + 0.55 * shadow) * (0.72 + 0.3 * sunUp);

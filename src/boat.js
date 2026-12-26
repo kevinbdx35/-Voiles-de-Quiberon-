@@ -10,6 +10,7 @@ import { birdyfishModel } from './birdyfish.js';
 import { j80Model } from './j80.js';
 import { Pennant, Sail } from './sail.js';
 import { Sailor } from './sailor.js';
+import { soakAll } from './wet.js';
 import { clamp, damp, dampAngle, lerp } from './util.js';
 
 const LENGTH = 2.36;
@@ -275,6 +276,9 @@ export class Boat {
     this.group = new THREE.Group();
     this.group.rotation.order = 'YXZ';
     this.lids = [];
+    this.rain = 0; // pluie qui tombe, 0 à 1
+    this.wetCloth = { value: 0 };
+    this.wetCrew = { value: 0 };
     this.build(look);
     this.phase = Math.random() * 10;
     this.pitch = 0;
@@ -360,6 +364,16 @@ export class Boat {
     // Câbles de trapèze, du mât à la ceinture.
     this.wires = M.trapeze ? [this.sailor, this.mate].filter(Boolean).map((who) => ({ who, rope: mesh(G.rope, G.ropeMaterial, this.group, false) })) : [];
     this.dive = 0;
+    for (const part of [this.sail, this.jib, this.kite]) soakAll(part?.group, this.wetCloth);
+    for (const who of [this.sailor, this.mate, ...this.rail]) soakAll(who?.root, this.wetCrew);
+  }
+
+  /** La pluie et le chavirage trempent tout ; les embruns, l'équipage. Le vent sèche lentement. */
+  soak(s, speed, dt) {
+    const splash = s.flight > 0.5 || this.model.steady ? 0 : clamp((speed - 2.6) / 2.4, 0, 0.7);
+    const settle = (wet, target) => { wet.value = damp(wet.value, target, target > wet.value ? (s.capsized ? 3 : 0.25) : 0.03, dt); };
+    settle(this.wetCloth, s.capsized ? 1 : this.rain);
+    settle(this.wetCrew, s.capsized ? 1 : Math.max(this.rain, splash));
   }
 
   setLook(look) {
@@ -394,6 +408,7 @@ export class Boat {
     const port = h(0, -M.beam);
     const star = h(0, M.beam);
     const speed = Math.hypot(s.u, s.v);
+    this.soak(s, speed, dt);
 
     // Flottaison amortie : la coque suit la vague avec de l'inertie.
     // Foils : la coque monte au-dessus de l'eau et ne suit presque plus les vagues.

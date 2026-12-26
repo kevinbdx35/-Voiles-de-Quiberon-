@@ -69,6 +69,26 @@ function gable() {
   return g;
 }
 
+/** Muret de pierre ou haie, côté mer, là où aucune maison voisine ne gêne. */
+function garden(b, box, i, at, rot, L, W, side, rng) {
+  const kind = rng();
+  const far = W / 2 + 4 + rng() * 2;
+  if (kind > 0.75) return;
+  const [cx, , cz] = at(0, side * far, 0);
+  for (let k = 0; k < HOUSES.length; k += 6) if (k !== i && Math.hypot(HOUSES[k] - cx, HOUSES[k + 1] - cz) < (L + Math.max(HOUSES[k + 2], HOUSES[k + 3])) / 2 + 1.5) return;
+  if (coast(cx, cz).d < 9 || Math.hypot(cx, cz) < 30) return;
+  const hedge = kind > 0.45;
+  const n = Math.ceil((L + 4) / 3);
+  const len = (L + 4) / n;
+  for (let k = 0; k < n; k++) {
+    const p = (k + 0.5) * len - (L + 4) / 2;
+    const [x, , z] = at(p, side * far, 0);
+    const tall = hedge ? 1.3 + rng() * 0.35 : 0.95;
+    b.add(box, hedge ? ['#4c6238', '#556b3d', '#43593a'][(rng() * 3) | 0] : ['#aaa08f', '#b3a998', '#9d9484'][(rng() * 3) | 0],
+      { pos: [x, groundAt(x, z) + tall / 2 - 0.3, z], rot, scale: [len + 0.05, tall + 0.6, hedge ? 0.9 : 0.4] });
+  }
+}
+
 function houses(b) {
   const rng = makeRng(29);
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -85,7 +105,7 @@ function houses(b) {
     const wall = church ? 9 : area < 45 ? 2.5 : (rng() < 0.55 ? 3 : 5.4);
     const rise = church ? 7 : clamp(W * 0.52, 1.4, 5);
     const slate = church ? '#454c56' : pick(['#4b535e', '#535b65', '#444c57', '#5d646c']);
-    const white = church ? '#a9a294' : pick(['#f4f2ea', '#f7f6f1', '#ece8dc', '#f1eee4', '#b9b0a0']);
+    const white = church ? '#a9a294' : pick(['#f4f2ea', '#f1efe6', '#e6dfcf', '#eee9dc', '#b3a998', '#e9d9bd', '#dcdcd6', '#e8d3c4']);
     b.add(box, white, { pos: at(0, 0, wall / 2 - 1), rot, scale: [L, wall + 2, W] });
     b.add(roof, slate, { pos: at(0, 0, wall), rot, scale: [L + 0.5, rise, W + 0.7] });
     if (church) {
@@ -97,6 +117,8 @@ function houses(b) {
     // Souches de cheminée aux pignons, à la bretonne.
     for (const s of rng() < 0.6 ? [-1, 1] : [1]) b.add(box, '#a39a8a', { pos: at(s * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
     if (Math.hypot(x - 40, z) > 420) continue;
+    b.add(box, '#a59c8b', { pos: at(0, 0, 0.1), rot, scale: [L + 0.12, 0.9, W + 0.12] }); // soubassement de pierre
+    garden(b, box, i, at, rot, L, W, v[0] >= 0 ? 1 : -1, rng);
     const shutter = pick(['#2f6ea3', '#3f86a8', '#e9ebe8', '#55748a', '#8f3b34']);
     const n = Math.max(1, Math.min(4, Math.floor(L / 3.6)));
     for (const side of [-1, 1]) for (let f = 1.5; f < wall; f += 2.6) for (let k = 0; k < n; k++) {
@@ -251,15 +273,43 @@ function beachLife(b, up) {
   }
 }
 
+/** Bloc de granit : arêtes cassées, jamais deux fois la même forme. */
+function boulder(rng) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const bumps = Array.from({ length: 5 }, () => [new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(), 0.62 + rng() * 0.3]);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // Pans de fracture : ce qui dépasse d'un plan est ramené dessus.
+    for (const [n, d] of bumps) v.addScaledVector(n, -Math.max(0, v.dot(n) - d) * 0.9);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** @returns sommets des blocs du rivage, où les goélands se posent */
 function rocks(b) {
   const rng = makeRng(17);
+  const perches = [];
+  const shapes = Array.from({ length: 6 }, (_, i) => boulder(makeRng(400 + i)));
   const stone = new THREE.DodecahedronGeometry(1, 0);
+  const top = new THREE.Vector3();
+  const block = (x, z, s) => {
+    put(x, z, s, shapes[(rng() * 6) | 0]);
+    const p = b.parts.at(-1).attributes.position;
+    let best = 0;
+    for (let i = 1; i < p.count; i++) if (p.getY(i) > p.getY(best)) best = i;
+    top.fromBufferAttribute(p, best);
+    perches.push({ x: top.x, y: top.y, z: top.z });
+  };
   const tints = ['#8b877c', '#7a776e', '#989287', '#6c6a62'];
-  const put = (x, z, s) => b.add(stone, tints[(rng() * 4) | 0], { pos: [x, groundAt(x, z) + s * 0.12, z], rot: [rng() * 3, rng() * 3, rng() * 3], scale: [s * (0.8 + rng() * 0.7), s * 0.62, s] });
+  const put = (x, z, s, shape = stone) => b.add(shape, tints[(rng() * 4) | 0], { pos: [x, groundAt(x, z) + s * 0.12, z], rot: [rng() * 3, rng() * 3, rng() * 3], scale: [s * (0.8 + rng() * 0.7), s * 0.62, s] });
   for (let i = 0; i < ROCKS.length; i += 2) {
     const x = ROCKS[i];
     const z = ROCKS[i + 1];
-    if (elevation(x, z) > -3.2) for (let k = 0; k < 4; k++) put(x + (rng() - 0.5) * 12, z + (rng() - 0.5) * 12, 0.9 + rng() * 2.2);
+    if (elevation(x, z) > -3.2) for (let k = 0; k < 4; k++) block(x + (rng() - 0.5) * 12, z + (rng() - 0.5) * 12, 0.9 + rng() * 2.2);
   }
   // Roches de la carte, au sommet mesuré : un pied et quelques blocs, découverts à marée basse.
   for (let i = 0; i < REEFS.length; i += 3) {
@@ -276,6 +326,7 @@ function rocks(b) {
     const c = coast(x, z);
     if (c.sand < 0.5 && c.d > -7 && c.d < 7) put(x, z, 1.4 + rng() * 3);
   }
+  return perches;
 }
 
 /** Pin maritime : tronc nu et houppier étalé, hauteur 2 pour une largeur de 2. */
@@ -369,18 +420,21 @@ function depthMap([cx, cz]) {
 /** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
 export function createKerbourgnec(def, sky) {
   const land = hazeMaterial(sky);
+  const shoreline = hazeMaterial(sky, {}, 'sand');
+  const granite = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide }, 'rock');
   const solid = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide });
   const town = new Builder();
   houses(town);
-  rocks(town);
+  const reef = new Builder();
+  const perches = rocks(reef).map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
   landmarks(town);
   const club = new Builder();
   const y = school(club);
   const life = new THREE.Mesh(new THREE.BufferGeometry(), solid);
-  const detail = [new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), life, sign(y), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
-  ground.add(terrain(land), ...detail);
+  ground.add(terrain(shoreline), ...detail);
   const far = horizon(land);
   for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
@@ -399,5 +453,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks], detail, marks, setTide, shore: depthMap(def.center) };
+  return { objects: [ground, far, ...marks], detail, marks, perches, setTide, shore: depthMap(def.center) };
 }

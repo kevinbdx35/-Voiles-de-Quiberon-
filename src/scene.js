@@ -8,6 +8,7 @@ import { createSprayTexture } from './textures.js';
 import { hazeMaterial } from './haze.js';
 import { NightLights } from './night.js';
 import { Rain } from './rain.js';
+import { Gulls } from './gulls.js';
 import { createKerbourgnec } from './places/landscape.js';
 import { makeRng, lerp, smoothstep, DEG, clamp } from './util.js';
 
@@ -49,6 +50,8 @@ export class World {
     this.rain = new Rain(this.sky, quality);
     this.scene.add(this.rain.mesh);
     this.wet = 0;
+    this.gulls = new Gulls(this.sky);
+    this.scene.add(this.gulls.mesh);
     this.actors = new THREE.Group();
     this.scene.add(this.actors);
     this.night = new NightLights(this.sky);
@@ -94,6 +97,7 @@ export class World {
     this.sky.apply(def, weather, night);
     this.glow = this.sky.preset.glow ?? 1;
     this.night.group.visible = night;
+    this.gulls.mesh.visible = !night;
     this.lamp.visible = night;
     this.water.uniforms.uLamp.value = 0;
     this.spray.material.uniforms.uGlow.value = night ? 0.22 : 1;
@@ -130,6 +134,7 @@ export class World {
       this.water.setShore(place.shore);
       this.seamarks = place.marks;
       this.groundTide = place.setTide;
+      this.gulls.setPerches(place.perches);
     } else {
       const coast = createCoast(def, this.sky, seed);
       this.land.add(...coast);
@@ -137,6 +142,7 @@ export class World {
       this.water.setShore(null);
       this.seamarks = [];
       this.groundTide = null;
+      this.gulls.setPerches([]);
     }
     this.spectators = createSpectators(def, this.sky);
     this.land.add(...this.spectators);
@@ -173,6 +179,7 @@ export class World {
   setTide(shore, underway) {
     this.water.uniforms.uTide.value = shore.tide;
     this.groundTide?.(shore.tide);
+    this.gulls.tide = shore.tide;
     this.night.setTide(shore.tide);
     for (const { userData: { mooring: m } } of this.spectators) {
       if (underway && shore.offshore(m.x, m.z, 0.6, m.r) === m.x) continue;
@@ -239,6 +246,7 @@ export class World {
     this.sun.target.position.set(focus.x, 0.5, focus.z);
     this.sun.position.copy(this.sky.sunDir).multiplyScalar(40).add(this.sun.target.position);
     this.spray.update(dt);
+    this.gulls.update(dt, focus, wind, this.waves.time);
     for (const s of this.spectators) s.userData.update?.(this.waves, dt);
     for (const m of this.seamarks) m.userData.update?.(this.waves, dt);
     r.info.reset();
