@@ -15,6 +15,7 @@ import { clamp, damp, dampAngle, lerp } from './util.js';
 
 const LENGTH = 2.36;
 const BOW = -LENGTH / 2;
+const WHITE = '#ffffff';
 
 // Plan de formes : [abscisse 0=étrave 1=tableau, demi-bau livet, demi-largeur fond, hauteur fond, hauteur livet]
 const LINES = [
@@ -76,6 +77,15 @@ function hullGeometry() {
   b.add(cap(list[0], true), '#ffffff');
   b.add(cap(list[list.length - 1], false), '#ffffff');
   return b.build();
+}
+
+/** Coque simplifiée pour les Optimist du décor. */
+export function pramShell() {
+  const outer = stations(9).map((t) => section(t));
+  const inner = stations(6, 0.02, 0.98).map((t) => section(t, 0.022));
+  const join = (list) => new Builder().add(loft(list), WHITE).add(cap(list[0]), WHITE).add(cap(list[list.length - 1]), WHITE).build();
+  const curve = new THREE.CatmullRomCurve3(gunwale(0.004), true, 'catmullrom', 0.08);
+  return { hull: join(outer), inside: join(inner), rim: new THREE.TubeGeometry(curve, 44, 0.022, 4, true) };
 }
 
 /** Contour du livet, pour le liston et le bouchon d'eau. */

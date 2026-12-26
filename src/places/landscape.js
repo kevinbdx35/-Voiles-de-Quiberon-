@@ -10,6 +10,8 @@ import { ROCKY_GRID } from './foreshore.data.js';
 import { coast, elevation, onStage, rockyAt, shoreFor } from './kerbourgnec.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
+import { pramShell } from '../boat.js';
+import { catamaran, optimist } from './boats.js';
 import { Moorings, isBlock, isPort, portOrange } from './orange.js';
 import { CAMPUS_PINES, begRohu, begRohuSign, isCampus, isYard } from './begrohu.js';
 
@@ -236,6 +238,11 @@ function school(b) {
     b.rod([x, y, z], [x, y + 8, z], 0.06, '#e8ebea', 0.035);
     poles.push({ x, y: y + 7.3, z, stripes });
   });
+  // Guidon du club, sur un mât au faîte du toit.
+  const [gx, gz] = front(6.5, -4.1);
+  b.rod([gx, y + 6.2, gz], [gx, y + 12, gz], 0.06, '#e8ebea', 0.035);
+  b.add(new THREE.SphereGeometry(0.09, 8, 6), '#d9b13b', { pos: [gx, y + 12.05, gz] });
+  poles.push({ x: gx, y: y + 10.95, z: gz });
   return { y, poles };
 }
 
@@ -261,51 +268,21 @@ function sign(y) {
   return m;
 }
 
-function beachedOptimist(b, x, z, turn, hull, rigged) {
-  const y = groundAt(x, z) + 0.22;
-  const m = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
-  const add = (g, color, pos, scale = 1, rot = [0, 0, 0]) => {
-    const local = new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
-      Array.isArray(scale) ? new THREE.Vector3(...scale) : new THREE.Vector3(scale, scale, scale));
-    b.add(g, color, { matrix: m.clone().multiply(local) });
-  };
-  const tub = new THREE.CylinderGeometry(0.707, 0.56, 1, 4).rotateY(Math.PI / 4);
-  add(tub, hull, [0, 0.18, 0], [1.13, 0.38, 2.3]);
-  add(tub, '#23282d', [0, 0.38, 0], [1.17, 0.04, 2.34]);
-  add(tub, '#dfe4e4', [0, 0.4, 0], [1.02, 0.02, 2.16]);
-  if (!rigged) return;
-  add(new THREE.CylinderGeometry(0.022, 0.022, 2.3, 6), '#c3cbd1', [0, 1.4, -0.72]);
-  const s = new THREE.BufferGeometry();
-  s.setAttribute('position', new THREE.Float32BufferAttribute([[0, 0.7, -0.7], [0.32, 0.78, 1.2], [0.42, 3.2, 0.48], [0, 0.7, -0.7], [0.42, 3.2, 0.48], [0, 2.4, -0.7]].flat(), 3));
-  s.computeVertexNormals();
-  add(s, '#f7f8f4', [0, 0, 0]);
-}
+let pram = null;
 
-function catamaran(b, x, z, sail) {
-  const y = groundAt(x, z) + 0.3;
-  for (const s of [-1, 1]) b.capsule([x - 1.9, y, z + s * 1.05], [x + 1.9, y + 0.16, z + s * 1.05], 0.2, '#f4f5f1');
-  b.add(new THREE.BoxGeometry(1.8, 0.05, 1.9), '#2a333c', { pos: [x - 0.4, y + 0.28, z] });
-  b.rod([x + 0.5, y + 0.3, z], [x + 0.35, y + 6.8, z], 0.045, '#c3cbd1');
-  if (!sail) return;
-  // Grand-voile bleue à tête rouge et foc rouge des catamarans du club.
-  const cloth = (points, color) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([dx, dy, dz]) => [x + dx, y + dy, z + dz]), 3));
-    g.computeVertexNormals();
-    b.add(g, color);
-  };
-  const [tack, clew, leech, luff, head] = [[0.45, 0.9, 0], [-1.7, 1, 0.35], [-0.95, 4.9, 0.25], [0.38, 4.6, 0], [0.35, 6.7, 0]];
-  cloth([tack, clew, leech, tack, leech, luff], '#1f66c4');
-  cloth([luff, leech, [-0.5, 6.5, 0.1], luff, [-0.5, 6.5, 0.1], head], '#e0442c');
-  cloth([[0.6, 0.8, 0], [1.8, 0.6, 0], [0.4, 5, 0]], '#c93a2c');
+/** Pose un bateau à plat sur la pente du sable. */
+function ashore(b, geometry, x, z, turn) {
+  const slope = Math.atan2(groundAt(x + 1.2, z) - groundAt(x - 1.2, z), 2.4);
+  b.merge(geometry, new THREE.Matrix4().makeRotationZ(slope).multiply(new THREE.Matrix4().makeRotationY(turn)).setPosition(x, groundAt(x, z), z));
 }
 
 /** Bateaux de l'école sur le sable, remontés de `up` mètres quand la mer est haute. */
 function beachLife(b, up) {
   const rng = makeRng(5);
+  pram ??= pramShell();
   const hulls = ['#f5b81c', '#eef0ec', '#1c5fa8', '#d3352b', '#eef0ec', '#1fa3a3', '#ee6a24', '#eef0ec', '#1f7a55'];
-  hulls.forEach((h, i) => beachedOptimist(b, 46 - up + (i % 2) * 3.4 + rng() * 0.6, -9 - i * 3.3, -Math.PI / 2 + (rng() - 0.5) * 0.24, h, i % 3 !== 2));
-  for (let i = 0; i < 6; i++) catamaran(b, 45 - up + rng() * 2, 11 + i * 4.4, i % 3 !== 1);
+  hulls.forEach((h, i) => ashore(b, optimist(h, i % 3 !== 2, pram), 46 - up + (i % 2) * 3.4 + rng() * 0.6, -9 - i * 3.3, -Math.PI / 2 + (rng() - 0.5) * 0.24));
+  for (let i = 0; i < 6; i++) ashore(b, catamaran('#f4f5f1', 4.6, { trolleyed: false, mast: 7.4, sail: i % 3 !== 1 ? '#1f66c4,#e0442c,#c93a2c' : null }), 45 - up + rng() * 2, 11 + i * 4.4, -Math.PI / 2 + (rng() - 0.5) * 0.16);
 }
 
 /** Bloc de granit : arêtes cassées, jamais deux fois la même forme. */

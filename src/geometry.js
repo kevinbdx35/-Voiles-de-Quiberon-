@@ -29,6 +29,13 @@ export class Builder {
     return this;
   }
 
+  /** Recopie une géométrie déjà assemblée, avec ses couleurs. */
+  merge(geometry, matrix) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    this.parts.push(g.applyMatrix4(matrix));
+    return this;
+  }
+
   /** Cylindre tendu entre deux points. */
   rod(a, b, r, color, r2 = r, sides = 10) {
     const A = new THREE.Vector3(...a);

@@ -2,6 +2,7 @@
 // Tracés et mobilier © contributeurs OpenStreetMap ; voitures, bateaux et végétation basse sont interprétés.
 import * as THREE from 'three';
 import { Builder, loft } from '../geometry.js';
+import { catamaran, dinghy, keelboat, rib, slim } from './boats.js';
 import { hazeMaterial } from '../haze.js';
 import { makeRng } from '../util.js';
 import { coast } from './kerbourgnec.js';
@@ -110,52 +111,9 @@ export function car(b, ground, x, z, turn, color) {
   for (const s of [-1, 1]) for (const p of [-1.25, 1.3]) put(wheel, '#1c1e20', [p, 0.32, s * 0.8]);
 }
 
-/** Coque effilée : étrave à droite, tableau à gauche, longueur 1, largeur 1, creux 1. */
-export const hull = (() => {
-  const sections = [[-0.5, 0.42, 0.25], [-0.2, 0.5, 0.05], [0.12, 0.45, 0], [0.34, 0.27, 0.1], [0.5, 0.02, 0.45]];
-  return loft(sections.map(([x, w, keel]) => [[x, 1, -w], [x, keel + 0.28, -w * 0.85], [x, keel, 0], [x, keel + 0.28, w * 0.85], [x, 1, w], [x, 0.96, 0], [x, 1, -w]]));
-})();
-
-function trailer(put, length) {
-  put(box, '#8f979c', [0, 0.48, 0], [length, 0.08, 0.1]);
-  put(box, '#8f979c', [-0.2, 0.48, 0], [0.1, 0.08, 1.6]);
-  for (const s of [-1, 1]) put(wheel, '#1c1e20', [-0.2, 0.3, s * 0.8]);
-}
-
-const mast = new THREE.CylinderGeometry(0.03, 0.05, 1, 5).translate(0, 0.5, 0);
-
-function dinghy(b, ground, x, z, turn, color, length = 4.6, rig = 6) {
-  const put = placer(b, x, ground(x, z) + 0.05, z, turn);
-  trailer(put, length * 1.1);
-  put(hull, color, [0, 0.55, 0], [length, 0.55, length * 0.36]);
-  put(hull, '#dfe2e0', [-0.1, 1, 0], [length * 0.86, 0.12, length * 0.29]);
-  if (rig) {
-    put(mast, '#c3cbd1', [length * 0.12, 1, 0], [1, rig, 1]);
-    put(box, '#c3cbd1', [-length * 0.12, 1.75, 0], [length * 0.5, 0.06, 0.06]);
-    put(box, '#39618f', [-length * 0.12, 1.86, 0], [length * 0.46, 0.2, 0.2]); // voile ferlée sous son taud
-  }
-}
-
-function catamaran(b, ground, x, z, turn, color) {
-  const put = placer(b, x, ground(x, z) + 0.05, z, turn);
-  trailer(put, 5);
-  for (const s of [-1, 1]) put(hull, color, [0, 0.55, s * 1.05], [5.2, 0.55, 0.5]);
-  put(box, '#20272d', [-0.5, 1.12, 0], [2, 0.05, 2]);
-  for (const p of [0.55, -1.5]) put(box, '#aeb6ba', [p, 1.1, 0], [0.1, 0.1, 2.3]);
-  put(mast, '#20272d', [0.55, 1.1, 0], [1.3, 8, 1.3]);
-}
-
-/** Semi-rigide : boudin gris, console et moteur. */
-function rib(b, ground, x, z, turn, tube = '#3b4248', lift = 0.05, wheels = true) {
-  const put = placer(b, x, ground(x, z) + lift, z, turn);
-  if (wheels) trailer(put, 5.6);
-  put(hull, '#e4e6e3', [0, 0.42, 0], [4.9, 0.5, 1.5]);
-  for (const s of [-1, 1]) {
-    put(new THREE.CapsuleGeometry(0.23, 3.2, 3, 8).rotateZ(Math.PI / 2), tube, [-0.5, 0.98, s * 0.82]);
-    put(new THREE.CapsuleGeometry(0.21, 1.3, 3, 8).rotateZ(Math.PI / 2), tube, [1.75, 1.04, s * 0.45], [1, 1, 1], [0, s * 0.52, 0.06]);
-  }
-  put(box, '#dfe2df', [-0.4, 1.3, 0], [0.6, 0.75, 0.6]);
-  put(box, '#1e2327', [-2.5, 1.25, 0], [0.45, 0.75, 0.36]);
+/** Pose un bateau fini, étrave dans la direction `turn`. */
+function moor(b, geometry, x, y, z, turn) {
+  b.merge(geometry, new THREE.Matrix4().makeRotationY(-turn - Math.PI / 2).setPosition(x, y, z));
 }
 
 /** Petit mobilier et bateaux du front de mer de Kerbourgnec, puis de l'esplanade de Beg Rohu. */
@@ -217,24 +175,26 @@ export function furniture(b, ground) {
     for (const p of [-1.6, 1.6]) for (const s of [-0.5, 0.5]) put(box, '#8a6a48', [p, 0.95, s], [0.1, 1.9, 0.1]);
     ['#f2b81f', '#d9482f', '#2b7fb0', '#eceeea', '#38a08f', '#e8772c'].forEach((c, i) => {
       put(box, '#8a6a48', [i % 2 ? 1.6 : -1.6, 0.5 + (i >> 1) * 0.6, 0], [0.08, 0.08, 1.2]);
-      put(hull, c, [0, 0.55 + (i >> 1) * 0.6, i % 2 ? 0.32 : -0.32], [3.8, 0.26, 0.58]);
+      const s = i % 2 ? 0.34 : -0.34;
+      moor(b, slim(c), 4.5 - Math.sin(0.15) * s, ground(4.5, -20.5) + 0.55 + (i >> 1) * 0.6, -20.5 + Math.cos(0.15) * s, 0.15);
     });
   }
-  rib(b, ground, 13, 8.5, 0.05, '#c7452f');
-  dinghy(b, ground, 8, -27.5, 0.2, '#eceeea', 4.6, 0);
-  dinghy(b, ground, 10, -31, 0.15, '#2b7fb0', 4.6, 6);
+  const onSand = (geometry, x, z, turn) => moor(b, geometry, x, ground(x, z) + 0.02, z, turn);
+  onSand(rib('#c7452f', true), 13, 8.5, 0.05);
+  onSand(dinghy('#eceeea', 4.6, 0, '#5d7f9c'), 8, -27.5, 0.2);
+  onSand(dinghy('#2b7fb0', 4.6, 6.4, null), 10, -31, 0.15);
 
   // Beg Rohu : parc à bateaux rangé, semi-rigides de l'équipe et matériel du quai.
   const colors = ['#eef0ed', '#eef0ed', '#c33a2c', '#eef0ed', '#24507f', '#eef0ed', '#e2b32a'];
-  for (let i = 0; i < 12; i++) catamaran(b, ground, 549 + i * 3.7, 445.6 + i * 0.12, 1.64, colors[i % 7]);
-  for (let i = 0; i < 9; i++) dinghy(b, ground, 511 + i * 3.1, 456 - i * 0.6, 1.5, colors[(i + 2) % 7], 4.4 + (i % 3) * 0.4, 6.2);
-  for (let i = 0; i < 4; i++) dinghy(b, ground, 634 + i * 1.2, 484 + i * 4.6, 0.1, colors[i], 7.6, i % 2 ? 9.5 : 0);
-  for (let i = 0; i < 3; i++) rib(b, ground, 623 + i * 4, 449 - i * 3.5, 1.4);
-  for (let i = 0; i < 6; i++) rib(b, ground, 570 + i * 4.4, 419 + i * 1.1, -1.2 + rng() * 0.2, '#2c3237', -0.3, false);
-  // Rangée de dériveurs légers sur le quai, sans remorque.
-  const deck = () => 4.4;
-  for (let i = 0; i < 8; i++) dinghy(b, deck, 654 - i * 1.9, 393 - i * 0.7, 1.95, colors[i % 7], 4, i % 3 ? 5.4 : 0);
-  rib(b, deck, 641, 374, 1.6);
+  const covers = ['#8fa0ab', '#2d4f7c', '#c9ccc7', '#2d4f7c', '#5b666e'];
+  for (let i = 0; i < 12; i++) onSand(catamaran(colors[i % 7], 5.1, { mast: 8.9 }), 549 + i * 3.7, 445.6 + i * 0.12, 1.64);
+  for (let i = 0; i < 9; i++) onSand(dinghy(colors[(i + 2) % 7], 4.4 + (i % 3) * 0.3, 6.8, covers[i % 5]), 511 + i * 3.1, 456 - i * 0.6, 1.5 + (i % 4) * 0.03);
+  for (let i = 0; i < 4; i++) onSand(keelboat(colors[i], i % 2 ? 11.4 : 0), 634 + i * 1.2, 484 + i * 4.6, 0.1);
+  for (let i = 0; i < 3; i++) onSand(rib('#3b4248', true), 623 + i * 4, 449 - i * 3.5, 1.4);
+  for (let i = 0; i < 6; i++) { const [x, z] = [570 + i * 4.4, 419 + i * 1.1]; moor(b, rib('#2c3237', false), x, ground(x, z) + 0.2, z, -1.2 + rng() * 0.2); }
+  // Rangée de dériveurs légers sur le quai.
+  for (let i = 0; i < 8; i++) moor(b, dinghy(colors[i % 7], 4, i % 3 ? 5.8 : 0, i % 3 === 1 ? null : covers[(i + 1) % 5]), 654 - i * 1.9, 4.42, 393 - i * 0.7, 1.95);
+  moor(b, rib('#3b4248', true), 641, 4.42, 374, 1.6);
 }
 
 function stoneWall(b, ground, x, z, u, v, tall, deep = 1) {

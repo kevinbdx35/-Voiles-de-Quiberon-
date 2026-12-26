@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { Sky } from './sky.js';
 import { Water } from './water.js';
 import { WakeMap } from './wake.js';
-import { Builder, cap, loft } from './geometry.js';
+import { Builder } from './geometry.js';
 import { createSprayTexture } from './textures.js';
 import { hazeMaterial } from './haze.js';
 import { NightLights } from './night.js';
 import { Rain } from './rain.js';
 import { Gulls } from './gulls.js';
 import { createKerbourgnec } from './places/landscape.js';
+import { coachBoat, committeeBoat, cruiser } from './places/boats.js';
 import { makeRng, lerp, smoothstep, DEG, clamp } from './util.js';
 
 const PIXEL_BUDGET = { low: 0.8e6, medium: 1.5e6, high: 3.2e6 };
@@ -108,6 +109,7 @@ export class World {
     this.sun.intensity = p.sunPower;
     this.hemi.intensity = p.ambient * 0.8;
     this.scene.environmentIntensity = p.ambient * 1.0;
+    this.spectators?.forEach((m) => this.dim(m));
     this.buildEnvironment();
   }
 
@@ -129,7 +131,7 @@ export class World {
     const scrap = (o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); };
     // Même terre, autre vent : seuls les bateaux au mouillage changent de place.
     const key = def.place ? `${def.place}/${def.center}` : `${def.id}/${def.windFrom}`;
-    this.spectators?.forEach((m) => { this.land.remove(m); scrap(m); });
+    this.spectators?.forEach((m) => { this.land.remove(m); m.traverse(scrap); });
     if (key !== this.landKey) {
       this.land.traverse(scrap);
       this.land.clear();
@@ -139,6 +141,7 @@ export class World {
     this.spectators = createSpectators(def, this.sky);
     this.land.add(...this.spectators);
     this.gulls.fresh = true;
+    this.moorings?.face(def.windFrom);
     this.night.setPlace(def);
   }
 
@@ -523,94 +526,19 @@ function createCoast(def, sky, seed) {
   return objects;
 }
 
-function vesselHull(b, L, B, D, color, deck) {
-  const rows = [];
-  const deckEdge = [];
-  for (let i = 0; i <= 14; i++) {
-    const t = i / 14;
-    const w = (B / 2) * Math.sin(Math.min(1, t * 1.7 + 0.02) * Math.PI * 0.5) ** 0.8;
-    const y = D * (1 + 0.35 * (1 - t) ** 2);
-    const z = -L / 2 + t * L;
-    rows.push([[-w, y, z], [-w * 0.86, 0.1, z + (1 - t) * 0.5], [0, -0.4, z + (1 - t) * 1.1], [w * 0.86, 0.1, z + (1 - t) * 0.5], [w, y, z]]);
-    deckEdge.push([[-w, y - 0.04, z], [w, y - 0.04, z]]);
-  }
-  b.add(loft(rows, { flip: true }), color);
-  b.add(cap(rows[14], true), color);
-  b.add(loft(deckEdge, { flip: true }), deck);
-}
-
-function committeeBoat() {
-  const b = new Builder();
-  vesselHull(b, 9, 3, 1.05, '#f6f7f4', '#d9c6a3');
-  b.add(new THREE.BoxGeometry(2.1, 1.35, 2.7), '#f6f7f4', { pos: [0, 1.75, 0.1] });
-  b.add(new THREE.BoxGeometry(2.14, 0.55, 2.3), '#1c2833', { pos: [0, 1.98, 0.02] });
-  b.add(new THREE.BoxGeometry(2.4, 0.1, 3.2), '#f6f7f4', { pos: [0, 2.47, 0.15] });
-  b.add(new THREE.BoxGeometry(2.92, 0.16, 8.3), '#1c5fa8', { pos: [0, 0.62, 0.45], scale: [1.0, 1, 0.75] });
-  b.rod([0, 2.5, 0.6], [0, 5.4, 0.6], 0.045, '#c3cbd1', 0.03);
-  b.rod([-0.9, 4.4, 0.6], [0.9, 4.4, 0.6], 0.025, '#c3cbd1');
-  b.add(new THREE.PlaneGeometry(0.9, 0.6), '#f7b50c', { pos: [0.45, 4.05, 1.05], rot: [0, 1.2, 0] });
-  b.add(new THREE.PlaneGeometry(0.9, 0.6), '#d0382b', { pos: [-0.8, 4.05, 1.05], rot: [0, 1.2, 0] });
-  for (const [x, z, c] of [[-0.6, 2.6, '#d0382b'], [0.5, 2.9, '#1c5fa8'], [0.1, -2.2, '#f7b50c']]) {
-    b.capsule([x, 1.35, z], [x, 1.85, z], 0.19, c);
-    b.add(new THREE.SphereGeometry(0.14, 12, 10), '#d9a27c', { pos: [x, 2.2, z] });
-    b.capsule([x - 0.08, 0.95, z], [x - 0.08, 1.3, z], 0.09, '#24303b');
-    b.capsule([x + 0.08, 0.95, z], [x + 0.08, 1.3, z], 0.09, '#24303b');
-  }
-  return b.build();
-}
-
-/** Semi-rigide du moniteur. */
-function coachBoat() {
-  const b = new Builder();
-  const tube = '#9aa3a8';
-  for (const x of [-0.85, 0.85]) {
-    b.capsule([x, 0.42, 2.1], [x, 0.46, -1.1], 0.27, tube);
-    b.capsule([x, 0.46, -1.1], [0, 0.66, -2.5], 0.26, tube);
-  }
-  b.add(new THREE.BoxGeometry(1.4, 0.16, 4.2), '#d7dcdc', { pos: [0, 0.3, 0.1] });
-  b.add(new THREE.BoxGeometry(0.62, 0.85, 0.5), '#f6f7f4', { pos: [0, 0.8, 0.2] });
-  b.add(new THREE.BoxGeometry(0.58, 0.32, 0.05), '#1c2833', { pos: [0, 1.36, 0.02], rot: [-0.3, 0, 0] });
-  b.add(new THREE.BoxGeometry(0.42, 0.85, 0.5), '#20272e', { pos: [0, 0.75, 2.3] });
-  for (const x of [-0.85, 0.85]) b.capsule([x, 0.44, 1.2], [x, 0.45, 0.2], 0.285, '#c7352a');
-  b.capsule([0, 1.12, 0.85], [0, 1.6, 0.85], 0.2, '#f7b50c');
-  b.capsule([-0.1, 0.5, 0.85], [-0.1, 1, 0.85], 0.1, '#24303b');
-  b.capsule([0.1, 0.5, 0.85], [0.1, 1, 0.85], 0.1, '#24303b');
-  b.add(new THREE.SphereGeometry(0.15, 12, 10), '#c98f68', { pos: [0, 1.97, 0.85] });
-  return b.build();
-}
-
-function cruiser(hull, sails) {
-  const b = new Builder();
-  vesselHull(b, 10.5, 3.2, 1.15, hull, '#cdb48a');
-  b.add(new THREE.BoxGeometry(1.7, 0.5, 3.6), '#f6f7f4', { pos: [0, 1.4, -0.3] });
-  b.rod([0, 1, -1], [0, 14.2, -0.7], 0.09, '#c3cbd1', 0.06);
-  b.rod([0, 2.2, -1], [0.7, 2.2, 3.6], 0.07, '#c3cbd1');
-  const surface = (a, c, d, belly) => {
-    const rows = [];
-    for (let j = 0; j <= 10; j++) {
-      const v = j / 10;
-      const row = [];
-      for (let i = 0; i <= 8; i++) {
-        const u = i / 8;
-        const p = [0, 1, 2].map((k) => lerp(lerp(a[k], d[k], v), lerp(c[k], d[k], v), u));
-        p[0] += Math.sin(u * Math.PI) * belly * (1 - v * 0.75);
-        row.push(p);
-      }
-      rows.push(row);
-    }
-    return loft(rows);
-  };
-  b.add(surface([0, 2.35, -0.95], [0.7, 2.35, 3.5], [0, 13.9, -0.72], 0.55), sails);
-  b.add(surface([0, 1.7, -5.0], [0.9, 1.9, -0.6], [0, 12.4, -0.85], 0.7), sails);
-  return b.build();
-}
-
 function createSpectators(def, sky) {
   const up = def.windFrom * DEG;
   const at = (r, u) => [Math.cos(up) * r + Math.sin(up) * (u - 85), Math.sin(up) * r - Math.cos(up) * (u - 85)];
   const material = hazeMaterial(sky, { roughness: 0.6, side: THREE.DoubleSide });
-  const make = (geometry, [x, z], heading, drift = null) => {
+  // La toile laisse passer un peu de jour : à contre-jour, elle ne vire pas au gris.
+  const canvas = hazeMaterial(sky, { roughness: 0.8, side: THREE.DoubleSide, emissive: '#fff6e4', emissiveIntensity: 0.24 });
+  const make = ({ hull: geometry, sails, length }, [x, z], heading, drift = null) => {
     const m = new THREE.Mesh(geometry, material);
+    if (sails) {
+      const s = new THREE.Mesh(sails, canvas);
+      s.castShadow = true;
+      m.add(s);
+    }
     m.rotation.order = 'YXZ';
     m.castShadow = true;
     let time = heading * 10;
@@ -619,7 +547,7 @@ function createSpectators(def, sky) {
     m.position.set(x, 0, z);
     m.rotation.y = -heading;
     geometry.computeBoundingBox();
-    m.userData.length = geometry.boundingBox.max.z - geometry.boundingBox.min.z;
+    m.userData.length = length;
     m.userData.update = (waves, dt) => {
       time += dt;
       m.position.x = mooring.x;

@@ -82,8 +82,57 @@ function people(sky, n) {
   return { mesh, gait, shirt };
 }
 
+/** Guidon de la SRSP, redessiné d'après celui du club : hermine sur bleu clair, clés de saint Pierre sur bleu foncé. */
+function guidon() {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [879, 594];
+  const g = c.getContext('2d');
+  g.scale(3, 3);
+  g.translate(-5, -4);
+  g.fillStyle = '#3291bd';
+  g.fillRect(0, 0, 310, 100);
+  g.fillStyle = '#1c439c';
+  g.fillRect(0, 100, 310, 110);
+  // Moucheture d'hermine.
+  g.fillStyle = '#0b0d10';
+  for (const [x, y] of [[65.3, 41], [53.3, 51.2], [77.6, 51.2]]) { g.beginPath(); g.arc(x, y, 4.6, 0, 7); g.fill(); }
+  g.fill(new Path2D('M63 43 L67.6 43 L67.2 49.4 L76 47.8 L76 54.6 L67.4 52.8 Q68 62 75.6 84.6 Q75.8 87.6 69 87.6 L67.4 92.4 Q66 94.2 64.6 92.4 L63.2 87.6 Q56.4 87.4 57 84.6 Q63 64 63.4 52.8 L54.6 54.6 L54.6 47.8 L63.4 49.4 Z'));
+  // Clés croisées, pannetons en haut.
+  g.fillStyle = g.strokeStyle = '#ffffff';
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(65, 132.5);
+    g.scale(s, 1);
+    g.rotate(Math.PI / 4);
+    g.fillRect(-3.8, -28.5, 7.6, 46);
+    g.fillRect(-3.8, -28.5, 11, 4.6);
+    g.fillRect(-3.8, -20.5, 14, 11);
+    g.lineWidth = 6.2;
+    g.beginPath();
+    g.roundRect(-7.2, 17.5, 14.4, 15, 5);
+    g.stroke();
+    g.restore();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+/** Triangle de tissu, pointe au vent arrière, à l'image du guidon. */
+function pennantGeometry(long, tall) {
+  const g = new THREE.PlaneGeometry(long, tall, 18, 6).translate(long / 2, 0, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    p.setY(i, p.getY(i) * (1 - p.getX(i) / long));
+    g.attributes.uv.setY(i, 0.5 + p.getY(i) / tall);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3));
+  return g;
+}
+
 /** Pavillon à trois bandes, du mât vers le large. */
-function flag(sky, stripes) {
+function stripedGeometry(stripes) {
   const g = new THREE.PlaneGeometry(1.65, 1.1, 15, 4).translate(0.825, 0, 0).toNonIndexed();
   const p = g.attributes.position;
   const colors = [];
@@ -94,13 +143,21 @@ function flag(sky, stripes) {
     for (let k = 0; k < 3; k++) colors.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return g;
+}
+
+/** Tissu qui flotte. Sans bandes de couleur, c'est le guidon du club. */
+function flag(sky, stripes) {
+  const long = stripes ? 1.65 : 2.7;
+  const g = stripes ? stripedGeometry(stripes) : pennantGeometry(long, 1.82);
   const blow = { value: 0.5 };
-  const m = chain(hazeMaterial(sky, { side: THREE.DoubleSide }), 'flag', (sh) => {
+  const m = chain(hazeMaterial(sky, { side: THREE.DoubleSide, ...(stripes ? {} : { map: guidon() }) }), 'flag', (sh) => {
+    sh.uniforms.uLong = { value: long };
     sh.uniforms.uBlow = blow;
     sh.uniforms.uTime = sky.uniforms.uTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uBlow;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uBlow;\nuniform float uLong;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float along = transformed.x / 1.65;
+        float along = transformed.x / uLong;
         transformed.z += along * (0.16 * sin(transformed.x * 4.2 - uTime * (5.0 + 7.0 * uBlow) + position.y * 0.8) + 0.05 * sin(transformed.x * 9.0 - uTime * 13.0));
         // Par petit temps, le tissu retombe le long du mât.
         float droop = 1.0 - smoothstep(0.0, 0.45, uBlow);

@@ -5,7 +5,8 @@ import { Builder, loft } from '../geometry.js';
 import { hazeMaterial } from '../haze.js';
 import { makeRng } from '../util.js';
 import { MOLE, QUAY, elevation, moleAt } from './kerbourgnec.js';
-import { car, hull, placer } from './surroundings.js';
+import { MOORED, tender } from './boats.js';
+import { car, placer } from './surroundings.js';
 
 const DECK = MOLE.top;
 const STONES = ['#8f8676', '#857c6c', '#999080'];
@@ -56,7 +57,14 @@ function mole(b, granite) {
   for (let k = 0; k < 10; k++) put(box, '#9d9484', [104 + k * 0.55, DECK - 0.4 - k * 0.42, -half - 0.5], [0.6, 0.42, 1.2]);
   for (const x of [28, 98, 121]) for (const s of [-0.25, 0.25]) put(box, '#6a6f72', [x + s, 1, -half - 0.12], [0.07, 5.4, 0.07]);
   const paints = ['#2468a2', '#e8a92a', '#d9552f', '#e9ebe8', '#c8352b', '#38a08f', '#f0c93a'];
-  for (let i = 0; i < 15; i++) put(hull, paints[(i * 3) % 7], [44 + i * 4.3, DECK + 0.55, 1.35], [3.3, -0.5, 0.95 + (i % 3) * 0.2]);
+  for (let i = 0; i < 15; i++) moored(b, tender(paints[(i * 3) % 7], 2.5 + (i % 3) * 0.3), a, end, 44 + i * 4.3, 1.3 + (i % 2) * 0.12, (i % 5) * 0.05);
+}
+
+/** Pose une annexe dans le repère du môle, étrave vers le bout. */
+function moored(b, geometry, a, end, x, z, twist) {
+  const turn = Math.atan2(end[1] - a[1], end[0] - a[0]);
+  const m = new THREE.Matrix4().makeRotationY(-turn).setPosition(a[0], DECK, a[1]);
+  b.merge(geometry, m.multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2 + twist).setPosition(x, 0.06, z)));
 }
 
 /** Quai d'Orange : perré de pierre incliné, chaussée et trottoir. */
@@ -117,27 +125,6 @@ export function portOrange(b, granite, ground) {
   details(b, ground);
 }
 
-/** Petit bateau à moteur : ligne de flottaison à 0, étrave vers -z. */
-function motorboat() {
-  const b = new Builder();
-  b.add(hull, '#f1f2ee', { pos: [0, -0.32, 0], scale: [5.2, 1.05, 2] });
-  b.add(hull, '#c9cfd0', { pos: [-0.1, 0.62, 0], scale: [4.6, 0.12, 1.6] });
-  b.add(box, '#f6f7f4', { pos: [0.35, 1.1, 0], scale: [1.5, 0.85, 1.25] });
-  b.add(box, '#26323d', { pos: [0.4, 1.32, 0], scale: [1.53, 0.34, 1.28] });
-  b.add(box, '#1e2327', { pos: [-2.65, 0.65, 0], scale: [0.45, 0.85, 0.4] });
-  return b.build().rotateY(Math.PI / 2);
-}
-
-/** Petit voilier au mouillage, voile ferlée. */
-function dayboat() {
-  const b = new Builder();
-  b.add(hull, '#eef0ec', { pos: [0, -0.4, 0], scale: [6.2, 1.15, 2.1] });
-  b.add(box, '#d9ddda', { pos: [0.5, 0.95, 0], scale: [2, 0.45, 1.2] });
-  b.rod([0.7, 0.7, 0], [0.7, 8, 0], 0.05, '#c3cbd1', 0.04, 5);
-  b.add(box, '#2d4f7c', { pos: [-0.9, 1.65, 0], scale: [3, 0.24, 0.22] });
-  return b.build().rotateY(Math.PI / 2);
-}
-
 /** Bateaux sur corps-mort : ils flottent, évitent au vent, et se posent sur la vase quand la mer descend. */
 export class Moorings {
   constructor(sky, [cx, cz], windFrom) {
@@ -146,38 +133,60 @@ export class Moorings {
     this.time = 0;
     this.center = { x: -40 - cx, z: -840 - cz };
     this.boats = [];
-    for (let k = 0; k < 4000 && this.boats.length < 38; k++) {
+    // Les types sont mélangés dans le port, toujours de la même façon.
+    const kinds = MOORED.flatMap((kind, i) => Array.from({ length: kind.count }, (_, k) => ({ i, k, o: (k + 0.5) / kind.count + i * 0.013 }))).sort((p, q) => p.o - q.o);
+    const models = MOORED.map((kind) => kind.build());
+    for (let k = 0; k < 6000 && this.boats.length < kinds.length; k++) {
       const [x, z] = [-150 + rng() * 205, -960 + rng() * 195];
       // Le bout du môle reste dégagé pour la balade.
       if (moleAt(x, z).d < 13 || elevation(x, z) > -0.5 || (x > 20 && z < -835)) continue;
       if (this.boats.some((p) => Math.hypot(p.wx - x, p.wz - z) < 15)) continue;
-      this.boats.push({ wx: x, wz: z, x: x - cx, z: z - cz, floor: elevation(x, z), length: 5.4, heading: (windFrom * Math.PI) / 180 + (rng() - 0.5) * 0.5, list: rng() < 0.5 ? -1 : 1, phase: rng() * 6 });
+      this.boats.push({ wx: x, wz: z, x: x - cx, z: z - cz, floor: elevation(x, z), swing: (rng() - 0.5) * 0.4, heading: 0, list: rng() < 0.5 ? -1 : 1, phase: rng() * 6 });
     }
     const material = hazeMaterial(sky, { roughness: 0.6, side: THREE.DoubleSide });
-    this.split = 27;
-    this.meshes = [[motorboat(), this.split], [dayboat(), this.boats.length - this.split]].map(([g, n]) => new THREE.InstancedMesh(g, material, n));
-    const tints = ['#ffffff', '#ffffff', '#f4e6c4', '#b9d3e8', '#ffffff', '#f0b8a8'].map((c) => new THREE.Color(c));
-    this.boats.forEach((p, i) => { const [m, k] = this.slot(i); m.setColorAt(k, tints[i % 6]); });
+    // Par type : une coque peinte, propre à chaque bateau, et son accastillage.
+    this.meshes = [];
+    models.forEach((model, i) => {
+      model.meshes = [model.tint, model.b, model.buoy].filter(Boolean).map((g) => new THREE.InstancedMesh(g.build(), material, MOORED[i].count));
+      this.meshes.push(...model.meshes);
+    });
+    const c = new THREE.Color();
+    this.boats.forEach((p, n) => {
+      const { i, k } = kinds[n];
+      const { meshes, length, keel, tint } = models[i];
+      Object.assign(p, { meshes: meshes.slice(0, -1), buoy: meshes.at(-1), k, length, keel });
+      const { paints } = MOORED[i];
+      if (tint) meshes[0].setColorAt(k, c.set(paints[k % paints.length]));
+    });
     this.o = new THREE.Object3D();
-    this.place(null);
-    this.meshes.forEach((m) => m.computeBoundingSphere());
+    this.face(windFrom);
+    // Marge pour l'évitage et la marée.
+    this.meshes.forEach((m) => { m.computeBoundingSphere(); m.boundingSphere.radius += 10; });
   }
 
-  slot(i) {
-    return i < this.split ? [this.meshes[0], i] : [this.meshes[1], i - this.split];
+  /** Tous évitent face au vent, à peu de chose près. */
+  face(windFrom) {
+    for (const p of this.boats) p.heading = (windFrom * Math.PI) / 180 + p.swing;
+    this.place(null);
   }
 
   place(waves) {
     const { o } = this;
-    this.boats.forEach((p, i) => {
-      const bottom = p.floor - this.level + 0.34;
+    this.boats.forEach((p) => {
+      const bottom = p.floor - this.level + p.keel;
       const afloat = waves ? waves.height(p.x, p.z) * 0.6 : 0;
       const dry = bottom > afloat;
       o.position.set(p.x, dry ? bottom : afloat, p.z);
       o.rotation.set(dry ? 0 : Math.sin(this.time * 1.1 + p.phase) * 0.03, -p.heading - (dry ? 0 : Math.sin(this.time * 0.16 + p.phase) * 0.12), dry ? p.list * 0.13 : Math.sin(this.time * 0.8 + p.phase) * 0.05, 'YXZ');
       o.updateMatrix();
-      const [m, k] = this.slot(i);
-      m.setMatrixAt(k, o.matrix);
+      for (const m of p.meshes) m.setMatrixAt(p.k, o.matrix);
+      if (dry) {
+        // Bateau échoué : la bouée est sur le sable, ou flotte encore juste à côté.
+        o.position.y = Math.max(bottom - p.keel + 0.2, afloat);
+        o.rotation.set(0, -p.heading, 0);
+        o.updateMatrix();
+      }
+      p.buoy.setMatrixAt(p.k, o.matrix);
     });
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
   }
