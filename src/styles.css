@@ -279,6 +279,22 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 @media (hover: none) and (pointer: coarse) { .touch { display: flex; } }
 .touch { position: absolute; left: var(--safe-l); right: var(--safe-r); bottom: var(--safe-b); justify-content: space-between; }
 .touch-group { display: flex; gap: 10px; }
+/* Barre progressive : le curseur suit le pouce, et revient au milieu quand on lâche. */
+.hud { --helm-w: 170px; }
+.hud[data-helm="arrows"] { --helm-w: 126px; }
+.hud[data-helm="arrows"] .helm, .hud[data-helm="slider"] .arrows { display: none; }
+.helm {
+  --p: 0; --knob: 46px; position: relative; flex: 0 1 var(--helm-w); height: 58px; margin-right: 14px; padding: 0 12px;
+  display: flex; align-items: center; justify-content: space-between; container-type: inline-size;
+  background: var(--ink-soft); border-radius: var(--radius); font-size: 18px; color: var(--mute); pointer-events: auto; touch-action: none; cursor: grab;
+}
+.helm::before { content: ""; position: absolute; left: calc(50% - 1px); top: 6px; bottom: 6px; width: 2px; background: var(--ink-line); }
+.helm i {
+  position: absolute; left: calc(50% - var(--knob) / 2); top: 6px; bottom: 6px; width: var(--knob); background: var(--accent); border-radius: var(--radius);
+  transform: translateX(calc(var(--p) * (50cqw + 12px - var(--knob) / 2 - 6px))); transition: transform 180ms var(--ease-out);
+}
+.helm i::after { content: ""; position: absolute; left: calc(50% - 1px); top: 30%; bottom: 30%; width: 2px; background: var(--ink); }
+.helm.on i { transition: none; }
 .touch button { width: 58px; height: 58px; font-size: 22px; touch-action: none; }
 .touch button.on, .touch button:active { transform: scale(0.95); background: var(--accent); color: var(--ink); }
 @media (hover: none) and (pointer: coarse) {
@@ -305,8 +321,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .tasks li:not(.now) { display: none; }
   .hud-time { display: flex; flex-direction: row-reverse; gap: 12px; align-items: center; }
   .hud-buttons { margin: 0; }
-  /* Sur téléphone couché, le spi se place à côté des flèches de barre. */
-  .hud-buttons .hud-spi { position: fixed; left: calc(var(--safe-l) + 140px); bottom: var(--safe-b); width: 58px; height: 58px; font-size: 22px; }
+  /* Sur téléphone couché, le spi se place à côté de la barre. */
+  .hud-buttons .hud-spi { position: fixed; left: calc(var(--safe-l) + var(--helm-w) + 14px); bottom: var(--safe-b); width: 58px; height: 58px; font-size: 22px; }
   .time { font-size: 28px; }
   .time-sub { position: absolute; right: 0; top: 46px; white-space: nowrap; }
   .time-tide { position: absolute; right: 0; top: 68px; white-space: nowrap; }
@@ -316,9 +332,13 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 @media (max-height: 560px) and (hover: none) and (pointer: coarse) {
   .touch button, .hud-buttons .hud-spi { width: 52px; height: 52px; }
   .touch-group { gap: 6px; }
-  .hud-buttons .hud-spi { left: calc(var(--safe-l) + 122px); }
+  .helm { height: 52px; }
+  .hud[data-helm="arrows"] { --helm-w: 110px; }
+  .hud-buttons .hud-spi { left: calc(var(--safe-l) + var(--helm-w) + 10px); }
+  /* « Replacer » sert rarement : sous le chrono, il laisse la place à la barre. */
+  .touch button[data-act="reset"] { position: fixed; right: var(--safe-r); top: calc(var(--safe-t) + 92px); width: 44px; height: 44px; font-size: 18px; }
   .hud-map { width: 92px; height: 96px; bottom: calc(var(--safe-b) + 62px); }
-  .hud-inst { left: calc(var(--safe-l) + 182px); right: calc(var(--safe-r) + 234px); bottom: var(--safe-b); justify-items: center; gap: 5px; }
+  .hud-inst { left: calc(var(--safe-l) + var(--helm-w) + 70px); right: calc(var(--safe-r) + 176px); bottom: var(--safe-b); justify-items: center; gap: 5px; }
   .inst { height: 52px; padding: 4px 10px; gap: 10px; align-items: center; }
   .dial { width: 44px; height: 44px; }
   .speed b { font-size: 25px; }
@@ -340,6 +360,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .pips { margin-top: 5px; }
   .hud-rank { width: max-content; }
   .toast { top: calc(var(--safe-t) + 88px); }
+  .toast { max-width: calc(100vw - var(--safe-l) - var(--safe-r) - 116px); }
   .toast p { padding: 6px 14px; font-size: 14.5px; }
   .time-sub { font-size: 13px; top: 42px; }
   .time-tide { font-size: 13px; top: 66px; }
@@ -396,6 +417,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .trim-track { height: 72px; }
   .status { font-size: 14.5px; }
   .touch button { width: 56px; height: 56px; }
+  .hud { --helm-w: 150px; }
+  .helm { --knob: 42px; height: 56px; padding: 0 9px; font-size: 16px; }
   .touch-group { gap: 8px; }
   .count { top: 46%; }
   /* « Replacer » sert rarement : en haut à gauche, il libère l'espace entre la barre et les voiles. */

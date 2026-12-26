@@ -11,10 +11,28 @@ const KEYS = {
 };
 const ACTIONS = { e: 'trim', ' ': 'tack', c: 'camera', m: 'chart', g: 'spi', l: 'lamp', r: 'reset', escape: 'pause' };
 
+/** Course du pouce, en pixels, entre le repos et toute la barre. */
+const HELM_TRAVEL = 64;
+
+/**
+ * Glissement du pouce -> position du curseur, de -1 (bâbord) à 1 (tribord).
+ * `room` : place restante jusqu'au bord gauche de l'écran, pour que toute la barre reste accessible.
+ */
+export function helmDrag(dx, room = HELM_TRAVEL) {
+  return clamp(dx / (dx < 0 ? clamp(room, 16, HELM_TRAVEL) : HELM_TRAVEL), -1, 1);
+}
+
+/** Position du curseur -> ordre de barre : doux au début, toute la barre au bout. */
+export function helmCurve(p) {
+  const a = Math.abs(p);
+  return a < 0.04 ? 0 : Math.sign(p) * a ** 1.6;
+}
+
 export class Controls {
   constructor(canvas, onAction) {
     this.held = new Map(); // code physique -> intention
     this.touch = new Set();
+    this.helm = null; // barre progressive : ordre de -1 à 1, ou null si personne ne la tient
     this.onAction = onAction;
     this.enabled = false;
     this.steer = 0;
@@ -69,12 +87,51 @@ export class Controls {
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, up);
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     });
+    this.bindHelm(root.querySelector('.helm'));
     root.querySelectorAll('[data-act]:not(.hud-buttons *)').forEach((b) => b.addEventListener('click', () => this.enabled && this.onAction(b.dataset.act)));
+  }
+
+  /** Barre progressive : on pose le pouce n'importe où sur la piste, puis on glisse. */
+  bindHelm(track) {
+    if (!track) return;
+    let grip = null;
+    const show = (p) => {
+      track.style.setProperty('--p', p.toFixed(3));
+      track.setAttribute('aria-valuenow', Math.round(p * 100));
+    };
+    track.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (grip) return;
+      grip = { id: e.pointerId, x: e.clientX };
+      track.setPointerCapture(e.pointerId);
+      track.classList.add('on');
+      this.helm = 0;
+    });
+    track.addEventListener('pointermove', (e) => {
+      if (grip?.id !== e.pointerId) return;
+      const p = helmDrag(e.clientX - grip.x, grip.x - 5);
+      this.helm = helmCurve(p);
+      show(p);
+    });
+    this.dropHelm = () => {
+      grip = null;
+      this.helm = null;
+      track.classList.remove('on');
+      show(0);
+    };
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(t, (e) => grip?.id === e.pointerId && this.dropHelm());
+    track.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** Ordre de barre demandé, tous moyens confondus. */
+  get wantedHelm() {
+    return (this.is('starboard') ? 1 : 0) - (this.is('port') ? 1 : 0) || this.helm || 0;
   }
 
   release() {
     this.held.clear();
     this.touch.clear();
+    this.dropHelm?.();
   }
 
   is(name) {
@@ -95,10 +152,9 @@ export class Controls {
 
   /** Traduit les intentions en ordres de barre et d'écoute. */
   apply(s, dt) {
-    const port = this.is('port');
-    const star = this.is('starboard');
-    const want = (star ? 1 : 0) - (port ? 1 : 0);
-    if (want) this.maneuver = null;
+    const want = this.wantedHelm;
+    // Un pouce simplement posé sur la barre n'interrompt pas un virement assisté.
+    if (Math.abs(want) > 0.1) this.maneuver = null;
 
     if (this.maneuver) {
       const m = this.maneuver;

@@ -1,4 +1,4 @@
-import { el, escapeHtml } from './dom.js';
+import { el, escapeHtml, TOUCH_ONLY } from './dom.js';
 import { drawCoursePreview, drawOutingPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
 import { weatherDetail } from '../weather.js';
@@ -324,6 +324,7 @@ export class Menu {
           <div class="field"><span class="label">Niveau des adversaires</span>${segmented('difficulty', DIFFICULTIES, s.difficulty)}</div>
           <div class="field"><span class="label">Réglage de voile</span>${segmented('autoTrim', { true: 'Assisté', false: 'Manuel' }, String(s.autoTrim))}</div>
           <div class="field"><span class="label">Flèches de parcours</span>${segmented('guide', { true: 'Affichées', false: 'Masquées' }, String(s.guide))}</div>
+          ${TOUCH_ONLY ? `<div class="field"><span class="label">Barre</span>${segmented('helm', { slider: 'Progressive', arrows: 'Flèches' }, s.helm)}</div>` : ''}
           ${canFill ? `<div class="field"><span class="label">Plein écran</span>${segmented('fullscreen', { true: 'Oui', false: 'Non' }, String(s.fullscreen))}</div>` : ''}
           ${needsIcon ? `<div class="field"><span class="label">Plein écran</span><p class="note">Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». Ouvrez ensuite le jeu avec son icône.</p></div>` : ''}
         </div>
@@ -342,6 +343,7 @@ export class Menu {
     this.bindSeg(n, 'quality', (v) => { s.quality = v; this.api.setting('quality'); });
     this.bindSeg(n, 'difficulty', (v) => { s.difficulty = v; this.api.setting('difficulty'); });
     this.bindSeg(n, 'autoTrim', (v) => { s.autoTrim = v === 'true'; this.api.setting('autoTrim'); });
+    if (TOUCH_ONLY) this.bindSeg(n, 'helm', (v) => { s.helm = v; this.api.setting('helm'); });
     if (canFill) this.bindSeg(n, 'fullscreen', (v) => { s.fullscreen = v === 'true'; this.api.setting('fullscreen'); });
     this.bindSeg(n, 'guide', (v) => { s.guide = v === 'true'; this.api.setting('guide'); });
   }

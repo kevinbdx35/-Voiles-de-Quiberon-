@@ -86,6 +86,7 @@ export class Game {
 
     this.hud = new Hud(root, (a) => this.action(a));
     this.controls.bindTouch(this.hud.root);
+    this.hud.setHelm(this.store.settings.helm);
     this.results = new Results(root, { onRestart: () => this.start(this.mode), onMenu: () => this.toMenu() });
     this.report = new Report(root, { onRestart: () => this.start('free', this.outing.id), onContinue: () => this.keepSailing(), onMenu: () => this.toMenu() });
     this.menu = new Menu(root, this.store, {
@@ -314,7 +315,7 @@ export class Game {
     this.hud.show(true);
     this.hud.root.classList.add('is-intro');
     this.hud.root.classList.remove('is-paused');
-    this.tutorial = mode === 'training' ? createTutorial() : null;
+    this.tutorial = mode === 'training' ? createTutorial(this.store.settings.helm) : null;
     this.hud.setTasks(this.tutorial?.view() ?? null);
     this.state = 'intro';
     this.clock = 0;
@@ -391,7 +392,7 @@ export class Game {
     if (this.player.finished) return this.autopilot?.update(dt);
     if (this.state === 'countdown' || this.state === 'intro') {
       s.sheetTarget = 1.25;
-      s.rudderInput = this.controls.is('starboard') - this.controls.is('port');
+      s.rudderInput = this.controls.wantedHelm;
       return;
     }
     this.controls.apply(s, dt);
@@ -525,6 +526,7 @@ export class Game {
     const s = this.store.settings;
     if (name === 'volume') this.audio.setVolume(key, s.volumes[key]);
     if (name === 'fullscreen') (s.fullscreen ? fillScreen : leaveScreen)();
+    if (name === 'helm') this.hud.setHelm(s.helm);
     if (name === 'quality') this.world.setQuality(s.quality);
     if (name === 'autoTrim') this.controls.auto = s.autoTrim;
     if (name === 'guide' && this.state === 'racing') this.showGuide();
@@ -897,11 +899,11 @@ const smooth = (v, a, b) => {
 };
 
 /** Exercices de l'entraînement, validés par ce que fait réellement le bateau. */
-function createTutorial() {
+function createTutorial(helm) {
   const key = (keyboard, touch) => (TOUCH_ONLY ? touch : keyboard);
   const tasks = [
     { id: 'speed', text: `Gardez ${key('Z', '↑')} enfoncé et dépassez 3 nœuds` },
-    { id: 'turn', text: `Tournez avec ${key('Q et D', '← et →')}` },
+    { id: 'turn', text: `Tournez avec ${key('Q et D', helm === 'arrows' ? '← et →' : 'la barre jaune')}` },
     { id: 'tack', text: key('Virez de bord avec Espace', 'Virez de bord avec la double flèche') },
     { id: 'mark', text: 'Passez la première porte' },
     { id: 'gybe', text: 'Empannez au vent arrière' },

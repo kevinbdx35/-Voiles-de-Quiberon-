@@ -24,6 +24,8 @@ npm run dev      # http://localhost:5173
 | R | Redresser ou replacer le bateau |
 | Échap | Pause |
 
+Sur téléphone, la barre est progressive : posez le pouce sur la piste en bas à gauche et glissez. Un petit écart corrige le cap, un grand donne toute la barre. Les flèches restent disponibles dans Options.
+
 Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit. Pour monter, tirez des bords à environ 45° du vent. Les taches sombres sur l'eau sont de vraies rafales.
 
 ## Simulation

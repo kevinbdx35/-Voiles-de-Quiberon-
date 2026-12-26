@@ -12,7 +12,10 @@ const ALLURES = [[36, 'face au vent'], [58, 'près'], [80, 'petit largue'], [100
 
 const TOUCH = `
   <div class="touch" aria-label="Commandes tactiles">
-    <div class="touch-group">
+    <div class="helm" role="slider" tabindex="0" aria-label="Barre : glissez à gauche ou à droite" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+      ${icon('left')}<i></i>${icon('right')}
+    </div>
+    <div class="touch-group arrows">
       <button type="button" data-hold="port" aria-label="Tourner à bâbord">${icon('left')}</button>
       <button type="button" data-hold="starboard" aria-label="Tourner à tribord">${icon('right')}</button>
     </div>
@@ -99,6 +102,11 @@ export class Hud {
     this.map.large = v;
     this.root.classList.toggle('is-chart', v);
     this.slow = 0;
+  }
+
+  /** Barre tactile : 'slider' (progressive) ou 'arrows'. */
+  setHelm(kind) {
+    this.root.dataset.helm = kind === 'arrows' ? 'arrows' : 'slider';
   }
 
   show(v) {

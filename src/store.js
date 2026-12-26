@@ -6,7 +6,7 @@ const KEY = 'ocean-race-3d';
 const VERSION = 2;
 
 const DEFAULTS = {
-  settings: { quality: 'medium', difficulty: 'normal', guide: true, autoTrim: true, fullscreen: true, volumes: { master: 0.7, ambient: 0.6, effects: 0.8 } },
+  settings: { quality: 'medium', difficulty: 'normal', guide: true, autoTrim: true, fullscreen: true, helm: 'slider', volumes: { master: 0.7, ambient: 0.6, effects: 0.8 } },
   selection: { course: 'kerbourgnec', wind: 'medium', mode: 'race', time: 'day' },
   boat: DEFAULT_BOAT,
   best: {},
