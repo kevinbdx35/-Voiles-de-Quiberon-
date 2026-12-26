@@ -1,7 +1,7 @@
 import { el, escapeHtml, TOUCH_ONLY } from './dom.js';
 import { drawCoursePreview, drawOutingPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
-import { weatherDetail } from '../weather.js';
+import { conditionsText, weatherDetail } from '../weather.js';
 import { canFill, needsIcon } from './fullscreen.js';
 import { COURSES, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
 import { SKINS } from '../sailor.js';
@@ -153,22 +153,20 @@ export class Menu {
     }
   }
 
-  /** Explique où la vraie météo s'applique, et ce qu'elle annonce. */
+  /** Annonce le vent et la marée du moment, et où leur force réelle s'applique. */
   async showLive() {
     const note = this.screens.courses.querySelector('[data-live]');
     const { wind, mode, course } = this.store.selection;
-    note.hidden = wind !== LIVE_WIND;
-    if (note.hidden) return;
+    const sea = !!COURSES[course].place;
+    const live = wind === LIVE_WIND;
     const usual = WIND_LEVELS[LIVE_FALLBACK].label;
-    if (mode !== 'free' || !COURSES[course].place) {
-      note.textContent = `Seulement en navigation libre à Kerbourgnec ou dans la baie. Ici, le vent sera « ${usual} ».`;
-      return;
-    }
     note.textContent = 'Lecture de la météo...';
     const w = await this.api.weather();
     const now = this.store.selection;
     if (now.wind !== wind || now.mode !== mode || now.course !== course) return;
-    note.textContent = w ? weatherDetail(w) : `Météo injoignable. Le vent sera « ${usual} ».`;
+    if (!w) note.textContent = 'Météo injoignable : vent et marée habituels du parcours.';
+    else if (live && mode === 'free' && sea) note.textContent = weatherDetail(w);
+    else note.textContent = `${conditionsText(w, sea)}${live ? ` La force réelle ne vaut qu'en navigation libre à Kerbourgnec ou dans la baie : ici, « ${usual} ».` : ''}`;
   }
 
   showBests() {

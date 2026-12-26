@@ -33,7 +33,7 @@ export const COURSES = {
   kerbourgnec: {
     id: 'kerbourgnec',
     name: 'École de Kerbourgnec',
-    summary: 'Saint-Pierre-Quiberon : départ devant la plage, brise régulière venue de la baie.',
+    summary: 'Saint-Pierre-Quiberon : départ devant la plage, face au vent du jour.',
     place: 'kerbourgnec',
     center: [262, -34],
     freeRadius: 1650,
@@ -56,7 +56,7 @@ export const COURSES = {
   baie: {
     id: 'baie',
     name: 'Baie de Quiberon',
-    summary: "Du large vers la plage, par vent de terre : eau plate, rafales, deux remontées au vent.",
+    summary: 'Devant la plage, un parcours plus long, avec deux remontées au vent.',
     place: 'kerbourgnec',
     center: [262, -30],
     freeRadius: 1650,

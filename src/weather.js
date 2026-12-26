@@ -77,6 +77,9 @@ const limitText = (w) => (w.limited ? ` Vent ramené à ${n(w.played)} nd pour l
 
 /** Résumé court, affiché au départ. */
 export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}${w.rain ? `, ${w.sky}` : w.visibility < 2000 ? ', visibilité réduite' : ''}.${limitText(w)}`;
+/** Sens du vent et marée, valables dans tous les modes. `sea` : le parcours est sur le vrai plan d'eau. */
+export const conditionsText = (w, sea) => `Vent réel ${windFromText(w.dir)}.${sea && w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
+export const conditionsToast = (w, sea) => (sea && w.tide ? `Vent réel ${windFromText(w.dir)}, mer ${w.tide.next().rising ? 'montante' : 'descendante'}` : `Vent réel ${windFromText(w.dir)}`);
 /** Résumé complet, affiché dans le menu. */
 export const weatherDetail = (w) => {
   const more = [w.sky[0].toUpperCase() + w.sky.slice(1)];

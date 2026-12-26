@@ -7,6 +7,7 @@ import { availableParallelism } from 'node:os';
 import { COURSES, WIND_LEVELS } from '../src/config.js';
 import { Wind } from '../src/wind.js';
 import { createBoatState, startRighting } from '../src/physics.js';
+import { realCourse } from '../src/conditions.js';
 import { Race, buildCourse, createRacer, startGrid } from '../src/race.js';
 import { Opponent } from '../src/ai/opponent.js';
 import { PROFILES } from '../src/ai/strategy.js';
@@ -15,8 +16,10 @@ import { headingTowards, steerTo } from '../src/ai/navigation.js';
 import { Simulation } from '../src/simulation.js';
 import { makeRng, formatTime } from '../src/util.js';
 
-export function runRace(courseId, knots, seed, fps = 60, spy = null) {
-  const course = buildCourse(COURSES[courseId]);
+/** @param real {dir, level} : vrai vent et vraie marée, ou null pour les conditions habituelles */
+export function runRace(courseId, knots, seed, fps = 60, spy = null, real = null) {
+  const course = buildCourse(real ? realCourse(COURSES[courseId], real) : COURSES[courseId]);
+  if (course.shore && real) course.shore.tide = real.level;
   const wind = new Wind(course.def.windFrom, knots, course.def.puff);
   wind.time = seed * 17;
   const rng = makeRng(seed);
@@ -39,12 +42,12 @@ export function runRace(courseId, knots, seed, fps = 60, spy = null) {
   return { race, stats };
 }
 
-function report({ id, level, seed, free }) {
+function report({ id, level, seed, free, real }) {
   if (free) return { dnf: 0, text: checkFreeSail(id, free) };
-  const { race, stats } = runRace(id, WIND_LEVELS[level].knots, seed, seed === 2 ? 30 : 60);
+  const { race, stats } = runRace(id, WIND_LEVELS[level].knots, seed, seed === 2 || real ? 30 : 60, null, real);
   const line = race.order.map((r) => `${r.name} ${r.dnf ? 'DNF@' + r.step : formatTime(r.finishTime + r.penalty)}${r.penalty ? `(+${r.penalty})` : ''}`);
   const dnf = race.racers.filter((r) => r.dnf).length;
-  return { dnf, text: `${dnf ? 'ECHEC' : 'ok   '} ${id}/${level}#${seed}  ${line.join('  ')}  ${JSON.stringify(stats)}` };
+  return { dnf, text: `${dnf ? 'ECHEC' : 'ok   '} ${id}/${level}#${seed}${real ? ` vent ${real.dir}°, mer ${real.level} m` : ''}  ${line.join('  ')}  ${JSON.stringify(stats)}` };
 }
 
 if (process.env.SPY) {
@@ -57,6 +60,8 @@ if (process.env.SPY) {
   // Les parcours libres sont les plus longs : ils partent en premier.
   const jobs = [['kerbourgnec', 'optimist'], ['triangle', 'optimist'], ['kerbourgnec', 'fusion']].map(([id, free]) => ({ id, free }));
   for (const id of process.argv[3]?.split(',') ?? ['offshore', 'baie', 'triangle', 'kerbourgnec', 'sprint']) for (const level of Object.keys(WIND_LEVELS)) for (let seed = 1; seed <= seeds; seed++) jobs.push({ id, level, seed });
+  // Vrai vent, vraie marée : toutes les directions doivent rester courables, à basse mer aussi.
+  if (!process.argv[3]) [[10, -3], [70, -1.5], [130, 2.5], [194, -2.5], [235, 0], [300, -3]].forEach(([dir, level], i) => jobs.push({ id: i % 2 ? 'baie' : 'kerbourgnec', level: 'medium', seed: 1, real: { dir, level } }));
   let failures = 0;
   const threads = Math.max(1, Math.min(3, availableParallelism() - 1));
   await Promise.all(Array.from({ length: threads }, () => new Promise((resolve, reject) => {

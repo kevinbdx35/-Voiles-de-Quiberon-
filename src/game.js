@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { describeMark } from './seamarks.js';
 import { FreeSail, freeWaters } from './free.js';
 import { COURSES, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
-import { LiveWeather, weatherToast } from './weather.js';
+import { LiveWeather, conditionsToast, weatherToast } from './weather.js';
+import { lowestSoon, realCourse } from './conditions.js';
 import { Showers } from './showers.js';
 import { tideShort } from './tide.js';
 import { Wind } from './wind.js';
@@ -32,7 +33,7 @@ import { Outing, OUTINGS, OUTING_COURSE } from './outings.js';
 import { DEG, clamp, damp, headingOf, lerp, makeRng, wrap } from './util.js';
 
 const INTRO_TIME = 7.5;
-const OFFLINE = `Météo injoignable : ${WIND_LEVELS[LIVE_FALLBACK].label.toLowerCase()}`;
+const OFFLINE = 'Vent et marée réels injoignables : conditions habituelles';
 
 /** Balade tranquille du bateau affiché derrière les menus. */
 class CruisePilot {
@@ -68,6 +69,7 @@ export class Game {
     this.buoys = [];
     this.wind = new Wind();
     this.weather = new LiveWeather();
+    this.weather.load(); // prêt avant le premier départ
     this.showers = new Showers();
     this.skyKey = '';
     this.state = 'menu';
@@ -121,24 +123,28 @@ export class Game {
 
   // --- Mise en place ---
 
-  setCourse(id, windLevel, free = false) {
-    const def = COURSES[id];
+  /** @param real conditions réelles : le parcours tourne face au vrai vent. Null derrière les menus et hors ligne. */
+  setCourse(id, windLevel, free = false, real = null) {
+    const base = COURSES[id];
+    const def = real ? realCourse(base, { dir: real.dir, level: lowestSoon(real.tide), race: !free }) : base;
     this.course = free ? freeWaters(def) : buildCourse(def);
-    this.wind.set(def.windFrom, WIND_LEVELS[windLevel].knots, def.puff);
-    this.waves.configure(def.windFrom * DEG, this.wind.strength, def.chop);
+    const live = real && this.isLive ? real : null; // force, ciel et pluie réels en plus
+    this.wind.set(def.windFrom, live?.played ?? WIND_LEVELS[windLevel].knots, live?.puff ?? def.puff);
+    this.waves.configure(def.windFrom * DEG, this.wind.strength, live?.chop ?? def.chop);
     this.buoys.forEach((b) => b.dispose());
     this.buoys = this.course.buoys.map((info) => {
       const b = new Buoy(info);
       this.world.actors.add(b.group);
       return b;
     });
-    if (this.courseKey !== id) {
+    const key = `${id}/${def.windFrom}/${def.center ?? ''}`;
+    if (this.courseKey !== key) {
       this.world.applyCourse(def);
-      this.courseKey = id;
+      this.courseKey = key;
       this.skyKey = '';
     }
-    this.setSky(def, null);
-    this.setTide(null);
+    this.setSky(def, live);
+    this.setTide(real?.tide ?? null);
   }
 
   /** Niveau de la mer : marée réelle, ou mi-marée si `tide` est null. */
@@ -158,7 +164,7 @@ export class Game {
     return WIND_LEVELS[wind] ? wind : LIVE_FALLBACK;
   }
 
-  /** La vraie météo ne vaut que pour la navigation libre, sur le vrai plan d'eau. */
+  /** La force, le ciel et la pluie réels ne valent que pour la navigation libre, sur le vrai plan d'eau. Le sens du vent et la marée, partout. */
   get isLive() {
     return this.store.selection.wind === LIVE_WIND && this.mode === 'free' && !!this.course.def.place;
   }
@@ -176,44 +182,32 @@ export class Game {
     this.skyKey = key;
   }
 
-  /** Met en place la vraie météo ; pendant une sortie, le vent tourne progressivement. */
-  async goLive() {
-    const race = this.race;
+  /** Pendant une longue sortie, le vent et la marée suivent leur évolution réelle. */
+  async refresh() {
+    const { race } = this;
     this.liveCheck = this.time;
-    const before = this.weather.data;
-    this.awaiting = race; // le départ attend la réponse
     const w = await this.weather.load();
-    if (this.awaiting === race) this.awaiting = null;
-    if (race !== this.race || this.state === 'menu') return;
-    if (!w) {
-      if (!before && !this.liveOn) this.hud.toast(OFFLINE, 'warn', 4, 2);
-      return;
-    }
-    if (this.liveOn === w) return;
-    const s = this.player.state;
-    if (this.state === 'intro') {
-      this.wind.set(w.dir, w.played, w.puff);
-      this.waves.configure(w.dir * DEG, this.wind.strength, w.chop);
-      this.outing?.setWind(w.played);
-      if (!this.outing?.tide) this.setTide(w.tide); // une balade peut avoir sa propre marée
-      const { shore, start } = this.course;
-      // À marée basse, le départ recule vers le large pour garder de l'eau sous la dérive.
-      this.setBack = shore.offshore(s.x, s.z, Math.max(1.5, CLASSES[s.cls].draft + 0.8)) - s.x;
-      s.x += this.setBack;
-      start.center.x += this.setBack;
-      this.race.setTide();
-      // Partir au près sur l'amure qui mène vers l'eau profonde.
-      const depth = (h) => this.course.shore?.depth(s.x + Math.sin(h) * 60, s.z - Math.cos(h) * 60) ?? 0;
-      s.heading = [-0.85, 0.85].map((a) => wrap(w.dir * DEG + a)).sort((a, b) => depth(b) - depth(a))[0];
-      s.windDir = w.dir * DEG;
-      this.rig.reset(s.heading);
-    } else {
-      this.wind.shift(w.dir, w.played, w.puff);
-      if (!this.outing?.tide) this.tide = w.tide ?? this.tide;
-    }
-    this.setSky(this.course.def, w);
+    if (!w || race !== this.race || this.state !== 'racing' || this.liveOn === w) return;
+    if (!this.outing?.tide) this.tide = w.tide ?? this.tide;
     this.liveOn = w;
-    this.hud.toast(weatherToast(w), 'info', 5, 2);
+    // Une régate garde son vent : ses bouées sont mouillées pour lui.
+    if (!race.free) return;
+    if (this.isLive) this.setSky(this.course.def, w);
+    this.wind.shift(w.dir, this.isLive ? w.played : this.wind.baseSpeed / KNOT, this.isLive ? w.puff : this.wind.puff);
+    if (this.isLive) this.hud.toast(weatherToast(w), 'info', 5, 2);
+  }
+
+  /** Navigation libre : à marée basse, le départ recule vers le large pour garder de l'eau sous la dérive. */
+  float() {
+    const { shore, start } = this.course;
+    const s = this.player.state;
+    this.setBack = shore.offshore(s.x, s.z, Math.max(1.5, CLASSES[s.cls].draft + 0.8)) - s.x;
+    s.x += this.setBack;
+    start.center.x += this.setBack;
+    this.race.setTide();
+    // Partir au près sur l'amure qui mène vers l'eau profonde.
+    const depth = (h) => shore.depth(s.x + Math.sin(h) * 60, s.z - Math.cos(h) * 60);
+    s.heading = [-0.85, 0.85].map((a) => wrap(this.wind.baseDir + a)).sort((a, b) => depth(b) - depth(a))[0];
   }
 
   clearBoats() {
@@ -266,9 +260,9 @@ export class Game {
     this.menu.sync();
   }
 
-  /** @param outing balade à objectifs (clé d'OUTINGS), en navigation libre */
-  start(mode = 'race', outing = null) {
-    if (this.store.settings.fullscreen) fillScreen();
+  /** @param outing balade à objectifs (clé d'OUTINGS), en navigation libre ; `settled` : la météo a déjà répondu */
+  start(mode = 'race', outing = null, settled = false) {
+    if (this.store.settings.fullscreen && !settled) fillScreen();
     this.mode = mode;
     this.state = 'intro';
     this.outing = null;
@@ -280,7 +274,8 @@ export class Game {
     const wind = this.windLevel;
     const free = mode === 'free';
     const { difficulty, autoTrim } = this.store.settings;
-    this.setCourse(course, wind, free);
+    const real = this.weather.data;
+    this.setCourse(course, wind, free, real);
     this.clearBoats();
     this.controls.release();
     this.controls.maneuver = null;
@@ -307,7 +302,9 @@ export class Game {
       racers.push(createRacer(state, { name: p.name, label: p.label, look: l, profile: p }));
     });
     this.race = new (free ? FreeSail : Race)(this.course, racers, (t, e) => this.onRace(t, e));
+    this.setBack = 0;
     if (outing) this.prepareOuting(outing);
+    if (real && free && this.course.shore) this.float();
     this.pilots = racers.slice(1).map((r) => new Opponent(r, r.profile, this.race, rng));
     const human = { update: (dt) => this.drive(dt) };
     this.sim = new Simulation({ wind: this.wind, race: this.race, pilots: [human, ...this.pilots], onManeuver: (t, r) => this.onManeuver(t, r) });
@@ -331,15 +328,27 @@ export class Game {
     this.rig.reset(this.player.state.heading);
     this.controls.enabled = false;
     if (outing) this.hud.toast(`${OUTINGS[outing].title} : ${this.outing.brief}`, 'info', INTRO_TIME - 0.5, 1);
-    else this.hud.toast(free ? `Navigation libre : ${this.course.def.place ? 'Kerbourgnec' : this.course.def.name}` : this.course.def.name, 'info', INTRO_TIME - 0.5, 1);
-    this.liveOn = null;
-    this.reportWait = 0;
-    this.setBack = 0;
-    this.awaiting = null;
-    if (this.isLive) {
-      if (!this.weather.fresh) this.hud.toast('Lecture de la météo réelle...', 'info', 7, 1);
-      this.goLive();
+    else {
+      const place = free ? `Navigation libre : ${this.course.def.place ? 'Kerbourgnec' : this.course.def.name}` : this.course.def.name;
+      this.hud.toast(real ? `${place}. ${conditionsToast(real, !!this.course.shore)}` : place, 'info', INTRO_TIME - 0.5, 1);
     }
+    this.liveOn = real;
+    this.liveCheck = this.time;
+    this.reportWait = 0;
+    this.awaiting = null;
+    if (settled || this.weather.fresh) return;
+    // Conditions absentes ou périmées : le départ attend la réponse, puis tout se met en place d'un coup.
+    const { race } = this;
+    this.awaiting = race;
+    this.hud.toast('Lecture du vent et de la marée...', 'info', 7, 1);
+    this.weather.load().then((w) => {
+      if (this.awaiting === race) this.awaiting = null;
+      if (race !== this.race || this.state !== 'intro') return;
+      if (!w && !real) return void this.hud.toast(OFFLINE, 'warn', 5, 2);
+      const skipped = this.clock >= INTRO_TIME;
+      this.start(mode, outing, true);
+      if (skipped) this.skipIntro();
+    });
   }
 
   /** Branche la balade sur la sortie, et sa marée si elle en a une. */
@@ -656,10 +665,10 @@ export class Game {
     const live = !this.paused;
     const step = live ? dt : 0;
     // Une longue sortie suit l'évolution de la vraie météo.
-    if (this.state === 'racing' && this.isLive && this.time - this.liveCheck > 660) this.goLive();
+    if (this.state === 'racing' && this.time - this.liveCheck > 660) this.refresh();
     if (this.tide && this.state === 'racing' && this.time - this.tideCheck > (this.outing?.tide ? 0.4 : 20)) {
       this.setTide(this.tide, true);
-      this.race.setTide();
+      this.race.setTide?.();
     }
     this.waves.update(step);
 
@@ -779,11 +788,11 @@ export class Game {
     this.state = 'racing';
     this.race.start();
     this.player.state.sheetTarget = 0.6;
+    const away = this.setBack > 30 ? ' Mer basse, départ au large.' : '';
     if (this.outing) this.hud.toast(`Cap sur : ${this.outing.step.name}. ${this.outing.hint}`, 'info', 6, 1);
-    else if (this.liveOn) this.hud.toast(weatherToast(this.liveOn) + (this.setBack > 30 ? ' Mer basse, départ au large.' : ''), 'info', 6, 1);
-    else if (this.isLive) this.hud.toast(OFFLINE, 'warn', 4, 1);
+    else if (this.isLive && this.liveOn) this.hud.toast(weatherToast(this.liveOn) + away, 'info', 6, 1);
     else if (this.store.selection.time === 'night' && !this.isNight) this.hud.toast('De nuit, seul le J/80 a des feux : vous partez de jour', 'info', 5, 1);
-    else this.hud.toast('Naviguez où vous voulez', 'info', 3, 1);
+    else this.hud.toast(`Naviguez où vous voulez.${away}`, 'info', 4, 1);
   }
 
   updateVisuals(step, dt) {

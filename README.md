@@ -45,7 +45,7 @@ Ni bouées, ni chrono limite, ni pénalités : un plan d'eau de 650 m de rayon a
 
 Trois sorties à objectifs partent devant l'école de Kerbourgnec, avec le bateau choisi (`src/outings.js`) :
 
-- **Tour des balises** : l'Ours de Kerbourgnec, l'Ours de Kerret, Pierres Noires par le nord, le large de la pointe, puis l'école. Avec la météo réelle, la marée réelle s'applique, et la distance de passage s'élargit si le bateau manque d'eau près d'une balise.
+- **Tour des balises** : l'Ours de Kerbourgnec, l'Ours de Kerret, Pierres Noires par le nord, le large de la pointe, puis l'école. La marée réelle s'applique, et la distance de passage s'élargit si le bateau manque d'eau près d'une balise.
 - **Avant la basse mer** : virer la bouée F et rentrer avant que l'arrivée manque d'eau. Le délai dépend du bateau et du vent.
 - **L'Ours à découvert** : attendre que la roche dépasse de 80 cm, en faire le tour, puis rentrer.
 
@@ -61,7 +61,7 @@ Chaque bateau a sa signature (`WAKES` dans `src/wake.js`) : écume courte et lar
 
 ## Kerbourgnec, Saint-Pierre-Quiberon
 
-Deux parcours se courent devant la plage de Kerbourgnec : « École de Kerbourgnec » (brise de la baie) et « Baie de Quiberon » (vent de terre). Le relief et les fonds viennent du relevé laser Litto3D Bretagne 2018-2021 (« Shom - IGN, 2024. https://doi.org/10.17183/L3D_BZH_2018_2021 », Licence Ouverte 2.0), le balisage et la position des roches d'OpenSeaMap. Les niveaux suivent les Références altimétriques maritimes du Shom à Port-Haliguen : niveau moyen à 3,13 m, basse mer moyenne à 0,75 m en vive-eau et 2,00 m en morte-eau. Sans marée réelle, l'eau reste au niveau moyen. **Ne pas utiliser pour naviguer.** Le trait de côte, l'emplacement et l'emprise des maisons et de l'école, les bois et l'horizon viennent d'OpenStreetMap ; les façades, l'enseigne et les bateaux sur le sable sont interprétés, d'après l'allure générale du club de la SRSP (Société des Régates de Saint-Pierre-Quiberon). Les côtes lointaines sont rapprochées. Près du sable, la dérive touche et le bateau ralentit.
+Deux parcours se courent devant la plage de Kerbourgnec : « École de Kerbourgnec » et « Baie de Quiberon », plus long. Le relief et les fonds viennent du relevé laser Litto3D Bretagne 2018-2021 (« Shom - IGN, 2024. https://doi.org/10.17183/L3D_BZH_2018_2021 », Licence Ouverte 2.0), le balisage et la position des roches d'OpenSeaMap. Les niveaux suivent les Références altimétriques maritimes du Shom à Port-Haliguen : niveau moyen à 3,13 m, basse mer moyenne à 0,75 m en vive-eau et 2,00 m en morte-eau. Sans marée réelle, l'eau reste au niveau moyen. **Ne pas utiliser pour naviguer.** Le trait de côte, l'emplacement et l'emprise des maisons et de l'école, les bois et l'horizon viennent d'OpenStreetMap ; les façades, l'enseigne et les bateaux sur le sable sont interprétés, d'après l'allure générale du club de la SRSP (Société des Régates de Saint-Pierre-Quiberon). Les côtes lointaines sont rapprochées. Près du sable, la dérive touche et le bateau ralentit.
 
 Données © contributeurs OpenStreetMap, licence ODbL. `tools/kerbourgnec.py` régénère `src/places/kerbourgnec.data.js`.
 
@@ -127,14 +127,16 @@ Fusion Plus, Topaz 16 et J/80, en navigation libre : touche `G` ou bouton spi. S
 
 ## Météo réelle
 
-Quatrième choix de vent, dans « Choix du parcours », pour la navigation libre à Kerbourgnec et dans la baie. Les courses gardent leur vent habituel.
+**Le sens du vent et la hauteur de la marée sont réels dans tous les modes** (`src/conditions.js`). Les régates tournent face au vent du jour ; à Kerbourgnec, le parcours glisse vers le large (500 m au plus) si la mer est trop basse pour garder 1,70 m d'eau autour des bouées. Une régate garde le vent de son départ ; en navigation libre, il évolue toutes les onze minutes. Exceptions : le décor du menu, et les deux balades à marée accélérée.
+
+La force du vent reste au choix. Le quatrième choix, « Météo réelle », prend aussi la force, le ciel et la pluie du moment, en navigation libre à Kerbourgnec et dans la baie.
 
 - Source : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, sans clé, usage non commercial). Ce sont des modèles de prévision, pas des mesures de capteurs.
-- Le navigateur du joueur contacte Open-Meteo directement, seulement si ce choix est sélectionné. Seule la position fixe du plan d'eau est transmise.
+- Le navigateur du joueur contacte Open-Meteo directement, à l'ouverture du jeu puis au plus toutes les dix minutes, au moment d'un départ ou d'une longue sortie. Seule la position fixe du plan d'eau est transmise.
 - Vent borné entre 4 nœuds et des rafales d'environ 24 nœuds ; le jeu l'indique. Il fait toujours jour, et la pluie n'est rendue que par un ciel gris.
 - Vagues : la hauteur annoncée vaut pour le large, le clapot du jeu en est déduit selon que le vent vient de terre ou du large.
-- Marée : hauteurs horaires d'Open-Meteo (modèle à 8 km), recalées sur leur moyenne de deux semaines. Heures et hauteurs approchées ; elles ne remplacent pas l'annuaire du SHOM. La plage, les roches, les fonds et la carte suivent le niveau en temps réel, et le départ recule vers le large à marée basse. Les courants de marée ne sont pas simulés. Courses : toujours à mi-marée.
-- Hors connexion : « Jolie brise », à mi-marée.
+- Marée : hauteurs horaires d'Open-Meteo (modèle à 8 km), recalées sur leur moyenne de deux semaines. Heures et hauteurs approchées ; elles ne remplacent pas l'annuaire du SHOM. La plage, les roches, les fonds et la carte suivent le niveau en temps réel, et le départ recule vers le large à marée basse. Les courants de marée ne sont pas simulés.
+- Hors connexion : vent habituel du parcours, à mi-marée ; « Météo réelle » devient « Jolie brise ».
 - Wind Morbihan n'est pas utilisé : ses conditions interdisent l'extraction automatique sans accord.
 
 La pluie, les averses et la brume suivent la même source, en navigation libre et en balade avec « Météo réelle » (`src/showers.js` pour les règles, `src/rain.js` pour les gouttes) :

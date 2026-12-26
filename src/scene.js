@@ -125,8 +125,23 @@ export class World {
   }
 
   buildLand(def, seed) {
-    this.land.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); });
-    this.land.clear();
+    const scrap = (o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); };
+    // Même terre, autre vent : seuls les bateaux au mouillage changent de place.
+    const key = def.place ? `${def.place}/${def.center}` : `${def.id}/${def.windFrom}`;
+    this.spectators?.forEach((m) => { this.land.remove(m); scrap(m); });
+    if (key !== this.landKey) {
+      this.land.traverse(scrap);
+      this.land.clear();
+      this.buildGround(def, seed);
+      this.landKey = key;
+    }
+    this.spectators = createSpectators(def, this.sky);
+    this.land.add(...this.spectators);
+    this.gulls.fresh = true;
+    this.night.setPlace(def);
+  }
+
+  buildGround(def, seed) {
     if (def.place) {
       const place = createKerbourgnec(def, this.sky);
       this.land.add(...place.objects);
@@ -144,9 +159,6 @@ export class World {
       this.groundTide = null;
       this.gulls.setPerches([]);
     }
-    this.spectators = createSpectators(def, this.sky);
-    this.land.add(...this.spectators);
-    this.night.setPlace(def);
   }
 
   /** La toile translucide renvoie la lumière du ciel : la nuit, elle s'éteint avec lui. */
@@ -379,7 +391,7 @@ class Spray {
 }
 
 function createCoast(def, sky, seed) {
-  const rng = makeRng(seed + def.windFrom);
+  const rng = makeRng(seed + (def.seed ?? def.windFrom));
   const waves = Array.from({ length: 9 }, (_, i) => ({ f: 2.3 * 1.75 ** i, a: 0.52 ** i, p: rng() * 9, q: rng() * 9 }));
   const ridge = (a, d) => {
     let v = 0;
