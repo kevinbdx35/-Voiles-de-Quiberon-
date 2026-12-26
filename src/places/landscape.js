@@ -6,7 +6,8 @@ import { makeRng, lerp, smoothstep, clamp } from '../util.js';
 import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
-import { coast, elevation, onStage, shoreFor } from './kerbourgnec.js';
+import { ROCKY_GRID } from './foreshore.data.js';
+import { coast, elevation, onStage, rockyAt, shoreFor } from './kerbourgnec.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { Moorings, isBlock, isPort, portOrange } from './orange.js';
@@ -43,6 +44,8 @@ function terrain(material) {
   const weed = new THREE.Color('#6f6f4c');
   const dry = new THREE.Color('#eadcb6');
   const rock = new THREE.Color('#88857b');
+  const ledge = new THREE.Color('#978a70');
+  const kelp = new THREE.Color('#57533a');
   const grass = new THREE.Color('#7d9158');
   const lawn = new THREE.Color('#5f7a45');
   const path = new THREE.Color('#bdb5a3');
@@ -57,6 +60,8 @@ function terrain(material) {
     // Fond du port : goémon échoué par grandes plaques.
     if (x > -110 && x < 60 && z > -800 && z < -712) c.lerp(weed, smoothstep(0.6, -0.3, h) * clamp(0.45 + noise(x * 5, z * 4) * 1.1, 0, 0.9));
     for (let i = 0; d < 0 && i < REEFS.length; i += 3) c.lerp(rock, smoothstep(24, 14, Math.hypot(x - REEFS[i], z - REEFS[i + 1])));
+    // Plateaux rocheux : granit clair en haut, goémon brun en bas.
+    c.lerp(ledge, rockyAt(x, z) * 0.85 * smoothstep(-1.6, -0.2, h)).lerp(kelp, rockyAt(x, z) * 0.8 * smoothstep(-0.2, -1.6, h));
     c.lerp(path, smoothstep(5, 8, d) * sand);
     c.lerp(grass, smoothstep(12, 17, d)).lerp(lawn, smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1));
     if (x > 628 && x < 705 && z > 402 && z < 480) c.lerp(grass, smoothstep(5.5, 8, h)); // butte du fort
@@ -348,6 +353,33 @@ function rocks(b) {
   for (let i = 0; i < REEFS.length; i += 3) for (let k = 0; k < 7; k++) {
     const s = 0.5 + rng() * 0.6;
     b.add(stone, tints[k % 4], { pos: [REEFS[i] + (rng() - 0.5) * 2.4, REEFS[i + 2] / 100 - 0.45 + rng() * 0.15, REEFS[i + 1] + (rng() - 0.5) * 2.4], rot: [rng() * 3, rng() * 3, rng() * 3], scale: [s * 1.3, s * 0.5, s] });
+  }
+  // Plateaux rocheux de l'estran, une dalle par maille du relevé.
+  {
+    const chips = Array.from({ length: 5 }, (_, i) => {
+      const g = new THREE.IcosahedronGeometry(1, 0);
+      const p = g.attributes.position;
+      const r = makeRng(700 + i);
+      const seen = {};
+      for (let k = 0; k < p.count; k++) {
+        const s = (seen[[p.getX(k), p.getY(k), p.getZ(k)].map((v) => v.toFixed(2))] ??= 0.75 + r() * 0.5);
+        p.setXYZ(k, p.getX(k) * s, p.getY(k) * s, p.getZ(k) * s);
+      }
+      g.computeVertexNormals();
+      return g;
+    });
+    const r = makeRng(71);
+    const [x0, z0, step, nx, nz] = ROCKY_GRID;
+    for (let k = 0; k < nx * nz; k++) {
+      const x = x0 + ((k % nx) + 0.5) * step;
+      const z = z0 + (((k / nx) | 0) + 0.5) * step;
+      if (rockyAt(x, z) < 0.99 || r() < 0.22) continue;
+      const [px, pz] = [x + (r() - 0.5) * 3.4, z + (r() - 0.5) * 3.4];
+      const h = groundAt(px, pz);
+      const s = 2 + r() * 1.9;
+      const color = h < -0.9 + r() * 0.6 ? ['#77704f', '#857b5a'][(r() * 2) | 0] : ['#c4b596', '#b3a485', '#cfc1a4', '#a89c86'][(r() * 4) | 0];
+      b.add(chips[(r() * 5) | 0], color, { pos: [px, h + 0.02, pz], rot: [(r() - 0.5) * 0.3, r() * 6, (r() - 0.5) * 0.3], scale: [s * 1.25, 0.35 + r() * 0.5, s] });
+    }
   }
   // Pointe de Beg Rohu et criques rocheuses.
   for (let i = 0; i < 1500; i++) {

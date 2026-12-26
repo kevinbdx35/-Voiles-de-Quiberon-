@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './geometry.js';
 import { hazeMaterial } from './haze.js';
-import { elevation } from './places/kerbourgnec.js';
+import { elevation, rockyAt } from './places/kerbourgnec.js';
 import { approach, dampAngle, headingOf, makeRng } from './util.js';
 
 const WALKERS = 7;
@@ -165,7 +165,7 @@ export class BeachLife {
     this.path = [];
     for (let z = ENDS[0] - 10; z <= ENDS[1] + 10; z += 5) {
       let x = 130;
-      while (x > 8 && elevation(x, z) < level + 0.55) x -= 1;
+      while (x > 8 && (elevation(x, z) < level + 0.55 || rockyAt(x, z) > 0.05)) x -= 1; // les rochers se contournent par le sable
       this.path.push(x);
     }
     this.yard = { x: 53 - up, z: -7 };

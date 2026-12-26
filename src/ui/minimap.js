@@ -69,6 +69,8 @@ const CHART = { x: -420, z: -1720, w: 2100, h: 3440, cell: 7 };
 const TINTS = [[2.6, [201, 178, 118]], [0, [142, 166, 122]], [-0.85, [150, 201, 214]], [-2, [96, 160, 194]], [-4, [52, 112, 156]], [-Infinity, [27, 74, 114]]];
 let chart = null; // {levels, canvas, tide}
 
+const ROCK_TINT = [112, 108, 92]; // rochers découverts
+
 function chartImage(shore) {
   const tide = Math.round(shore.tide * 10) / 10;
   if (chart?.tide === tide) return chart.canvas;
@@ -78,19 +80,21 @@ function chartImage(shore) {
     canvas.width = w / cell;
     canvas.height = Math.floor(h / cell);
     const levels = new Float32Array(canvas.width * canvas.height);
+    const rocky = new Uint8Array(levels.length);
     for (let j = 0, k = 0; j < canvas.height; j++) for (let i = 0; i < canvas.width; i++, k++) {
       levels[k] = shore.tide - shore.depth(x + (i + 0.5) * cell + shore.origin.x, z + (j + 0.5) * cell + shore.origin.z);
+      rocky[k] = shore.rocky(x + (i + 0.5) * cell + shore.origin.x, z + (j + 0.5) * cell + shore.origin.z) ? 1 : 0;
     }
-    chart = { canvas, levels };
+    chart = { canvas, levels, rocky };
   }
   // La terre ferme garde sa teinte ; l'estran et les fonds suivent la marée.
   const g = chart.canvas.getContext('2d');
   const img = g.createImageData(chart.canvas.width, chart.canvas.height);
-  const { levels } = chart;
+  const { levels, rocky } = chart;
   for (let k = 0, o = 0; k < levels.length; k++, o += 4) {
     let t = 0;
     if (levels[k] < TINTS[0][0]) for (t = 1; levels[k] - tide < TINTS[t][0];) t++;
-    const rgb = TINTS[t][1];
+    const rgb = rocky[k] && levels[k] > tide ? ROCK_TINT : TINTS[t][1];
     img.data[o] = rgb[0];
     img.data[o + 1] = rgb[1];
     img.data[o + 2] = rgb[2];

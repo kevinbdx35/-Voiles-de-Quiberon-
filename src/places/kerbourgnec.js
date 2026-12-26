@@ -1,5 +1,6 @@
 // Plage de Kerbourgnec, Saint-Pierre-Quiberon : rivage, relief, fonds et balisage, sans Three.js ni DOM.
 import { COAST, SANDY, EYE, BEACH_GRID, BEACH, LAND_GRID, LAND, SEA_GRID, SEA, REEFS, MARKS } from './kerbourgnec.data.js';
+import { ROCKY, ROCKY_GRID } from './foreshore.data.js';
 import { clamp, lerp } from '../util.js';
 
 const N = COAST.length / 2;
@@ -79,6 +80,27 @@ export function elevation(x, z) {
   return port(x, z, h);
 }
 
+const rocky = (() => {
+  const cells = new Uint8Array(ROCKY_GRID[3] * ROCKY_GRID[4]);
+  for (let i = 0, k = 0; i < ROCKY.length; i += 2) {
+    k += ROCKY[i];
+    cells.fill(1, k, k + ROCKY[i + 1]);
+    k += ROCKY[i + 1];
+  }
+  return cells;
+})();
+
+/** Part de rochers de l'estran autour d'un point, de 0 (sable) à 1. */
+export function rockyAt(x, z) {
+  const [x0, z0, step, nx, nz] = ROCKY_GRID;
+  const u = (x - x0) / step - 0.5;
+  const v = (z - z0) / step - 0.5;
+  if (u < 0 || v < 0 || u >= nx - 1 || v >= nz - 1) return 0;
+  const [i, j] = [Math.floor(u), Math.floor(v)];
+  const k = j * nx + i;
+  return lerp(lerp(rocky[k], rocky[k + 1], u - i), lerp(rocky[k + nx], rocky[k + nx + 1], u - i), v - j);
+}
+
 /** Position dans le décor : les côtes lointaines y sont rapprochées, les feux suivent la même règle. */
 export function onStage(x, z) {
   const dx = x - EYE[0];
@@ -100,6 +122,7 @@ export function shoreFor([cx, cz]) {
       // Le môle arrête les bateaux : un mur dont la pente repousse vers l'eau.
       return this.tide - (d < WALL ? Math.max(h, MOLE.top + WALL - d) : h);
     },
+    rocky: (x, z) => rockyAt(x + cx, z + cz) > 0.5,
     /** Vrai contre le môle de Port d'Orange. */
     wall(x, z) { return moleAt(x + cx, z + cz).d < WALL + 1.5; },
     /** Premier point assez profond en allant vers le large (l'est), à partir de (x, z). */
