@@ -34,6 +34,7 @@ import { Outing, OUTINGS, OUTING_COURSE } from './outings.js';
 import { DEG, clamp, damp, headingOf, lerp, makeRng, wrap } from './util.js';
 
 const INTRO_TIME = 7.5;
+const BEACH_INTRO_TIME = 12.5; // l'école, le promeneur, puis le bateau
 const OFFLINE = 'Vent et marée réels injoignables : conditions habituelles';
 
 /** Balade tranquille du bateau affiché derrière les menus. */
@@ -331,6 +332,8 @@ export class Game {
     this.tutorial = mode === 'training' ? createTutorial(this.store.settings.helm) : null;
     this.hud.setTasks(this.tutorial?.view() ?? null);
     this.state = 'intro';
+    this.introTime = this.course.def.intro ? BEACH_INTRO_TIME : INTRO_TIME;
+    if (this.course.def.intro) this.world.folk?.pause(this.introTime);
     this.clock = 0;
     this.lastCount = null;
     this.guide.set(null);
@@ -338,10 +341,10 @@ export class Game {
     this.rig.zoom = 1;
     this.rig.reset(this.player.state.heading);
     this.controls.enabled = false;
-    if (outing) this.hud.toast(`${OUTINGS[outing].title} : ${this.outing.brief}`, 'info', INTRO_TIME - 0.5, 1);
+    if (outing) this.hud.toast(`${OUTINGS[outing].title} : ${this.outing.brief}`, 'info', this.introTime - 0.5, 1);
     else {
       const place = free ? `Navigation libre : ${this.course.def.place ? 'Kerbourgnec' : this.course.def.name}` : this.course.def.name;
-      this.hud.toast(real ? `${place}. ${conditionsToast(real, !!this.course.shore)}` : place, 'info', INTRO_TIME - 0.5, 1);
+      this.hud.toast(real ? `${place}. ${conditionsToast(real, !!this.course.shore)}` : place, 'info', this.introTime - 0.5, 1);
     }
     this.liveOn = real;
     this.liveCheck = this.time;
@@ -356,7 +359,7 @@ export class Game {
       if (this.awaiting === race) this.awaiting = null;
       if (race !== this.race || this.state !== 'intro') return;
       if (!w && !real) return void this.hud.toast(OFFLINE, 'warn', 5, 2);
-      const skipped = this.clock >= INTRO_TIME;
+      const skipped = this.clock >= this.introTime;
       this.start(mode, outing, true);
       if (skipped) this.skipIntro();
     });
@@ -409,7 +412,7 @@ export class Game {
   }
 
   skipIntro() {
-    if (this.state === 'intro') this.clock = Math.max(this.clock, INTRO_TIME);
+    if (this.state === 'intro') this.clock = Math.max(this.clock, this.introTime);
   }
 
   drive(dt) {
@@ -716,7 +719,7 @@ export class Game {
   advance(dt) {
     this.clock += dt;
     let speed = 1;
-    if (this.state === 'intro' && this.clock >= INTRO_TIME && !this.awaiting) {
+    if (this.state === 'intro' && this.clock >= this.introTime && !this.awaiting) {
       this.state = 'countdown';
       this.clock = 0;
       this.hud.root.classList.remove('is-intro');
@@ -875,12 +878,12 @@ export class Game {
 
   /** Survol du parcours : de la dernière bouée jusqu'aux bateaux sur la ligne. */
   flyover(dt) {
-    const k = clamp(this.clock / INTRO_TIME, 0, 1);
+    const k = clamp(this.clock / this.introTime, 0, 1);
     const e = k * k * (3 - 2 * k);
     const c = this.course;
     const far = c.steps.reduce((m, s) => Math.max(m, (s.center.x - c.start.center.x) * c.up.x + (s.center.z - c.start.center.z) * c.up.z), 0);
     const s = this.player.state;
-    if (c.def.intro) return this.shoreIntro(c, s, e, k, dt);
+    if (c.def.intro) return this.shoreIntro(c, s, k, dt);
     const along = lerp(far * 0.72, -13, e);
     const side = Math.sin(e * Math.PI) * 26;
     const height = lerp(34, 4.2, e ** 1.3);
@@ -893,24 +896,36 @@ export class Game {
     this.focus = k > 0.5 ? s : { x: px, z: pz };
   }
 
-  /** Ouverture depuis la plage : l'école de voile, puis la flotte sur la ligne. */
-  shoreIntro(c, s, e, k, dt) {
+  /** Ouverture depuis la plage : l'école de voile, le promeneur au sac jaune, puis la flotte sur la ligne. */
+  shoreIntro(c, s, k, dt) {
     const { from, look } = c.def.intro;
     const [cx, cz] = c.def.center;
-    const ax = from[0] - cx;
-    const az = from[1] - cz;
-    const bx = c.start.center.x - c.up.x * 13;
-    const bz = c.start.center.z - c.up.z * 13;
-    const px = lerp(ax, bx, e);
-    const pz = lerp(az, bz, e);
-    const py = lerp(from[2], 4.2, e);
-    const turn = smooth(k, 0.3, 0.92);
-    const yawA = headingOf(look[0] - from[0], look[1] - from[1]);
-    const yawB = headingOf(s.x + c.up.x * 6 - bx, s.z + c.up.z * 6 - bz);
-    const yaw = yawA + wrap(yawB - yawA) * turn;
-    const drop = lerp((from[2] - look[2]) / Math.hypot(look[0] - from[0], look[1] - from[1]), 0.17, turn);
+    const ground = (x, z) => -c.shore.depth(x, z);
+    const man = this.world.folk.stroller;
+    const [mx, mz] = [man.x - cx, man.z - cz];
+    const a = { x: from[0] - cx, z: from[1] - cz };
+    const m = { x: mx - 5, z: mz - 4.2 };
+    // Arrivée derrière le bateau, là où la vue de poursuite prend le relais.
+    const size = this.boats[0].model.scale;
+    const back = 5 + 4 * size;
+    const b = { x: s.x - Math.sin(s.heading) * back, y: 1.8 + 1.5 * size, z: s.z + Math.cos(s.heading) * back };
+    a.y = ground(a.x, a.z) + from[2];
+    m.y = ground(m.x, m.z) + 2.5;
+    // Deux élans qui se chevauchent : descente vers le promeneur, puis départ au large.
+    const near = smooth(k, 0, 0.42);
+    const away = smooth(k, 0.46, 1);
+    const at = (axis) => lerp(a[axis], m[axis], near);
+    const [px, py, pz] = ['x', 'y', 'z'].map((axis) => at(axis) + (b[axis] - m[axis]) * away);
+    const toMan = smooth(k, 0.1, 0.32);
+    const toBoat = smooth(k, 0.52, 0.86);
+    const turn = (yaw, goal, t) => yaw + wrap(goal - yaw) * t;
+    const school = headingOf(look[0] - from[0], look[1] - from[1]);
+    const beach = turn(school, headingOf(mx - at('x'), mz - at('z')), toMan);
+    const yaw = turn(beach, s.heading, toBoat);
+    const tilt = lerp((from[2] - look[2]) / Math.hypot(look[0] - from[0], look[1] - from[1]), (at('y') - ground(mx, mz) - 1.1) / Math.hypot(mx - at('x'), mz - at('z')), toMan);
+    const drop = lerp(tilt, 0.17, toBoat);
     this.rig.pose(px, py, pz, px + Math.sin(yaw) * 20, py - drop * 20, pz - Math.cos(yaw) * 20, 52, 5, dt);
-    this.focus = k > 0.5 ? s : { x: px, z: pz };
+    this.focus = k > 0.6 ? s : { x: px, z: pz };
   }
 
   updateHud(dt) {

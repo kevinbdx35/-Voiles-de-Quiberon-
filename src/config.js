@@ -41,7 +41,7 @@ export const COURSES = {
     puff: 0.7,
     sun: { azimuth: 40, elevation: 36 },
     sky: 'brittany',
-    intro: { from: [118, -52, 12], look: [4, 0, 6] },
+    intro: { from: [30, -36, 7], look: [2, -1, 3.5] }, // hauteurs au-dessus du sol
     menuBack: 26,
     fleet: [[-62, 22], [-250, 170, 55], [90, 330, 60], [-420, 420, 110]],
     start: { y: -8, half: 21 },

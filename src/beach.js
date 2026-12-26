@@ -146,7 +146,8 @@ export class BeachLife {
     // Il flâne au bord de l'eau devant l'école et s'arrête souvent pour regarder les bateaux.
     c.set('#1f55b5');
     shirt.setXYZ(TOTAL - 1, c.r, c.g, c.b);
-    this.folk.push({ pupil: true, coat: true, x: 0, z: 0, pace: 0.85, size: 1.03, heading: Math.PI / 2, wait: 6, phase: 0, go: 0 });
+    this.stroller = { pupil: true, coat: true, x: 0, z: 0, pace: 0.85, size: 1.03, heading: Math.PI / 2, wait: 6, phase: 0, go: 0 };
+    this.folk.push(this.stroller);
     this.setTide(0, 0);
   }
 
@@ -167,6 +168,12 @@ export class BeachLife {
     const k = Math.max(0, Math.min(this.path.length - 1.001, (z - ENDS[0] + 10) / 5));
     const i = Math.floor(k);
     return this.path[i] + (this.path[i + 1] - this.path[i]) * (k - i);
+  }
+
+  /** Le promeneur s'arrête face à la mer, le temps que la caméra passe. */
+  pause(seconds) {
+    const p = this.stroller;
+    [p.tx, p.tz, p.wait] = [p.x, p.z, seconds];
   }
 
   wander(p) {
