@@ -76,6 +76,7 @@ export class Water {
       uWake: { value: wake.target.texture },
       uWakeCenter: { value: wake.center },
       uWakeRange: { value: wake.range },
+      uWakeTexel: { value: 1 / wake.target.width },
       uReflect: { value: null },
       uReflectMatrix: { value: this.reflectMatrix },
       uGustShift: { value: new THREE.Vector2() },
@@ -151,6 +152,7 @@ export class Water {
         uniform sampler2D uWake;
         uniform vec2 uWakeCenter;
         uniform float uWakeRange;
+        uniform float uWakeTexel;
         uniform vec3 uDeep;
         uniform vec3 uScatter;
         uniform float uStrength;
@@ -233,7 +235,19 @@ export class Water {
           float inMap = edge.x * edge.y;
           if (inMap > 0.0) wake = texture2D(uWake, wuv) * inMap;
 
-          vec2 slope = waveGradient(p) * vFade + rip * (1.0 - wake.g * 0.35);
+          vec2 slope = waveGradient(p) * vFade + rip * (1.0 - wake.g * 0.5);
+          // Relief des vagues du sillage. Le reflet des bateaux, lui, n'en suit qu'une partie : trop dévié, il se déchire.
+          vec2 bend = slope;
+          float relief = 0.0;
+          if (inMap > 0.0 && dist < 160.0) {
+            vec2 rise = vec2(texture2D(uWake, wuv + vec2(uWakeTexel, 0.0)).a, texture2D(uWake, wuv + vec2(0.0, uWakeTexel)).a) * inMap - wake.a;
+            rise *= (0.8 / (uWakeTexel * uWakeRange)) * (1.0 - smoothstep(70.0, 160.0, dist));
+            rise /= 1.0 + 1.3 * length(rise);
+            slope += rise;
+            bend += rise * 0.06;
+            // Face tournée vers nous : on voit dans l'eau, plus sombre ; dos de la vague : il renvoie le ciel.
+            relief = clamp(dot(rise, V.xz) * 1.5, -0.3, 0.42);
+          }
           if (uRain > 0.0 && dist < 34.0) slope += (rings(p * 2.6, uTime) + rings(p * 3.7 + 9.3, uTime + 0.4)) * 0.3 * (1.0 - smoothstep(12.0, 34.0, dist));
           vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
           // Vue rasante : les pentes tournées vers l'arrière sont cachées par les vagues, seules les plus douces se voient.
@@ -252,7 +266,7 @@ export class Water {
           R.y = abs(R.y) + 0.02;
           vec3 refl = skyBase(normalize(R));
           #ifdef MIRROR
-            vec2 muv = vMirror.xy / vMirror.w + slope * vec2(0.09, 0.16) / (1.0 + dist * 0.012);
+            vec2 muv = vMirror.xy / vMirror.w + bend * vec2(0.09, 0.16) / (1.0 + dist * 0.012);
             vec4 m = texture2D(uReflect, clamp(muv, 0.001, 0.999));
             refl = mix(refl, m.rgb / max(m.a, 0.001), clamp(m.a, 0.0, 1.0) * (1.0 - smoothstep(90.0, 420.0, dist) * 0.8));
           #endif
@@ -264,6 +278,9 @@ export class Water {
           float facing = max(dot(N, uSunDir), 0.0);
           vec3 body = mix(uDeep, uScatter, 0.16 + crest * 0.3 + facing * 0.12);
           body += uScatter * through * crest * 0.55;
+          // Sillage : l'eau brassée, pleine de fines bulles, est plus claire ; les crêtes laissent passer le jour.
+          body = mix(body, vec3(0.2, 0.5, 0.5) * uGlow, wake.g * wake.g * (0.15 + 0.6 * d3.b));
+          body *= 1.0 + wake.a * 0.5;
           // Hauts-fonds : le sable éclaircit l'eau en approchant de la plage.
           float off = 1000.0;
           vec2 suv = (p - uShoreRect.xy) * uShoreRect.zw;
@@ -281,7 +298,7 @@ export class Water {
           float cloudy = cloudShade(p);
           body *= (1.0 - wake.b * 0.45) * cloudy;
 
-          vec3 col = mix(body, refl * mix(1.0, cloudy, 0.6), fres);
+          vec3 col = mix(body, refl * mix(1.0, cloudy, 0.6), fres) * (1.0 + relief);
           // Sous la risée, les rides serrées cassent le reflet clair de l'horizon : l'eau vire au bleu sombre.
           col *= mix(vec3(1.0), vec3(0.36, 0.46, 0.58), smoothstep(0.08, 0.62, gust));
 
@@ -296,8 +313,11 @@ export class Water {
           float lace = texture2D(uDetail, p * 0.34 + rip * 0.12).a;
           float lace2 = texture2D(uDetail, p * 0.9 - rip * 0.1).a;
           float web = clamp(lace * 0.75 + lace2 * 0.55, 0.0, 1.0);
+          wake.r *= 0.55 + 0.9 * mix(d3.b, texture2D(uDetail, p * 0.13).a, 0.5); // plaques inégales
           float foam = smoothstep(1.0 - wake.r * 1.05, 1.42 - wake.r * 0.72, web + wake.r * 0.35);
-          foam = max(foam * smoothstep(0.02, 0.12, wake.r), smoothstep(0.75, 1.0, wake.r) * 0.85);
+          // Peu dense, la mousse est translucide : jamais un trait blanc.
+          foam *= smoothstep(0.02, 0.2, wake.r) * (0.4 + 0.6 * smoothstep(0.15, 0.7, wake.r));
+          foam = max(foam, smoothstep(0.75, 1.0, wake.r) * 0.85 * (0.6 + 0.4 * web));
           // Premiers moutons vers 10 noeuds, plus nombreux dans les risées. Au loin, la mer blanchit à peine.
           float chance = clamp((uStrength - 0.24) * 0.42 + gust * 0.16 * smoothstep(0.2, 0.5, uStrength), 0.0, 0.5);
           if (chance > 0.0 && dist < 420.0) {

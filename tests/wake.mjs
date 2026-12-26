@@ -41,6 +41,32 @@ assert.ok(mids(run('birdyfish', 2)).every((m) => Math.abs(m) < 1e-3), 'posé : u
 const foiling = run('birdyfish', 8, 0, 20, 1);
 assert.ok(Math.abs(mids(foiling)[1] - mids(foiling)[0] - 2.9) < 1e-3, 'en vol : un filet par foil');
 assert.ok(foiling.lanes.every((l) => l[0].width < 0.6 && l.at(-1).width < 2), 'filets fins, jamais confondus');
+// Relief : ouverture au-delà des 19,5° de Kelvin, longueur d'onde selon la vitesse, et presque rien en vol.
+const swell = ({ trail: { swell: w } }) => { const a = w.kelvin.array; return { x: a[20 * 8], half: a[20 * 8 + 5], k: a[2], force: a[8 * 3 + 3] }; };
+const relief = swell(j80);
+assert.ok(relief.half / relief.x > Math.tan(19.47 * Math.PI / 180), 'le V tient dans le ruban');
+assert.ok(Math.abs(relief.k - 9.81 / 2.7 ** 2) < 1e-3, "nombre d'onde");
+assert.ok(relief.force > swell(cat).force * 2, 'une coque fine lève peu de vagues');
+assert.ok(swell(foiling).force < 0.1, 'en vol, presque plus de vagues');
+// En virage serré, le ruban du relief ne se replie jamais : chaque bord avance toujours vers l'arrière.
+{
+  const map = new WakeMap(64);
+  const trail = map.addTrail();
+  const model = { ...MODELS.j80, wake: WAKES.j80 };
+  const s = { x: 0, z: 0, u: 2.7, v: 0, heading: 0, heel: 0, flight: 0 };
+  for (let t = 0; t < 12; t += 1 / 60) {
+    s.heading += t > 6 ? 0.5 / 60 : 0;
+    s.x += Math.sin(s.heading) * 2.7 * 1.75 / 60; s.z -= Math.cos(s.heading) * 2.7 * 1.75 / 60;
+    map.updateTrail(trail, s, 1 / 60, model);
+  }
+  const { pos: { array: p }, kelvin: { array: q } } = trail.swell;
+  for (const side of [0, 1]) for (let i = 1; i < trail.points.length - 4; i++) {
+    const [a, b, c] = [i, i + 1].map((k) => (k * 2 + side) * 3).concat((i * 2 + side) * 4);
+    const [m, n] = [i, i + 1].map((k) => [(p[k * 6] + p[k * 6 + 3]) / 2, (p[k * 6 + 2] + p[k * 6 + 5]) / 2]);
+    const along = (p[b] - p[a]) * (n[0] - m[0]) + (p[b + 2] - p[a + 2]) * (n[1] - m[1]);
+    assert.ok(along > -0.05 || q[c + 3] < 0.05, `ruban replié au rang ${i}`);
+  }
+}
 opti.map.clear();
 assert.equal(opti.map.scene.children.length, 1);
 console.log('sillages ok');

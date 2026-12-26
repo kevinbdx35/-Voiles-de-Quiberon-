@@ -60,7 +60,7 @@ Le réglage « Moment » propose aussi une nuit de pleine lune, en navigation li
 
 ## Sillages
 
-Chaque bateau a sa signature (`WAKES` dans `src/wake.js`) : écume courte et large pour l'Optimist, trace plate entre deux liserés quand le Fusion plane, deux traces fines pour le Topaz (une seule quand une coque vole), longue traînée et vagues d'arrière en travers pour le J/80, deux filets d'écume derrière les foils du Birdyfish en vol, une simple ride et des remous de pagaie pour le paddle et le kayak. L'espacement de ces vagues suit la vitesse, comme en eau profonde (2πv²/g). C'est un dessin d'écume : la surface de l'eau n'est pas déformée.
+Chaque bateau a sa signature (`WAKES` dans `src/wake.js`) : écume courte et large pour l'Optimist, trace plate entre deux liserés quand le Fusion plane, deux traces fines pour le Topaz (une seule quand une coque vole), longue traînée et vagues d'arrière en travers pour le J/80, deux filets d'écume derrière les foils du Birdyfish en vol, une simple ride et des remous de pagaie pour le paddle et le kayak. L'espacement de ces vagues suit la vitesse, comme en eau profonde (2πv²/g). S'y ajoute le relief en V que toute coque lève derrière elle (vagues de Kelvin, 19,5° de chaque bord), presque effacé quand le Birdyfish vole. L'écume et ce relief sont dessinés dans l'aspect de l'eau : ils ne secouent pas les autres bateaux.
 
 ## Kerbourgnec, Saint-Pierre-Quiberon
 
