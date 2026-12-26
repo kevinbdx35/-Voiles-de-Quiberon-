@@ -1,6 +1,6 @@
 // Jeune navigateur : assis au vent, il se penche au rappel et tient barre et écoute.
 import * as THREE from 'three';
-import { Builder, stretchBetween } from './geometry.js';
+import { Builder, loft, stretchBetween } from './geometry.js';
 import { damp, clamp } from './util.js';
 
 export const SKINS = ['#f3cdb0', '#d9a27c', '#a86f4c', '#6b4430'];
@@ -28,17 +28,82 @@ export function bendLimb(root, target, L1, L2, bend, joint, end) {
   end.copy(root).addScaledVector(DIR, d);
 }
 
+// --- Gilet d'aide à la flottabilité, coupe de dériveur ---
+
+const DARK = '#1b2127';
+const REFLECT = '#dfe5e6';
+const mixed = (a, b, k) => a + (b - a) * k;
+
+/** Point du gilet : angle depuis le sternum (0 devant, π dans le dos), hauteur, épaisseur hors du buste. */
+function around(angle, y, out) {
+  const round = (v) => Math.sign(v) * Math.abs(v) ** 0.78;
+  const chest = 1 - 0.16 * clamp((y - 0.27) / 0.11, 0, 1) - 0.05 * clamp((0.14 - y) / 0.08, 0, 1);
+  return [round(Math.sin(angle)) * (0.113 * chest + out), y, -round(Math.cos(angle)) * (0.081 * chest + out)];
+}
+
+/** Panneau de mousse : bombé au milieu, pincé aux coutures. `from` et `to` : bords (angle) selon la hauteur 0..1. */
+function foam(b, color, y0, y1, from, to, thick, { nu = 7, nv = 5, base = 0.006 } = {}) {
+  const swell = (k) => Math.min(1, Math.sin(Math.PI * k) * 1.9) ** 0.55;
+  const rows = Array.from({ length: nv + 1 }, (_, j) => {
+    // Les rangs se resserrent vers les bords, là où la mousse s'arrondit.
+    const v = 0.5 - 0.5 * Math.cos((Math.PI * j) / nv);
+    return Array.from({ length: nu + 1 }, (_, i) => {
+      const u = 0.5 - 0.5 * Math.cos((Math.PI * i) / nu);
+      return around(mixed(from(v), to(v), u), mixed(y0, y1, v), base + thick * swell(u) * swell(v));
+    });
+  });
+  b.add(loft(rows), color);
+}
+
+function vest(b, jacket) {
+  const deep = `#${new THREE.Color(jacket).multiplyScalar(0.62).getHexString()}`;
+  const flat = (a) => () => a;
+  const WAIST = 0.075;
+  const SEAM = 0.2;
+  const TOP = 0.372;
+  for (const s of [-1, 1]) {
+    const mirror = (from, to) => (s > 0 ? [from, to] : [(v) => -to(v), (v) => -from(v)]);
+    // Devant : deux panneaux de chaque côté du zip, encolure en V et emmanchure échancrée.
+    foam(b, jacket, WAIST, SEAM - 0.002, ...mirror(flat(0.07), flat(1.12)), 0.03);
+    foam(b, jacket, SEAM + 0.002, TOP, ...mirror((v) => 0.07 + 0.3 * v ** 2.6, (v) => 1.16 - 0.16 * v ** 0.7), 0.028);
+    // Flancs.
+    foam(b, DARK, WAIST + 0.006, 0.245, ...mirror(flat(1.08), flat(2.06)), 0.01, { nu: 5, nv: 3, base: 0.008 });
+    // Dos : panneau d'épaule.
+    foam(b, jacket, SEAM + 0.002, TOP, ...mirror((v) => Math.PI - 1.16 + 0.16 * v ** 0.7, (v) => Math.PI - 0.012 - 0.42 * v ** 3), 0.024);
+    // Bretelle épaisse par-dessus l'épaule, bande réfléchissante cousue dessus.
+    const strap = (half, lift, color, a0, a1) => b.add(loft(Array.from({ length: 9 }, (_, i) => {
+      const a = mixed(a0, a1, i / 8);
+      // Les bouts rentrent sous la mousse, devant comme derrière.
+      const [y, z] = [0.316 + Math.sin(a) * (0.066 + lift), -Math.cos(a) * (0.074 + lift)];
+      return [-1, -0.8, 0, 0.8, 1].map((k) => {
+        const edge = Math.abs(k) === 1 ? 0.016 : 0;
+        return [s * (0.079 - Math.sin(a) * 0.008) + k * half, y - Math.sin(a) * edge - Math.max(0, k * s) * 0.012, z + Math.cos(a) * edge];
+      });
+    }), { flip: true }), color);
+    strap(0.027, 0.012, jacket, 0.1, Math.PI - 0.1);
+    strap(0.014, 0.0145, REFLECT, 0.95, 1.55);
+  }
+  foam(b, deep, WAIST, SEAM - 0.002, flat(Math.PI - 1.12), flat(Math.PI + 1.12), 0.026, { nu: 9 });
+  // Liseré réfléchissant au milieu du dos.
+  foam(b, REFLECT, 0.262, 0.28, flat(Math.PI - 0.5), flat(Math.PI + 0.5), 0.0015, { nu: 6, nv: 1, base: 0.0325 });
+  // Zip et son curseur.
+  b.add(new THREE.BoxGeometry(0.013, 0.205, 0.012), DARK, { pos: [0, 0.18, -0.094] });
+  b.add(new THREE.BoxGeometry(0.009, 0.022, 0.008), REFLECT, { pos: [0, 0.262, -0.103] });
+  // Sangle de taille, boucle à clip et brin libre.
+  const belt = (y) => Array.from({ length: 29 }, (_, i) => around((i / 28) * Math.PI * 2, y, 0.0405));
+  b.add(loft([belt(0.112), belt(0.132)]), DARK);
+  b.add(new THREE.BoxGeometry(0.044, 0.03, 0.012), '#39424a', { pos: [0, 0.122, -0.124] });
+  b.add(new THREE.BoxGeometry(0.018, 0.018, 0.005), '#0f1316', { pos: [0, 0.122, -0.131] });
+  b.add(new THREE.BoxGeometry(0.014, 0.05, 0.004), DARK, { pos: [0.036, 0.094, -0.121], rot: [0, 0, 0.18] });
+  // Sifflet au bout de sa cordelette, à l'épaule gauche.
+  b.rod([-0.07, 0.305, -0.108], [-0.066, 0.262, -0.118], 0.0022, '#f2f3ee', 0.0022, 4);
+  b.capsule([-0.074, 0.254, -0.12], [-0.056, 0.254, -0.122], 0.0065, '#f2762b');
+}
+
 export function torsoGeometry(jacket) {
   const b = new Builder();
-  // Buste, puis gilet matelassé en trois boudins.
-  b.add(new THREE.CapsuleGeometry(0.095, 0.2, 3, 10), SUIT, { pos: [0, 0.18, 0], scale: [1.18, 1, 0.8] });
-  for (const [y, w] of [[0.13, 0.118], [0.215, 0.126], [0.3, 0.12]]) {
-    b.add(new THREE.SphereGeometry(w, 14, 8), jacket, { pos: [0, y, 0], scale: [1.2, 0.52, 0.95] });
-  }
-  b.add(new THREE.BoxGeometry(0.03, 0.24, 0.012), '#f2f3ee', { pos: [0, 0.215, -0.116] });
-  b.add(new THREE.TorusGeometry(0.128, 0.011, 6, 20), '#20272e', { pos: [0, 0.17, 0], rot: [Math.PI / 2, 0, 0], scale: [1.18, 0.95, 1] });
-  // Bretelles.
-  for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.075, 0.024, 6, 14, Math.PI), jacket, { pos: [s * 0.085, 0.325, 0], rot: [0, Math.PI / 2, 0] });
+  b.add(new THREE.CapsuleGeometry(0.095, 0.2, 3, 12), SUIT, { pos: [0, 0.18, 0], scale: [1.18, 1, 0.8] });
+  vest(b, jacket);
   return b.build();
 }
 
