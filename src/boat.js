@@ -278,6 +278,8 @@ export class Boat {
     this.build(look);
     this.phase = Math.random() * 10;
     this.pitch = 0;
+    this.nose = 0; // foils : cabré au décollage, nez qui pique au décrochage
+    this.flight = 0;
     this.roll = 0;
     this.y = 0;
     this.time = 0;
@@ -403,9 +405,14 @@ export class Boat {
     const heel = s.heel * (M.steady ? 1 : M.hullX ? (s.capsized ? 1.08 : 1) : s.capsized || M.foilX ? 1 : 1.15);
     // Catamaran : il pivote sur la coque sous le vent, et pique du nez quand les étraves plongent.
     const lift = M.hullX ? Math.abs(Math.sin(heel)) * M.hullX : 0;
+    if (M.foilX) {
+      const climb = dt > 1e-3 ? (flight - this.flight) / dt : 0;
+      this.flight = flight;
+      this.nose = damp(this.nose, s.capsized ? 0 : s.stall > 0.9 ? -0.15 : clamp(climb * 0.11, -0.03, 0.08), s.stall > 0.9 ? 7 : 3.5, dt);
+    } else this.nose = this.flight = 0;
     this.dive = damp(this.dive, s.pitchpole ? (s.righting ? 0 : 0.5 * Math.exp(-s.capsizeTime * 0.7)) : (s.dive || 0) ** 1.5 * 0.2, 4, dt);
     this.group.position.set(s.x, this.y + 0.015 - (s.capsized ? (M.hullX ? 0.24 : 0.12) : 0) + (M.steady || M.foilX ? 0 : planing * 0.03) + lift, s.z);
-    this.group.rotation.set(this.pitch - this.dive, -s.heading, -heel + this.roll);
+    this.group.rotation.set(this.pitch + this.nose - this.dive, -s.heading, -heel + this.roll);
 
     const helm = damp(this.rudder.rotation.y, s.rudder * 1.05, 14, dt);
     for (const r of this.rudders) r.rotation.y = helm;

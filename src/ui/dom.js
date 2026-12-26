@@ -8,17 +8,19 @@ import tack from '@phosphor-icons/core/assets/bold/arrows-clockwise-bold.svg?raw
 import reset from '@phosphor-icons/core/assets/bold/arrow-counter-clockwise-bold.svg?raw';
 import nav from '@phosphor-icons/core/assets/fill/navigation-arrow-fill.svg?raw';
 import spi from '@phosphor-icons/core/assets/bold/parachute-bold.svg?raw';
+import code from '@phosphor-icons/core/assets/bold/sailboat-bold.svg?raw';
 import check from '@phosphor-icons/core/assets/bold/check-bold.svg?raw';
 import lamp from '@phosphor-icons/core/assets/bold/flashlight-bold.svg?raw';
 import wind from '@phosphor-icons/core/assets/bold/wind-bold.svg?raw';
 
-const ICONS = { pause, camera, left, right, up, down, tack, reset, nav, check, wind, spi, lamp };
+const ICONS = { pause, camera, left, right, up, down, tack, reset, nav, check, wind, spi, code, lamp };
 
 export const icon = (name) => `<span class="icon" aria-hidden="true">${ICONS[name]}</span>`;
 
 // Les consignes s'adaptent à l'appareil : clavier ou écran tactile.
 export const TOUCH_ONLY = matchMedia('(hover: none) and (pointer: coarse)').matches;
 export const SPI_KEY = TOUCH_ONLY ? 'le bouton spi' : 'G';
+export const CODE_KEY = TOUCH_ONLY ? 'le bouton voile' : 'G';
 export const LAMP_KEY = TOUCH_ONLY ? 'le bouton lampe' : 'L';
 export const EASE_KEY = TOUCH_ONLY ? 'flèche du bas' : 'S';
 export const RIGHTING = TOUCH_ONLY ? 'la flèche de retour' : 'R';

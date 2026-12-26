@@ -137,6 +137,7 @@ export class Hud {
     setText(this.f.status, '');
     const { spi } = CLASSES[player.state.cls];
     this.f.spi.hidden = !spi;
+    this.f.spi.innerHTML = icon(spi?.code ? 'code' : 'spi');
     this.f.spi.setAttribute('aria-label', spi?.code ? 'Dérouler ou rouler le code 0' : 'Hisser ou affaler le spi');
   }
 

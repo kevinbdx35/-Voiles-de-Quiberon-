@@ -119,6 +119,10 @@ h3 { font-size: 16px; font-weight: 750; margin-bottom: 10px; }
   min-height: 40px; padding: 7px 13px; border: 1px solid var(--ink-line); border-radius: var(--radius); background: transparent;
   font-size: 15px; font-weight: 600; transition: transform 140ms var(--ease-out), background-color 140ms ease;
 }
+/* Cinq bateaux : trois puis deux, sans trou. */
+.seg[data-seg="type"] { display: grid; grid-template-columns: repeat(6, 1fr); }
+.seg[data-seg="type"] button { grid-column: span 2; padding-inline: 4px; white-space: nowrap; }
+.seg[data-seg="type"] button:nth-child(n + 4) { grid-column: span 3; }
 .seg button:active, .swatches button:active { transform: scale(0.96); }
 .seg [aria-checked="true"] { background: var(--sail); border-color: var(--sail); color: var(--ink); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -165,7 +169,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 .keys dd { font-size: 15px; color: var(--mute); }
 kbd { font: 700 13px/1 inherit; font-family: inherit; min-width: 26px; padding: 6px 7px; text-align: center; border-radius: var(--radius); background: var(--sail); color: var(--ink); }
 .tip { margin-top: 22px; color: var(--mute); font-size: 15px; max-width: 64ch; }
-.drag-hint { position: absolute; right: var(--safe-r); bottom: var(--safe-b); font-size: 14px; text-shadow: 0 1px 6px rgb(6 24 40 / 0.7); }
+.drag-hint { position: absolute; right: var(--safe-r); bottom: var(--safe-b); margin: 0; padding: 6px 11px; border-radius: var(--radius); background: rgb(13 27 41 / 0.82); font-size: 14px; transition: opacity 200ms var(--ease-out); }
+.drag-hint.is-done { opacity: 0; }
 
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { font-size: 14px; font-weight: 600; color: var(--mute); text-align: left; padding: 0 10px 8px; }
@@ -386,7 +391,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   h1 { font-size: clamp(36px, 13vw, 72px); padding-top: 10px; }
   .screen.customize { align-items: flex-end; overflow: hidden; }
   .customize .panel { max-height: 54dvh; overflow-y: auto; margin: 0; padding: 18px; }
-  .drag-hint { bottom: auto; top: var(--safe-t); right: 0; left: 0; text-align: center; }
+  .drag-hint { bottom: auto; top: var(--safe-t); right: 0; left: 0; width: fit-content; margin-inline: auto; }
   .fields.two, .keys { grid-template-columns: 1fr; }
   .keys > div:first-child { grid-row: auto; }
   .course { grid-template-columns: 84px 1fr; gap: 12px; }

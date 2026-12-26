@@ -24,7 +24,7 @@ import { PROFILES } from './ai/strategy.js';
 import { avoid, steerTo } from './ai/navigation.js';
 import { Hud } from './ui/hud.js';
 import { fillScreen, leaveScreen } from './ui/fullscreen.js';
-import { EASE_KEY, LAMP_KEY, RIGHTING, SPI_KEY, TOUCH_ONLY } from './ui/dom.js';
+import { EASE_KEY, LAMP_KEY, RIGHTING, SPI_KEY, CODE_KEY, TOUCH_ONLY } from './ui/dom.js';
 import { Menu } from './ui/menu.js';
 import { Results } from './ui/results.js';
 import { Report } from './ui/report.js';
@@ -79,7 +79,11 @@ export class Game {
 
     this.controls = new Controls(canvas, (a) => this.action(a));
     this.controls.onDrag = (dx, dy) => {
-      if (this.state === 'menu') this.orbit -= dx * 0.008;
+      if (this.state === 'menu') {
+        this.orbit -= dx * 0.008;
+        // Le geste est compris : la consigne s'efface.
+        if (Math.abs(this.orbit) > 0.25) document.querySelector('.drag-hint')?.classList.add('is-done');
+      }
       else this.rig.drag(dx, dy);
     };
     this.controls.onWheel = (d) => this.state !== 'menu' && this.rig.wheel(d);
@@ -462,7 +466,7 @@ export class Game {
     this.spiWait = good ? this.spiWait + dt : 0;
     if (this.spiWait < 3) return;
     this.spiTip = true;
-    this.hud.toast(CLASSES[s.cls].spi.code ? `Bonne allure pour le code 0 : ${SPI_KEY} pour le dérouler` : `Bonne allure pour le spi : ${SPI_KEY} pour l'envoyer`, 'info', 5, 1);
+    this.hud.toast(CLASSES[s.cls].spi.code ? `Bonne allure pour le code 0 : ${CODE_KEY} pour le dérouler` : `Bonne allure pour le spi : ${SPI_KEY} pour l'envoyer`, 'info', 5, 1);
   }
 
   /** Redresse après un chavirage, ou replace un bateau bloqué à l'écart des obstacles. */
