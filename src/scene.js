@@ -315,9 +315,10 @@ class Spray {
   }
 
   /** Gerbes d'étrave, proportionnelles à la vitesse et au tangage. */
-  bow(s, y, dt, waves, size = 1, wide = 0.36) {
+  bow(s, y, dt, waves, size = 1, wide = 0.36, foils = null) {
     const speed = Math.hypot(s.u, s.v);
     if (speed < 1.1) return;
+    if (foils) return this.foils(s, speed, dt, waves, foils);
     const rate = (speed - 1) * 26;
     let n = rate * dt + Math.random();
     const fx = Math.sin(s.heading);
@@ -330,6 +331,23 @@ class Spray {
       const out = 0.5 + Math.random() * 0.9;
       const fwd = speed * (0.8 + Math.random() * 0.5);
       this.emit(px, waves.height(px, pz) + 0.06, pz, fx * fwd - fz * side * out, 0.6 + Math.random() * speed * 0.55, fz * fwd + fx * side * out, 0.03 + Math.random() * 0.06, 0.35 + Math.random() * 0.4);
+    }
+  }
+
+  /** En vol : un panache derrière chaque foil et derrière le safran. */
+  foils(s, speed, dt, waves, { foilX, rudderZ }) {
+    let n = Math.min(speed * 26, 230) * dt + Math.random();
+    const fx = Math.sin(s.heading);
+    const fz = -Math.cos(s.heading);
+    while (n-- >= 1) {
+      const pick = Math.random();
+      const side = pick < 0.5 ? -s.windSide * foilX : pick < 0.75 ? s.windSide * foilX : 0;
+      const f = side ? 0.2 : -rudderZ;
+      const px = s.x + fx * f - fz * side;
+      const pz = s.z + fz * f + fx * side;
+      const out = (Math.random() - 0.5) * 0.9 + Math.sign(side) * 0.4;
+      const fwd = speed * (0.35 + Math.random() * 0.4);
+      this.emit(px, waves.height(px, pz) + 0.04, pz, fx * fwd - fz * out, 0.5 + Math.random() * Math.min(speed * 0.24, 2), fz * fwd + fx * out, 0.03 + Math.random() * 0.06, 0.3 + Math.random() * 0.35);
     }
   }
 

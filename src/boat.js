@@ -5,6 +5,8 @@ import { Gennaker } from './gennaker.js';
 import { Builder, cap, loft, stretchBetween } from './geometry.js';
 import { fusionModel, Jib } from './fusion.js';
 import { topazModel } from './topaz.js';
+import { CLASSES } from './classes.js';
+import { birdyfishModel } from './birdyfish.js';
 import { j80Model } from './j80.js';
 import { Pennant, Sail } from './sail.js';
 import { Sailor } from './sailor.js';
@@ -237,7 +239,8 @@ const optimistModel = {
   seat: { x: 0.47, y: 0.31, z: 0.34 },
 };
 
-const MODELS = { optimist: optimistModel, fusion: fusionModel, topaz: topazModel, j80: j80Model };
+const MODELS = { optimist: optimistModel, fusion: fusionModel, topaz: topazModel, j80: j80Model, birdyfish: birdyfishModel };
+const RISE = CLASSES.birdyfish.foil.rise;
 const geometries = new Map();
 function geometryOf(model) {
   if (!geometries.has(model)) geometries.set(model, model.geometry());
@@ -391,15 +394,17 @@ export class Boat {
     const speed = Math.hypot(s.u, s.v);
 
     // Flottaison amortie : la coque suit la vague avec de l'inertie.
-    this.y = damp(this.y, (bow + stern + port + star) / 4, 9, dt);
+    // Foils : la coque monte au-dessus de l'eau et ne suit presque plus les vagues.
+    const flight = M.foilX ? s.flight : 0;
+    this.y = damp(this.y, ((bow + stern + port + star) / 4) * (1 - 0.65 * flight) + flight * RISE, 9, dt);
     const planing = clamp((speed - 1.6) / 2, 0, 1);
-    this.pitch = damp(this.pitch, Math.atan2(bow - stern, 2 * M.half) * 0.8 + 0.012 + planing * (M.steady ? 0.004 : M.hullX ? 0.015 : 0.05), M.steady ? 4 : 7, dt);
-    this.roll = damp(this.roll, Math.atan2(star - port, 2 * M.beam) * 0.42, 6, dt);
-    const heel = s.heel * (M.steady ? 1 : M.hullX ? (s.capsized ? 1.08 : 1) : s.capsized ? 1 : 1.15);
+    this.pitch = damp(this.pitch, Math.atan2(bow - stern, 2 * M.half) * 0.8 * (1 - 0.8 * flight) + 0.012 + planing * (M.steady ? 0.004 : M.hullX || M.foilX ? 0.015 : 0.05), M.steady ? 4 : 7, dt);
+    this.roll = damp(this.roll, Math.atan2(star - port, 2 * M.beam) * 0.42 * (1 - 0.8 * flight), 6, dt);
+    const heel = s.heel * (M.steady ? 1 : M.hullX ? (s.capsized ? 1.08 : 1) : s.capsized || M.foilX ? 1 : 1.15);
     // Catamaran : il pivote sur la coque sous le vent, et pique du nez quand les étraves plongent.
     const lift = M.hullX ? Math.abs(Math.sin(heel)) * M.hullX : 0;
     this.dive = damp(this.dive, s.pitchpole ? (s.righting ? 0 : 0.5 * Math.exp(-s.capsizeTime * 0.7)) : (s.dive || 0) ** 1.5 * 0.2, 4, dt);
-    this.group.position.set(s.x, this.y + 0.015 - (s.capsized ? (M.hullX ? 0.24 : 0.12) : 0) + (M.steady ? 0 : planing * 0.03) + lift, s.z);
+    this.group.position.set(s.x, this.y + 0.015 - (s.capsized ? (M.hullX ? 0.24 : 0.12) : 0) + (M.steady || M.foilX ? 0 : planing * 0.03) + lift, s.z);
     this.group.rotation.set(this.pitch - this.dive, -s.heading, -heel + this.roll);
 
     const helm = damp(this.rudder.rotation.y, s.rudder * 1.05, 14, dt);
@@ -459,7 +464,7 @@ export class Boat {
       this.mate.grip(ms < 0 ? 0 : 1, mateHand);
     } else mateHand.set(...(M.cleat ?? [0, 0.24, 0.05]));
     // Spi en l'air : c'est son écoute que l'équipier tient.
-    const kite = this.kite?.group.visible ? this.kite : null;
+    const kite = s.spi > 0.01 ? this.kite : null;
     this.ropes[5].visible = near && !!kite;
     if (kite) stretchBetween(this.ropes[5], kite.clew, kite.lead);
     stretchBetween(this.ropes[3], kite && s.spi > 0.5 ? kite.lead : this.jib.lead, mateHand);

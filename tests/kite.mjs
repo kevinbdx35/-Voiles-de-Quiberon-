@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { COLS, CUTS, ROWS, clewAt, kiteArea, shapeKite } from '../src/kite.js';
 import { FUSION } from '../src/gennaker.js';
 import { topazModel } from '../src/topaz.js';
+import { birdyfishModel } from '../src/birdyfish.js';
 import { j80Model } from '../src/j80.js';
 import { CLASSES } from '../src/classes.js';
 import { createBoatState, stepBoat, toggleSpi } from '../src/physics.js';
@@ -14,7 +15,7 @@ const shape = (spec, over = {}) => {
   assert.ok(p.every(Number.isFinite));
   return p;
 };
-for (const [cls, model] of [['fusion', {}], ['topaz', topazModel], ['j80', j80Model]]) {
+for (const [cls, model] of [['fusion', {}], ['topaz', topazModel], ['j80', j80Model], ['birdyfish', birdyfishModel]]) {
   const spec = { ...FUSION, ...model.spi };
   const real = CLASSES[cls].spi.area;
   const area = kiteArea(spec);

@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict';
 import { WakeMap, WAKES } from '../src/wake.js';
 
-const MODELS = { optimist: { half: 1 }, fusion: { half: 1.5 }, topaz: { half: 2, hullX: 0.96 }, j80: { half: 3.3 } };
-function run(id, speed, heel = 0, seconds = 20) {
+const MODELS = { optimist: { half: 1 }, fusion: { half: 1.5 }, topaz: { half: 2, hullX: 0.96 }, j80: { half: 3.3 }, birdyfish: { half: 1.95, foilX: 1.45 } };
+function run(id, speed, heel = 0, seconds = 20, flight = 0) {
   const model = { ...MODELS[id], wake: WAKES[id] };
   const map = new WakeMap(64);
   const trail = map.addTrail();
-  const s = { x: 0, z: 0, u: speed, v: 0, heading: 0, heel, windSide: 1 };
+  const s = { x: 0, z: 0, u: speed, v: 0, heading: 0, heel, flight, windSide: 1 };
   for (let t = 0; t < seconds; t += 1 / 60) { s.z -= speed * 1.75 / 60; map.updateTrail(trail, s, 1 / 60, model); }
   const lanes = trail.lanes.filter((l) => l.mesh.visible).map((l) => {
     const rows = [];
@@ -36,6 +36,11 @@ assert.ok(flying.lanes[0][0].mid > 0, 'gîte à tribord : la coque tribord porte
 assert.equal(run('fusion', 2).lanes[0][0].flat, 0);
 assert.equal(run('fusion', 4).lanes[0][0].flat, 1);
 assert.equal(run('optimist', 0.2).lanes.length, 0, "à l'arrêt, pas de sillage");
+const mids = (r) => r.lanes.map((l) => l[0].mid);
+assert.ok(mids(run('birdyfish', 2)).every((m) => Math.abs(m) < 1e-3), 'posé : une seule trace, celle de la coque');
+const foiling = run('birdyfish', 8, 0, 20, 1);
+assert.ok(Math.abs(mids(foiling)[1] - mids(foiling)[0] - 2.9) < 1e-3, 'en vol : un filet par foil');
+assert.ok(foiling.lanes.every((l) => l[0].width < 0.6 && l.at(-1).width < 2), 'filets fins, jamais confondus');
 opti.map.clear();
 assert.equal(opti.map.scene.children.length, 1);
 console.log('sillages ok');

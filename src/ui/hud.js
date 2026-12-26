@@ -135,7 +135,9 @@ export class Hud {
     setText(this.f.count, '');
     setText(this.f.total, `/${race.racers.length}`);
     setText(this.f.status, '');
-    this.f.spi.hidden = !CLASSES[player.state.cls].spi;
+    const { spi } = CLASSES[player.state.cls];
+    this.f.spi.hidden = !spi;
+    this.f.spi.setAttribute('aria-label', spi?.code ? 'Dérouler ou rouler le code 0' : 'Hisser ou affaler le spi');
   }
 
   /** @param kind info | good | warn, @param priority un message plus important n'est pas écrasé */
@@ -275,20 +277,23 @@ export class Hud {
     else if (s.capsized) [text, kind] = [s.righting ? 'Redressement en cours' : `Dessalé : ${RIGHTING} pour redresser`, 'warn'];
     else if (s.broach) [text, kind] = ['Départ au lof : choquez en grand', 'warn'];
     else if (s.dive > 0.35) [text, kind] = [s.spi ? 'Les étraves plongent : abattez et choquez' : 'Les étraves plongent : choquez', 'warn'];
-    else if (s.spi > 0 && s.spi < 1) text = s.spiWant ? 'On hisse le spi' : 'On affale le spi';
-    else if (s.spi && deg < 85 && s.spiFill < 0.5) [text, kind] = ['Trop près du vent pour le spi : abattez', 'warn'];
+    else if (s.spi > 0 && s.spi < 1) text = CLASSES[s.cls].spi.code ? (s.spiWant ? 'On déroule le code 0' : 'On roule le code 0') : s.spiWant ? 'On hisse le spi' : 'On affale le spi';
+    else if (s.stall) [text, kind] = ['Le foil décroche : choquez', 'warn'];
+    else if (s.spi && CLASSES[s.cls].spi.code && s.spiFill < 0.35 && deg < 90) [text, kind] = ['Trop près du vent pour le code 0 : abattez', 'warn'];
+    else if (s.spi && !CLASSES[s.cls].spi.code && deg < 85 && s.spiFill < 0.5) [text, kind] = ['Trop près du vent pour le spi : abattez', 'warn'];
     else if (s.spi && Math.abs(s.heel) > (CLASSES[s.cls].keel ? 0.55 : 0.42)) [text, kind] = ['Trop de gîte : abattez', 'warn'];
-    else if (s.spi && deg > 163) text = 'Spi déventé : lofez un peu';
+    else if (s.spi && deg > 163) text = `${CLASSES[s.cls].spi.code ? 'Code 0' : 'Spi'} déventé : lofez un peu`;
     else if (s.maneuver === 'tack') text = 'Virement en cours';
     else if (s.maneuver === 'gybe') text = 'Empannage';
     else if (deg < 32 && kn < 2) [text, kind] = ['Face au vent : abattez', 'warn'];
-    else if (Math.abs(s.heel) > (CLASSES[s.cls].keel ? 0.55 : 0.42)) [text, kind] = ['Trop de gîte : choquez', 'warn'];
+    else if (Math.abs(s.heel) > (CLASSES[s.cls].keel ? 0.55 : CLASSES[s.cls].foil ? 0.3 : 0.42)) [text, kind] = ['Trop de gîte : choquez', 'warn'];
     else if (CLASSES[s.cls].cat && Math.abs(s.heel) > 0.15) [text, kind] = ['Coque levée', 'good'];
     else if (s.swamp > 0.15) [text, kind] = ["Bateau plein d'eau : on écope", 'warn'];
     else if (s.luff > 0.6) [text, kind] = ['La voile faseye : bordez', 'warn'];
     else if (s.shadow > 0.12) [text, kind] = ['Dévent : cherchez du vent frais', 'warn'];
     else if (wind.patch(s.x, s.z) > 0.45) text = 'Risée : ça pousse';
     else if (this.gusts && (next = wind.incoming(s))) text = `Risée dans ${Math.ceil(next.eta)} s, ${sideText(next.bearing)}`;
+    else if (s.flight > 0.8) [text, kind] = ['En vol', 'good'];
     else if (s.tws < wind.baseSpeed * 0.8) text = 'Vent faible';
     else if (kn > Math.min(4.6, (s.tws / KNOT) * 0.35) && Math.abs(s.sheet - s.optimal) < 0.12) [text, kind] = ['Bonne allure', 'good'];
     // Évite le clignotement : un message reste au moins 0,8 s.

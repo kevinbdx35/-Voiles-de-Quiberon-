@@ -42,7 +42,7 @@ export const OUTINGS = {
 };
 
 // Temps pour virer la bouée F et rentrer, par 12 nœuds de vent (s).
-const EBB_TIME = { optimist: 480, fusion: 400, topaz: 440, j80: 360 };
+const EBB_TIME = { optimist: 480, fusion: 400, topaz: 440, j80: 360, birdyfish: 300 };
 
 /** Marée d'une balade : une descente de six heures jouée en quelques minutes, puis l'étale. */
 class FastTide {

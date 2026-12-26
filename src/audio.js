@@ -9,6 +9,7 @@ const VOICES = {
   optimist: { hiss: 620, water: 0.8, slap: 1, cloth: 330, rig: 0.2 },
   fusion: { hiss: 820, water: 1, slap: 0.75, cloth: 270, rig: 0.5 },
   topaz: { hiss: 1500, water: 1.05, slap: 0.35, cloth: 250, rig: 1 },
+  birdyfish: { hiss: 900, water: 1, slap: 0.7, cloth: 240, rig: 1 },
   j80: { hiss: 430, water: 1.15, slap: 0.6, cloth: 150, rig: 0.9 },
 };
 const NOISE = 7; // durée de la boucle de bruit (s)
@@ -202,9 +203,11 @@ export class AudioEngine {
     set(this.surf.f.frequency, 380 + 500 * roll, 0.35);
 
     // L'eau sur la coque : un filet qui monte avec la vitesse, puis un pétillement d'écume.
+    // En vol, la coque se tait : il ne reste que le sifflement fin des foils.
+    const flight = s?.flight ?? 0;
     const run = clamp((speed - 0.25) / 3.4, 0, 1.2);
-    set(this.hull.g.gain, run ** 1.2 * 0.5 * voice.water * (0.85 + 0.3 * Math.random()) * k, 0.15);
-    set(this.hull.f.frequency, voice.hiss * (0.75 + run * 0.7), 0.3);
+    set(this.hull.g.gain, run ** 1.2 * 0.5 * voice.water * (1 - 0.72 * flight) * (0.85 + 0.3 * Math.random()) * k, 0.15);
+    set(this.hull.f.frequency, voice.hiss * (0.75 + run * 0.7) * (1 + 1.6 * flight), 0.3);
     set(this.rain.g.gain, rain * 0.2 * k, 0.6);
     set(this.rain.f.frequency, 1900 + 1500 * rain, 0.6);
     set(this.wash.g.gain, run ** 2 * 0.13 * voice.water * k, 0.25);
@@ -217,7 +220,7 @@ export class AudioEngine {
     if (this.due('bubble', dt, () => between(0.05, 0.3) / (0.35 + run)) && run > 0.03) this.bubble(between(0.02, 0.06) * (0.5 + run));
     const upwind = Math.abs(s.twa ?? 1.5) < 1.5;
     if (this.due('slap', dt, () => between(0.7, 2.4)) && speed > 0.9 && !s.capsized) {
-      const force = voice.slap * clamp((wind.strength ?? 0.4) * 1.3, 0.15, 1) * clamp(speed / 2.5, 0.3, 1.2) * (upwind ? 1 : 0.35);
+      const force = voice.slap * (1 - 0.9 * flight) * clamp((wind.strength ?? 0.4) * 1.3, 0.15, 1) * clamp(speed / 2.5, 0.3, 1.2) * (upwind ? 1 : 0.35);
       this.slap(force * between(0.4, 1), voice.hiss);
     }
 

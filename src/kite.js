@@ -16,6 +16,8 @@ export const CUTS = {
   fusion: { peak: 0.68, square: 0.43, round: 0.29, leech: 0.02, spread: 0.17, draft: 0.3, roach: 0.07, turn: 0.16 },
   topaz: { peak: 0.55, square: 0.75, round: 0.17, leech: 0, spread: 0.13, draft: 0.21, roach: 0.08 },
   j80: { peak: 0.63, square: 0.62, round: 0.23, leech: 0.1, spread: 0.2, draft: 0.31, roach: 0.07 },
+  // Code 0 : presque un grand foc, guindant tendu et peu de creux.
+  birdyfish: { peak: 0.45, square: 1, round: 0.015, leech: 0, spread: 0.075, draft: 0.14, roach: 0.03, turn: 0.02 },
 };
 
 const bulge = (v, peak, square) => Math.max(0, Math.sin(Math.PI * v ** (Math.log(0.5) / Math.log(peak)))) ** square;

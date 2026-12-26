@@ -271,7 +271,8 @@ export class Race {
     const depth = (x, z) => this.course.shore.depth(x, z);
     const water = depth(s.x, s.z);
     r.water = water;
-    const { draft } = CLASSES[s.cls];
+    const { draft: deep, foil } = CLASSES[s.cls];
+    const draft = deep - (foil ? foil.rise * s.flight : 0); // en vol, les foils plongent moins
     const shallow = clamp((draft - water) / draft, 0, 1.6);
     if (shallow > 0) {
       const out = norm({ x: depth(s.x + 2, s.z) - depth(s.x - 2, s.z), z: depth(s.x, s.z + 2) - depth(s.x, s.z - 2) });

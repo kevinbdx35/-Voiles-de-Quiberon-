@@ -28,6 +28,9 @@ const SHAPES = {
   // J/80 : grand-voile de 21 m² (P 9,14 m, E 3,81 m) et solent de 14 m². `cloth` : dacron blanc.
   j80: { tack: [0.07, 0.07], clew: [3.8, 0.12], peak: [0.2, 9.12], throat: [0.06, 9.14], roach: 0.46, frame: [4.2, 9.4], camber: 0.72, cloth: true },
   j80Jib: { tack: [0.02, 0.12], clew: [2.9, 1.16], peak: [0.08, 9.3], throat: [0.02, 9.32], roach: -0.05, frame: [3.1, 9.5], camber: 0.85, cloth: true, jib: true },
+  // Birdyfish : 9,7 m² à tête carrée et 4,3 m². `membrane` : film gris transparent, lattes et renforts noirs.
+  birdyfish: { tack: [0.06, 0.05], clew: [2.13, 0.12], peak: [1.12, 5.3], throat: [0.05, 5.42], roach: 0.2, frame: [2.4, 5.6], camber: 0.6, film: true, membrane: true },
+  birdyfishJib: { tack: [0.01, 0.1], clew: [1.62, 0.34], peak: [0.07, 4.88], throat: [0.01, 4.92], roach: 0.06, frame: [1.8, 5.1], camber: 0.75, film: true, membrane: true, jib: true },
   sprit: { tack: [0.05, 0.04], clew: [1.98, 0.1], peak: [1.2, 2.55], throat: [0.05, 1.72], roach: 0.045 },
 };
 

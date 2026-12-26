@@ -5,6 +5,8 @@
 // armé (140 kg) et le spi des fiches de vente ; le reste est estimé.
 // J/80 : dimensions, poids, lest et voilure viennent du manuel du chantier (J Europe) ; la
 // résistance est réglée pour retrouver le diagramme de vitesses du guide J/Boats.
+// Birdyfish : longueur, largeurs, poids, tirant d'eau et voilure viennent du constructeur ; la traînée des foils est
+// réglée sur ses chiffres (décollage vers 8 nœuds, 15 à 20 nœuds en vol, 27 au plus) ; le reste est estimé.
 
 const optimist = {
   name: 'Optimist',
@@ -111,7 +113,37 @@ const j80 = {
   radius: 1.15,
 };
 
+const birdyfish = {
+  name: 'Birdyfish',
+  length: 4.7,
+  area: 14, // grand-voile 9,7 m² + foc 4,3 m²
+  mass: 310, // 145 kg armé, deux équipiers, eau entraînée
+  massLat: 480,
+  heelArm: 3.5,
+  stability: 1300, // coque de scow, large et plate
+  hike: [1350, 450], // deux équipiers au rappel, sans trapèze
+  hikeFrom: 250,
+  inertia: 400,
+  drag: [6, 9],
+  hullSpeed: 2.9,
+  wave: 20,
+  lateral: [170, 900],
+  yaw: 2.2,
+  slam: 0.8,
+  bail: 0.6, // grand cockpit ouvert à l'arrière
+  swamped: 0.15,
+  draft: 1, // foils descendus
+  righting: 3.4,
+  // Foils : vitesses de début et de fin de décollage (m/s), hauteur de vol (m), redressement ajouté en vol (N·m),
+  // traînée de forme et traînée due au poids porté, amortissement du roulis (par s), gîte à laquelle le foil au vent sort de l'eau et décroche (rad).
+  foil: { lift: [3.3, 4.4], rise: 0.5, stability: 2600, drag: [2.9, 1500], stall: 0.44, damping: 9, turn: 0.55 },
+  spi: { code: true, area: 11, arm: 3.3, up: 3, down: 2.6, tight: 0.42 }, // code 0 sur emmagasineur : il se porte dès le travers
+  circles: [-1.5, -0.5, 0.5, 1.5],
+  radius: 0.9,
+};
+
 export const CLASSES = {
+  birdyfish,
   j80,
   optimist,
   fusion,

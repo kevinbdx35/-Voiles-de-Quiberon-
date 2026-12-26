@@ -71,7 +71,7 @@ export class CameraRig {
       const off = s.windSide * 0.9 * this.zoom;
       this.wantPos.set(s.x - fx * d - fz * off, boat.y * 0.45 + Math.max(0.7, h), s.z - fz * d + fx * off);
       this.wantLook.set(s.x + fx * 3.2, 1.25 * (1 + (k - 1) * 0.7) + boat.y * 0.3, s.z + fz * 3.2);
-      fov = 52 + speed * 2.2;
+      fov = 52 + Math.min(speed * 2.2, 15);
     } else if (id === 'far') {
       const d = 30 * this.zoom;
       this.wantPos.set(s.x - fx * d, (21 + this.tilt * 26) * this.zoom, s.z - fz * d);

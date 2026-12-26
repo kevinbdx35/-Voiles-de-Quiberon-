@@ -1,7 +1,9 @@
 // Spi asymétrique du Fusion, du Topaz et du J/80 : amuré sur un bout-dehors, calculé dans le repère du bateau.
 // Fusion : 8,8 m² d'après la fiche du spi Fusion II (Marçon Yachting) ; contour, sigle et hauteur relevés sur ses photos.
 import * as THREE from 'three';
+import { stretchBetween } from './geometry.js';
 import { clamp, damp, lerp } from './util.js';
+import { membraneFilm } from './textures.js';
 import { COLS, CUTS, ROWS, clewAt, rowAt, shapeKite } from './kite.js';
 
 export const FUSION = { look: 'lime', cut: 'fusion', tack: [0, 0.58, -2.51], head: [0, 4.42, -0.51], bag: [0, 0.5, -1.05], size: 1, clew: [-1.05, -1.6], foot: 0.3, lead: [0.62, 0.42, 1.25], pole: { length: 1.35, radius: 0.025, color: '#cdd4d8', y: 0.5, slide: 0.75 } };
@@ -92,7 +94,36 @@ function redTexture() {
   return t;
 }
 
-const LOOKS = { black: blackTexture, red: redTexture, lime: texture };
+/** Code 0 du Birdyfish : la même membrane que ses voiles, coins et bordure noirs. */
+function membraneTexture() {
+  const [W, H] = [768, 1280];
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  membraneFilm(g, W, H, 0.7);
+  g.strokeStyle = g.fillStyle = '#14181c';
+  g.lineWidth = 16;
+  g.strokeRect(0, 0, W, H);
+  g.lineWidth = 5;
+  for (const y of [0.34, 0.66]) {
+    g.beginPath();
+    g.moveTo(0, H * y);
+    g.lineTo(W, H * (y + 0.015));
+    g.stroke();
+  }
+  for (const [x, y, rx, ry] of [[0, H, 120, 90], [W, H, 150, 110], [W / 2, 0, W, 60]]) {
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0, 0, 7);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+const LOOKS = { membrane: membraneTexture, black: blackTexture, red: redTexture, lime: texture };
 
 function texture() {
   const c = document.createElement('canvas');
@@ -170,7 +201,7 @@ export class Gennaker {
     this.geometry.setIndex(index);
     const map = LOOKS[o.look]();
     // Nylon léger : la lumière traverse largement.
-    this.material = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.6, emissive: '#dfe9f2', emissiveMap: map, emissiveIntensity: 0.45, envMapIntensity: 0.6 });
+    this.material = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, transparent: !!o.clear, depthWrite: !o.clear, roughness: 0.6, emissive: '#dfe9f2', emissiveMap: map, emissiveIntensity: 0.45, envMapIntensity: 0.6 });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
@@ -180,6 +211,13 @@ export class Gennaker {
     this.group = new THREE.Group();
     this.group.add(this.mesh);
     if (o.pole) this.group.add(this.pole);
+    if (o.furler) {
+      // Emmagasineur : la voile reste à poste, enroulée sur son guindant.
+      this.roll = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1, 10), new THREE.MeshStandardMaterial({ color: '#3a434b', roughness: 0.7 }));
+      this.roll.castShadow = true;
+      stretchBetween(this.roll, this.tack, this.top);
+      this.group.add(this.roll);
+    }
     this.clew = new THREE.Vector3();
     this.lead = new THREE.Vector3();
     this.side = 1;
@@ -192,11 +230,14 @@ export class Gennaker {
   update(dt, s, time) {
     const k = s.spi;
     const { tack: TACK, top: HEAD, bag: BAG } = this;
-    this.group.visible = k > 0.01;
-    if (!this.group.visible) return;
+    const { furler } = this.spec;
+    this.mesh.visible = k > 0.01;
+    this.group.visible = furler || this.mesh.visible;
+    if (furler) this.roll.scale.x = this.roll.scale.z = lerp(1, 0.25, k);
+    if (!this.mesh.visible) return;
     this.side = damp(this.side, s.spiSide, 5, dt);
     this.fill = damp(this.fill, s.spiFill, 5, dt);
-    const up = clamp((k - 0.25) / 0.75, 0, 1); // le bout-dehors sort d'abord
+    const up = furler ? 1 : clamp((k - 0.25) / 0.75, 0, 1); // le bout-dehors sort d'abord
     const out = clamp(k / 0.25, 0, 1);
     const { pole } = this.spec;
     if (pole) this.pole.position.set(TACK.x, pole.y, TACK.z + pole.length / 2 + (1 - out) * pole.slide);
@@ -212,6 +253,12 @@ export class Gennaker {
       cut: this.cut, tack: [TACK.x * out, TACK.y, tackZ], head: head.toArray(), clew: clew.toArray(),
       side, fill, up, deep, flap: (1 - fill) * up * clamp(s.aws / 7, 0.4, 1.2), time,
     });
+    if (furler && k < 1) {
+      // Elle se déroule du guindant vers l'écoute.
+      const p = this.position.array;
+      for (let q = 0; q < p.length; q += (COLS + 1) * 3) for (let i = 1; i <= COLS; i++) for (let a = 0; a < 3; a++) p[q + i * 3 + a] = lerp(p[q + a], p[q + i * 3 + a], k);
+      clew.lerpVectors(TACK, clew, k);
+    }
     this.position.needsUpdate = true;
     this.geometry.computeVertexNormals();
     this.lead.set((side < 0 ? -1 : 1) * this.spec.lead[0], this.spec.lead[1], this.spec.lead[2]);
@@ -221,6 +268,8 @@ export class Gennaker {
     this.geometry.dispose();
     this.material.map.dispose();
     this.material.dispose();
+    this.roll?.geometry.dispose();
+    this.roll?.material.dispose();
     this.pole.geometry.dispose();
     this.pole.material.dispose();
   }

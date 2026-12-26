@@ -34,7 +34,7 @@ const COMMANDS = [
     [['Espace'], 'Virement de bord ou empannage assisté'],
     [['E'], 'Réglage de voile : automatique ou manuel'],
     [['R'], 'Redresser ou replacer le bateau'],
-    [['G'], 'Hisser ou affaler le spi (sauf Optimist)'],
+    [['G'], 'Hisser ou affaler le spi, dérouler ou rouler le code 0 (sauf Optimist)'],
     [['L'], 'Allumer ou éteindre la lampe, la nuit'],
   ]],
   ['Observer', [
@@ -270,8 +270,8 @@ export class Menu {
       <div class="panel">
         <h2>Mon bateau</h2>
         <div class="fields">
-          <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80' }, b.type)}
-            <p class="note" data-for="fusion topaz j80">En navigation libre seulement. Les courses se font en Optimist.</p></div>
+          <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80', birdyfish: 'Birdyfish' }, b.type)}
+            <p class="note" data-for="fusion topaz j80 birdyfish">En navigation libre seulement. Les courses se font en Optimist.</p></div>
           <div class="field" data-for="fusion topaz"><span class="label">Équipage</span>${segmented('crew', { 2: 'À deux', 1: 'En solo' }, String(b.crew))}</div>
           <div class="field"><span class="label">Couleur de coque</span>${swatches('hull', HULL_COLORS.map((c) => [c.name, c.hex]), b.hull)}</div>
           <div class="pair"><div class="field"><label class="label" for="sail-number">Numéro de voile</label>

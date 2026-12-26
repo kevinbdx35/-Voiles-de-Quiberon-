@@ -152,6 +152,7 @@ export const NUMBER_COLORS = [
 export const DEFAULT_BOAT = {
   type: 'optimist', // les autres bateaux se prennent en navigation libre
   j80Hull: '#eef0ec',
+  birdyfishHull: '#eef0ec',
   topazHull: '#eef0ec',
   fusionHull: '#8fcfe8',
   crew: '2',

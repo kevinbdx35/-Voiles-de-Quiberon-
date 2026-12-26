@@ -449,9 +449,10 @@ export class Game {
   toggleSpi() {
     const done = toggleSpi(this.player.state);
     if (!done) return;
+    const { code } = CLASSES[this.player.state.cls].spi;
     this.spiTip = true;
-    if (done === 'early') return this.hud.toast("Trop près du vent : abattez avant d'envoyer le spi", 'warn', 3, 2);
-    this.hud.toast(done === 'up' ? 'On envoie le spi' : 'On affale le spi', 'info', 2, 1);
+    if (done === 'early') return this.hud.toast(code ? 'Trop près du vent : abattez avant de dérouler le code 0' : "Trop près du vent : abattez avant d'envoyer le spi", 'warn', 3, 2);
+    this.hud.toast(code ? (done === 'up' ? 'On déroule le code 0' : 'On roule le code 0') : done === 'up' ? 'On envoie le spi' : 'On affale le spi', 'info', 2, 1);
   }
 
   /** Rappelle une fois par sortie que le spi peut servir. */
@@ -461,7 +462,7 @@ export class Game {
     this.spiWait = good ? this.spiWait + dt : 0;
     if (this.spiWait < 3) return;
     this.spiTip = true;
-    this.hud.toast(`Bonne allure pour le spi : ${SPI_KEY} pour l'envoyer`, 'info', 5, 1);
+    this.hud.toast(CLASSES[s.cls].spi.code ? `Bonne allure pour le code 0 : ${SPI_KEY} pour le dérouler` : `Bonne allure pour le spi : ${SPI_KEY} pour l'envoyer`, 'info', 5, 1);
   }
 
   /** Redresse après un chavirage, ou replace un bateau bloqué à l'écart des obstacles. */
@@ -486,7 +487,7 @@ export class Game {
     else rightBoat(s);
     this.controls.maneuver = null;
     this.hud.toastUntil = 0; // remplace l'alerte de chavirage
-    this.hud.toast(was ? (CLASSES[s.cls].cat ? 'On tire sur le bout de redressement' : 'Appui sur la dérive, le bateau se redresse') : 'Bateau replacé', 'info', 1.8, 2);
+    this.hud.toast(was ? (CLASSES[s.cls].cat ? 'On tire sur le bout de redressement' : `Appui sur ${CLASSES[s.cls].foil ? 'le foil' : 'la dérive'}, le bateau se redresse`) : 'Bateau replacé', 'info', 1.8, 2);
   }
 
   pause(v) {
@@ -551,6 +552,12 @@ export class Game {
       this.hud.toast(`Départ au lof ! Choquez en grand (${EASE_KEY}), puis abattez`, 'warn', 5, 4);
       return;
     }
+    if (type === 'splash') {
+      // Foil décroché : la coque retombe dans l'eau.
+      this.audio.play('splash');
+      this.world.spray.burst(r.state.x, 0.3, r.state.z, 35, 2.4);
+      return;
+    }
     this.audio.play(type, r.state.cls);
     this.tutorial?.flag(type);
   }
@@ -604,7 +611,7 @@ export class Game {
       case 'aground':
         if (mine) this.audio.play('aground');
         if (mine && this.outing && !this.outing.over) this.outing.touches++;
-        if (mine) this.hud.toast(`La ${CLASSES[this.player.state.cls].keel ? 'quille' : 'dérive'} touche le fond : gagnez le large`, 'warn', 4, 3);
+        if (mine) this.hud.toast(CLASSES[this.player.state.cls].foil ? 'Les foils touchent le fond : gagnez le large' : `La ${CLASSES[this.player.state.cls].keel ? 'quille' : 'dérive'} touche le fond : gagnez le large`, 'warn', 4, 3);
         break;
       case 'finish':
         if (mine) this.onPlayerFinish();
@@ -786,7 +793,7 @@ export class Game {
       boat.group.visible = i === 0 || away > 2.8 || this.world.camera.position.y > 5;
       if (step) {
         this.world.wake.updateTrail(boat.trail, s, step, boat.model);
-        if (away < 45) this.world.spray.bow(s, boat.y, step, this.waves, boat.model.half, boat.model.hullX);
+        if (away < 45) this.world.spray.bow(s, boat.y, step, this.waves, boat.model.half, boat.model.hullX, boat.model.foilX && s.flight > 0.5 ? boat.model : null);
       }
       const speed = Math.hypot(s.u, s.v);
       const { hullX, wake, beam, half } = boat.model;
@@ -795,7 +802,7 @@ export class Game {
         const lifted = side && side === -Math.sign(s.heel) ? 1 - smooth(Math.abs(s.heel), 0.1, 0.24) : 1;
         contacts.push({
           x: s.x + Math.cos(s.heading) * side * (hullX ?? 0), z: s.z + Math.sin(s.heading) * side * (hullX ?? 0), heading: s.heading,
-          w: hullX ? 0.5 : 0.98 * (beam / 0.5), l: 1.75 * half, foam: clamp(0.32 + speed * 0.26, 0, 0.92) * lifted, front: clamp(speed / 2, 0, 1) * wake.bow,
+          w: hullX ? 0.5 : 0.98 * (beam / 0.5), l: 1.75 * half, foam: clamp(0.32 + speed * 0.26, 0, 0.92) * lifted * (boat.model.foilX ? 1 - s.flight : 1), front: clamp(speed / 2, 0, 1) * wake.bow,
         });
       }
     });

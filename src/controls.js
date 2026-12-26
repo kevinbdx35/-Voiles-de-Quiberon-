@@ -182,9 +182,9 @@ export class Controls {
       // Empannage à la barre : l'aide n'en reprend qu'une partie, et rien si on choque.
       const swinging = Math.abs(s.twa) > 2.3 && s.rudderInput * s.windSide < 0;
       // Catamaran : on choque un peu quand la coque monte trop ou que les étraves plongent, sauf si on borde.
-      // Quillard : on choque quand il se couche.
+      // Quillard : on choque quand il se couche. Foils : on navigue à plat.
       const C = CLASSES[s.cls];
-      const relief = C.keel && !power ? clamp((Math.abs(s.heel) - 0.4) * 1.8, 0, 0.7) : C.cat && !power ? clamp((Math.abs(s.heel) - 0.2) * 1.7, 0, 0.6) + clamp((s.dive - 0.3) * 1.2, 0, 0.8) : 0;
+      const relief = C.foil && !power ? clamp((Math.abs(s.heel) - 0.2 + 0.1 * s.flight) * 1.8, 0, 0.7) : C.keel && !power ? clamp((Math.abs(s.heel) - 0.4) * 1.8, 0, 0.7) : C.cat && !power ? clamp((Math.abs(s.heel) - 0.2) * 1.7, 0, 0.6) + clamp((s.dive - 0.3) * 1.2, 0, 0.8) : 0;
       const goal = ease ? 1.48 : this.maneuver?.type === 'gybe' ? Math.min(s.optimal, 0.45) : swinging ? Math.min(s.optimal, 0.85) : s.optimal + (power ? 0 : 0.055) + relief;
       s.sheetTarget += (goal - s.sheetTarget) * (1 - Math.exp(-(power ? 6 : 3) * dt));
       s.power = this.basePower * (power ? 1.04 : 0.98);

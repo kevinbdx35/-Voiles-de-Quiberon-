@@ -12,13 +12,14 @@ const smooth = (v, a, b) => {
 /**
  * Signature de chaque bateau. width : demi-largeur à la poupe (m) ; spread : ouverture (m/s) ; life : durée (s) ;
  * spacing : pas du ruban (m) ; arms et core : écume des bras du V et du centre ; stern : vagues d'arrière ;
- * plane : vitesses de début et de plein planing (m/s) ; bow : écume poussée par l'étrave.
+ * plane : vitesses de début et de plein planing (m/s) ; foil : demi-largeur de la trace de chaque foil (m) ; bow : écume poussée par l'étrave.
  */
 export const WAKES = {
   optimist: { width: 0.5, spread: 0.46, life: 6, spacing: 0.5, arms: 1.1, core: 0.6, stern: 0, bow: 1.35 },
   fusion: { width: 0.56, spread: 0.34, life: 9, spacing: 0.7, arms: 0.9, core: 0.85, stern: 0, plane: [2.7, 3.7], bow: 1 },
   topaz: { width: 0.27, spread: 0.05, life: 9, spacing: 0.9, arms: 0.3, core: 1, stern: 0, bow: 0.7 },
   j80: { width: 0.95, spread: 0.36, life: 15, spacing: 1.1, arms: 1, core: 0.7, stern: 1, bow: 0.9 },
+  birdyfish: { width: 0.75, spread: 0.3, life: 8, spacing: 1.3, arms: 0.9, core: 0.8, stern: 0, bow: 0.9, plane: [2.6, 3.4], foil: 0.16 },
 };
 
 export class WakeMap {
@@ -124,7 +125,7 @@ export class WakeMap {
     this.scene.add(this.contacts);
   }
 
-  /** Un sillage a deux rubans : le second ne sert qu'aux catamarans. */
+  /** Un sillage a deux rubans : le second ne sert qu'aux catamarans et aux foils. */
   addTrail() {
     const lanes = [0, 1].map(() => {
       const g = new THREE.BufferGeometry();
@@ -175,7 +176,7 @@ export class WakeMap {
     // La coque haute d'un catamaran cesse de marquer l'eau quand elle se lève.
     const flying = model.hullX ? smooth(Math.abs(s.heel), 0.1, 0.24) * -Math.sign(s.heel) : 0;
     const last = pts[1] || pts[0];
-    const make = () => ({ x, z, nx: ch, nz: sh, age: 0, strength, flat, flying, speed });
+    const make = () => ({ x, z, nx: ch, nz: sh, age: 0, strength, flat, flying, speed, up: model.foilX ? s.flight : 0 });
     if (!pts.length) pts.push(make(), make());
     else if (Math.hypot(last.x - x, last.z - z) > 12) { pts.length = 0; } // téléportation
     else {
@@ -186,18 +187,20 @@ export class WakeMap {
     // Vagues d'arrière : elles suivent le bateau, à la longueur d'onde de sa vitesse.
     const length = Math.max(1.2, (2 * Math.PI * speed * speed) / 9.81);
     trail.lanes.forEach((lane, n) => {
-      const side = model.hullX ? n * 2 - 1 : 0;
-      const unused = !pts.length || (n && !model.hullX);
+      const side = model.hullX || model.foilX ? n * 2 - 1 : 0;
+      const unused = !pts.length || (n && !model.hullX && !model.foilX);
       lane.mesh.visible = !unused;
       if (unused) return;
       let run = 0;
       for (let i = 0; i < POINTS; i++) {
         const p = pts[Math.min(i, pts.length - 1)];
         if (i && i < pts.length) run += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
-        const w = look.width * (1 + p.flat * 0.25) + p.age * look.spread * (1 - p.flat * 0.6) * (0.5 + p.strength * 0.6);
-        const cx = p.x + p.nx * side * (model.hullX || 0);
-        const cz = p.z + p.nz * side * (model.hullX || 0);
-        const lifted = side && Math.sign(p.flying) === side ? 1 - Math.abs(p.flying) : 1;
+        // En vol, la trace unique de la coque se sépare en deux filets, un par foil.
+        const reach = model.hullX ?? (model.foilX ?? 0) * p.up;
+        const w = (look.foil ? look.width + (look.foil - look.width) * p.up : look.width) * (1 + p.flat * 0.25) + p.age * look.spread * (1 - p.flat * 0.6) * (1 - 0.8 * p.up) * (0.5 + p.strength * 0.6);
+        const cx = p.x + p.nx * side * reach;
+        const cz = p.z + p.nz * side * reach;
+        const lifted = model.hullX && Math.sign(p.flying) === side ? 1 - Math.abs(p.flying) : 1;
         const force = i >= pts.length ? 0 : p.strength * lifted;
         // S'efface aussi en bout de ruban : pas de coupure nette à grande vitesse.
         const a = Math.min(1, Math.max(p.age / look.life, (i / (POINTS - 1)) ** 2));

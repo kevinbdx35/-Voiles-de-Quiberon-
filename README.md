@@ -57,7 +57,7 @@ Le réglage « Moment » propose une nuit de pleine lune, en navigation libre et
 
 ## Sillages
 
-Chaque bateau a sa signature (`WAKES` dans `src/wake.js`) : écume courte et large pour l'Optimist, trace plate entre deux liserés quand le Fusion plane, deux traces fines pour le Topaz (une seule quand une coque vole), longue traînée et vagues d'arrière en travers pour le J/80. L'espacement de ces vagues suit la vitesse, comme en eau profonde (2πv²/g). C'est un dessin d'écume : la surface de l'eau n'est pas déformée.
+Chaque bateau a sa signature (`WAKES` dans `src/wake.js`) : écume courte et large pour l'Optimist, trace plate entre deux liserés quand le Fusion plane, deux traces fines pour le Topaz (une seule quand une coque vole), longue traînée et vagues d'arrière en travers pour le J/80, deux filets d'écume derrière les foils du Birdyfish en vol. L'espacement de ces vagues suit la vitesse, comme en eau profonde (2πv²/g). C'est un dessin d'écume : la surface de l'eau n'est pas déformée.
 
 ## Kerbourgnec, Saint-Pierre-Quiberon
 
@@ -89,6 +89,17 @@ Catamaran de sport, à choisir dans « Personnaliser mon bateau », en solo ou �
 - Il lève une coque par bonne brise, l'équipage sort au trapèze, les étraves plongent quand on borde trop au largue (`dive` dans `src/physics.js`), et il vire lentement. Choquer fait reculer l'équipage et soulage les étraves.
 - Modèle 3D : `src/topaz.js`. Chiffres : `src/classes.js`. Tests : `node tests/topaz.mjs`.
 
+## Birdyfish
+
+Dériveur à foils à deux, à choisir dans « Personnaliser mon bateau », pour la navigation libre. Il vole.
+
+- Longueur (4,70 m), largeurs (1,88 m, 4,20 m foils descendus), poids armé (145 kg), tirant d'eau (1 m), mât, foc (4,3 m²) et code 0 (11 m²) : [site du constructeur](https://www.birdyfish.com/birdyfish/). Pour la grand-voile, la page annonce 9 m² et le tableau comparatif 9,7 m² : le jeu prend 9,7 m².
+- Vol réglé sur les chiffres du constructeur : décollage par 8 nœuds de vent au travers (sous code 0) à 8 nœuds de vitesse, 15 à 20 nœuds en vol, 27 au plus. Traînée des foils, stabilité et rappel : estimés.
+- Coque, foils et voiles : modélisés d'après les photos du constructeur, sans les reprendre.
+- Il faut le garder à plat : trop gîté, le foil au vent sort de l'eau et décroche (`stall` dans `src/physics.js`), et la coque retombe. Bordé à fond sous code 0 par 17 nœuds de vent, il finit par dessaler. Dans un virement, il se pose puis redécolle.
+- Le code 0 reste à poste, roulé sur son emmagasineur : la touche du spi le déroule.
+- Modèle 3D : `src/birdyfish.js`. Chiffres : `src/classes.js`. Tests : `node tests/birdyfish.mjs`.
+
 ## J/80
 
 Quillard de 8 m, à choisir dans « Personnaliser mon bateau », pour la navigation libre. Toujours mené à quatre.
@@ -111,7 +122,7 @@ Fusion Plus, Topaz 16 et J/80, en navigation libre : touche `G` ou bouton spi. S
 - L'équipier règle son écoute ; `S` la choque avec celle de la grand-voile.
 - Trop près du vent il bat et freine ; en vent arrière il est déventé par la grand-voile ; lofer par bonne brise couche le bateau.
 - Après un dessalage, il est rangé au redressement.
-- Chaque bateau a sa coupe (`CUTS` dans `src/kite.js`), d'après des photos sous spi : grand dôme rond à bord d'attaque très bombé pour le Fusion, toile tendue à bas arrondi pour le Topaz (coutures d'après un plan 3D de voile, silhouette d'après des photos du 16 CX ; largeur à mi-hauteur estimée), spi ample à chute haute pour le J/80. `tests/kite.mjs` vérifie que la toile dessinée fait la surface réelle (8,8, 11,18 et 65 m²), à 6 % près au largue.
+- Chaque bateau a sa coupe (`CUTS` dans `src/kite.js`), d'après des photos sous spi : grand dôme rond à bord d'attaque très bombé pour le Fusion, toile tendue à bas arrondi pour le Topaz (coutures d'après un plan 3D de voile, silhouette d'après des photos du 16 CX ; largeur à mi-hauteur estimée), spi ample à chute haute pour le J/80. `tests/kite.mjs` vérifie que la toile dessinée fait la surface réelle (8,8, 11,18, 65 m², et 11 m² pour le code 0 du Birdyfish), à 6 % près au largue.
 - J/80 : le foc s'enroule en 2,5 s une fois le spi établi et se déroule avant qu'on l'affale, comme le demande le [manuel J Europe](https://yachting.web.cern.ch/documentation/keelboats/files/j80/J80_Owner_Guide_Europe.pdf).
 
 ## Météo réelle

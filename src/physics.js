@@ -35,6 +35,7 @@ export function createBoatState(over = {}) {
     spiWant: false, spi: 0, spiFill: 0, spiSide: 1, spiEase: 0,
     furl: 0, // foc : 0 déroulé, 1 enroulé
     broach: false, // quillard couché sous spi, qui part au lof malgré la barre
+    flight: 0, stall: 0, // foils : 0 coque posée, 1 en vol ; temps restant de décrochage (s)
     dive: 0, pitchpole: false, // catamaran : étraves qui plongent 0 à 1, chavirage par l'avant
     ...over,
   };
@@ -200,12 +201,22 @@ export function stepBoat(s, wind, dt, emit = null) {
     if (!s.broach && lay > C.keel.broach && s.u > 1.5) { s.broach = true; emit?.('broach', s); }
     else if (s.broach && lay < 0.36) s.broach = false;
   }
+  // Foils : la coque sort de l'eau avec la vitesse. Trop gîté, le foil au vent décroche et le bateau retombe.
+  if (C.foil) {
+    const { lift, stall } = C.foil;
+    if (s.flight > 0.5 && Math.abs(s.heel) > stall && !s.stall) { s.stall = 1.6; s.heelRate += Math.sign(s.heel) * 2.1; emit?.('splash', s); }
+    s.stall = Math.max(0, s.stall - dt);
+    const want = s.stall ? 0 : ramp(lift[0], lift[1], s.u);
+    s.flight = approach(s.flight, want, (want > s.flight ? 0.7 : s.stall ? 2.2 : 0.8) * dt);
+  }
   const fly = C.cat ? ramp(0.05, 0.2, Math.abs(s.heel)) : 0;
   const heelDrag = C.cat
     ? 1 - 0.24 * fly + 2.5 * Math.max(0, Math.abs(s.heel) - 0.5) + 2.2 * Math.max(0, s.dive - 0.35)
     : 1 + 2.4 * Math.max(0, Math.abs(s.heel) - 0.12) ** 1.3;
   const over = Math.max(0, Math.abs(s.u) - C.hullSpeed);
-  const hull = (C.drag[0] * s.u + C.drag[1] * s.u * Math.abs(s.u)) * heelDrag * (1 + 1.6 * s.swamp) + C.wave * over * over * Math.sign(s.u);
+  const afloat = 1 - 0.95 * s.flight;
+  const foils = C.foil ? C.foil.drag[0] * s.u * Math.abs(s.u) + (s.flight * C.foil.drag[1]) / Math.max(s.u, 2) ** 2 : 0;
+  const hull = ((C.drag[0] * s.u + C.drag[1] * s.u * Math.abs(s.u)) * heelDrag * (1 + 1.6 * s.swamp) + C.wave * over * over * Math.sign(s.u)) * afloat + foils;
   const rudderDrag = 9 * s.u * Math.abs(s.u) * Math.sin(s.rudder) ** 2 + (C.cat ? C.cat.scrub * Math.abs(s.r) * s.u : 0); // deux longues coques résistent au virage
   const lateral = (C.lateral[0] + C.lateral[1] * Math.abs(s.u)) * s.v;
 
@@ -215,7 +226,7 @@ export function stepBoat(s, wind, dt, emit = null) {
   // Lacet : le safran agit avec l'écoulement, plus une godille minimale à l'arrêt.
   // Très gîté, le safran sort de l'eau : le bateau part au lof sans répondre.
   const authority = Math.min(0.24 + 0.4 * flow, 1.15) * (1 - 0.65 * clamp((Math.abs(s.heel) - 0.4) / 0.45, 0, 1));
-  let rTarget = (s.rudder / RUDDER_MAX) * authority * (C.cat?.turn ?? C.turn ?? 1) * (s.broach ? 0.2 : 1);
+  let rTarget = (s.rudder / RUDDER_MAX) * authority * (C.cat?.turn ?? C.turn ?? 1) * (1 - (1 - (C.foil?.turn ?? 1)) * s.flight) * (s.broach ? 0.2 : 1);
   rTarget += s.windSide * clamp(Math.abs(s.heel) - 0.2, 0, 0.5) * 0.35; // ardeur à la gîte
   if (s.broach && Math.abs(s.awa) > 0.55) rTarget += s.windSide * 0.5;
   // Bateau planté face au vent : la voile à contre fait abattre doucement.
@@ -240,11 +251,13 @@ export function stepBoat(s, wind, dt, emit = null) {
   const tilt = Math.abs(s.heel);
   // Catamaran : raide d'emblée, au maximum dès que la coque au vent décolle, puis de moins en moins.
   const form = C.cat ? Math.tanh(tilt / C.cat.width) * Math.cos(Math.min(tilt * 1.4, 2.2)) : Math.sin(C.keel ? tilt * 1.35 : Math.min(tilt * 2.72, 4));
-  const righting = C.stability * form * (1 - 0.4 * s.swamp) * Math.sign(s.heel);
+  // En vol, le foil sous le vent s'enfonce et porte davantage : c'est lui qui redresse.
+  const wings = C.foil ? C.foil.stability * s.flight * Math.tanh(tilt / 0.16) : 0;
+  const righting = (C.stability * form + wings) * (1 - 0.4 * s.swamp) * Math.sign(s.heel);
   const moment = -heelMoment + s.body * s.hike * s.grip * maxHike * Math.cos(s.heel) - righting - s.r * s.u * 32 * (C.mass / 92);
   // L'eau entre par-dessus le plat-bord, puis on écope.
   s.swamp = clamp(s.swamp + (tilt > GUNWALE && !C.keel ? (tilt - GUNWALE) * 1.6 : -C.bail) * dt, 0, 1);
-  s.heelRate += (moment / C.inertia - s.heelRate * 2.7) * dt;
+  s.heelRate += (moment / C.inertia - s.heelRate * (2.7 + (C.foil?.damping ?? 0) * clamp(s.u / 4, 0, 1) * (s.stall ? 0.15 : 1))) * dt;
   s.heel += s.heelRate * dt;
 
   if (s.held) {
@@ -281,6 +294,7 @@ function stepCapsized(s, dt) {
   s.spiFill = 0;
   s.swamp = CLASSES[s.cls].cat ? 0 : 1;
   s.dive = approach(s.dive, 0, 0.5 * dt);
+  s.flight = approach(s.flight, 0, 2 * dt);
   if (s.righting > 0) {
     // L'équipier pèse sur la dérive : lent au début, puis le bateau se relève d'un coup.
     s.righting -= dt;
@@ -311,7 +325,7 @@ export function rightBoat(s) {
   const side = s.windSide || 1;
   s.swamp = s.capsized ? CLASSES[s.cls].swamped : 0; // le bateau se relève plein d'eau
   s.capsized = s.pitchpole = false;
-  s.dive = 0;
+  s.dive = s.flight = s.stall = 0;
   s.broach = false;
   s.capsizeTime = 0;
   s.righting = 0;

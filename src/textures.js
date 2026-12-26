@@ -122,10 +122,101 @@ export function createCloudTexture(size = 256) {
 
 /** Toile de voile : coutures, renforts et numéro. `mirror` pour l'envers. */
 export function createSailTexture(options, mirror) {
+  if (options.panel?.membrane) return membraneSailTexture(options, mirror);
   if (options.panel?.film) return filmSailTexture(options, mirror);
   if (options.panel?.cloth) return clothSailTexture(options, mirror);
   if (options.panel) return panelSailTexture(options, mirror);
   return options.sprit ? spritSailTexture(options, mirror) : triangleSailTexture(options, mirror);
+}
+
+/** Fond de membrane : film gris bleuté et sa trame de fils croisés. */
+export function membraneFilm(g, W, H, alpha = 0.58) {
+  g.fillStyle = `rgba(140,164,184,${alpha})`;
+  g.fillRect(0, 0, W, H);
+  g.lineWidth = 1;
+  for (const [step, slope, tone] of [[11, 0.3, 'rgba(40,56,70,0.26)'], [11, -0.3, 'rgba(40,56,70,0.26)'], [34, 1.1, 'rgba(230,238,244,0.35)'], [34, -1.1, 'rgba(230,238,244,0.35)']]) {
+    g.strokeStyle = tone;
+    g.beginPath();
+    for (let i = -H * 1.2; i < W + H * 1.2; i += step) { g.moveTo(i, 0); g.lineTo(i + H * slope, H); }
+    g.stroke();
+  }
+}
+
+/** Voiles du Birdyfish : membrane transparente, lattes noires sur toute la largeur, renforts noirs aux coins. */
+function membraneSailTexture({ number, color, panel }, mirror) {
+  const [fw, fh] = panel.frame;
+  const H = 1536;
+  const W = Math.round((H * fw) / fh);
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const px = W / fw;
+  const P = ([x, y]) => [x * px, H - y * px];
+  const { clew, peak, throat, tack, roach } = panel;
+  const leech = (v) => {
+    const b = Math.sin(v * Math.PI) * roach;
+    return [clew[0] + (peak[0] - clew[0]) * v + b, clew[1] + (peak[1] - clew[1]) * v + b * 0.3];
+  };
+  const luff = (v) => [tack[0] + (throat[0] - tack[0]) * v, tack[1] + (throat[1] - tack[1]) * v];
+  const BLACK = '#14181c';
+  membraneFilm(g, W, H);
+  g.strokeStyle = BLACK;
+  g.fillStyle = BLACK;
+  g.lineJoin = 'round';
+  // Lattes.
+  g.lineWidth = (panel.jib ? 0.022 : 0.035) * px;
+  for (const v of panel.jib ? [0.36, 0.66] : [0.2, 0.44, 0.66, 0.85]) {
+    g.beginPath();
+    g.moveTo(...P(luff(v)));
+    g.lineTo(...P(leech(v - 0.012)));
+    g.stroke();
+  }
+  // Fourreau du guindant, bordure, chute et têtière.
+  const edge = (points, width) => {
+    g.lineWidth = width * px;
+    g.beginPath();
+    points.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(p)));
+    g.stroke();
+  };
+  edge([throat, tack], panel.jib ? 0.06 : 0.13);
+  edge([tack, clew], 0.07);
+  edge(Array.from({ length: 21 }, (_, i) => leech(i / 20)), 0.05);
+  edge([peak, throat], 0.09);
+  // Renforts ronds aux coins.
+  for (const [[x, y], rx, ry] of [[clew, 0.24, panel.jib ? 0.36 : 0.44], [tack, 0.18, 0.26], [throat, 0.16, panel.jib ? 0.4 : 0.3]]) {
+    g.beginPath();
+    g.ellipse(...P([x, y]), rx * px, ry * px, 0, 0, 7);
+    g.fill();
+  }
+  const mark = (text, [x, y], size, style, max) => {
+    g.save();
+    g.translate(...P([x, y]));
+    if (mirror) g.scale(-1, 1);
+    g.fillStyle = style;
+    g.font = `800 ${size * px}px "Archivo Variable", "Arial Narrow", Arial, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 0, 0, max * px);
+    g.restore();
+  };
+  if (panel.jib) {
+    // Fenêtre de visibilité.
+    g.lineWidth = 0.02 * px;
+    g.strokeRect(...P([0.42, 1.02]), 0.72 * px, 0.24 * px);
+  } else {
+    // Panneau noir en tête, nom de la série en rose.
+    const [a, b] = [luff(0.985), leech(0.985)];
+    g.beginPath();
+    for (const [i, p] of [[a[0] + 0.12, a[1]], b, [leech(0.87)[0], leech(0.87)[1]], [a[0] + 0.12, luff(0.875)[1]]].entries()) g[i ? 'lineTo' : 'moveTo'](...P(p));
+    g.fill();
+    mark('BIRDYFISH', [0.68, 4.98], 0.17, '#e8337f', 0.82);
+    if (number) mark(String(number).slice(0, 5), [1.0, 3.12], 0.4, color, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 /** Voiles du Topaz : film transparent, bandes de lattes orange et grand panneau orange partant de l'écoute. */
