@@ -7,10 +7,11 @@ import { approach, dampAngle, headingOf, makeRng } from './util.js';
 
 const WALKERS = 7;
 const PUPILS = 10;
-const TOTAL = WALKERS + PUPILS + 1; // le dernier : l'homme au manteau bleu et au sac à dos jaune
+const CREW = 9; // stagiaires de Beg Rohu
+const TOTAL = WALKERS + PUPILS + CREW + 1; // le dernier : l'homme à la veste bleue et au sac à dos jaune
 const ENDS = [-150, 170]; // bout nord et bout sud de la promenade
 
-/** Personnage de 1,75 m tourné vers −z. `aPart` : jambe ou bras (signe = côté) ; `aTint` : 1 tissu teint par personne, 2 sac à dos, 3 manteau long. */
+/** Personnage de 1,75 m tourné vers −z. `aPart` : jambe ou bras (signe = côté) ; `aTint` : 1 tissu teint par personne, 2 sac à dos, 3 veste. */
 function personGeometry() {
   const parts = [];
   const part = (build, limb = 0, tint = 0) => {
@@ -28,8 +29,8 @@ function personGeometry() {
     part((b) => { b.rod([s * 0.09, 0.05, 0], [s * 0.09, 0.92, 0], 0.062, '#2b3947', 0.08, 7); b.add(new THREE.BoxGeometry(0.09, 0.07, 0.23), '#3a3330', { pos: [s * 0.09, 0.035, -0.04] }); }, s);
     part((b) => b.rod([s * 0.23, 0.86, -0.02], [s * 0.19, 1.4, 0], 0.04, '#ffffff', 0.052, 6), s * 2, 1);
   }
-  // Manteau long et sac à dos, montrés seulement sur qui les porte.
-  part((b) => { b.rod([0, 0.6, 0], [0, 1.12, 0], 0.225, '#ffffff', 0.185, 10); b.capsule([0, 1.02, 0], [0, 1.36, 0], 0.19, '#ffffff'); b.rod([0, 1.44, 0], [0, 1.55, 0.01], 0.13, '#ffffff', 0.1, 8); }, 0, 3);
+  // Veste aux hanches et sac à dos, montrés seulement sur qui les porte.
+  part((b) => { b.rod([0, 0.86, 0], [0, 1.12, 0], 0.205, '#ffffff', 0.188, 10); b.capsule([0, 1.02, 0], [0, 1.36, 0], 0.19, '#ffffff'); b.rod([0, 1.44, 0], [0, 1.55, 0.01], 0.13, '#ffffff', 0.1, 8); }, 0, 3);
   part((b) => {
     const box = new THREE.BoxGeometry(1, 1, 1);
     b.capsule([0, 1.06, 0.27], [0, 1.36, 0.25], 0.15, '#f7c51e');
@@ -143,6 +144,13 @@ export class BeachLife {
       if (i === 0) this.first = p;
       return p;
     });
+    for (let i = 0; i < CREW; i++) {
+      c.set(['#1d2b3a', '#c8352b', '#e8ebea', '#2f86b8'][i % 4]);
+      shirt.setXYZ(WALKERS + PUPILS + i, c.r, c.g, c.b);
+      // Près des bateaux, ou sur la plage devant l'esplanade.
+      const zone = i < 6 ? [552, 451, 46, 6] : [566, 411, 24, 6];
+      this.folk.push({ pupil: true, zone, x: 0, z: 0, pace: 1.1, size: 0.96 + rng() * 0.1, heading: rng() * 6.28, wait: rng() * 9, phase: rng() * 6, go: 0 });
+    }
     // Il flâne au bord de l'eau devant l'école et s'arrête souvent pour regarder les bateaux.
     c.set('#1f55b5');
     shirt.setXYZ(TOTAL - 1, c.r, c.g, c.b);
@@ -177,6 +185,12 @@ export class BeachLife {
   }
 
   wander(p) {
+    if (p.zone) {
+      p.tx = p.zone[0] + this.rng() * p.zone[2];
+      p.tz = p.zone[1] + this.rng() * p.zone[3];
+      p.wait = 4 + this.rng() * 14;
+      return;
+    }
     p.tx = this.yard.x + (p.coat ? 6.5 + this.rng() * 2.5 : this.rng() * 8);
     p.tz = this.yard.z + this.rng() * 11;
     p.wait = 3 + this.rng() * 12;

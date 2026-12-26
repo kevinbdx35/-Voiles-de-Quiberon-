@@ -1,7 +1,8 @@
 // Lumières de la nuit : feux du balisage, feux des bateaux, fenêtres du village, côte lointaine et reflets de la lampe.
 import * as THREE from 'three';
 import { EYE, HORIZON, HOUSES } from './places/kerbourgnec.data.js';
-import { elevation } from './places/kerbourgnec.js';
+import { elevation, onStage } from './places/kerbourgnec.js';
+import { TEIGNOUSE } from './places/teignouse.js';
 import { CAMPUS_LIGHTS } from './places/begrohu.js';
 import { LIGHTS } from './places/lights.data.js';
 import { lit, sailingLight, seen } from './lights.js';
@@ -10,15 +11,6 @@ import { makeRng } from './util.js';
 const COLORS = { white: '#fff3d8', red: '#ff3a26', green: '#27f08a' };
 const WARM = ['#ffc777', '#ffb45c', '#ffdca6', '#ff9f48'];
 const MOVING = 40; // places réservées aux lumières qui changent
-
-/** Position dans le décor : les côtes lointaines y sont rapprochées, les feux suivent la même règle. */
-function onStage(x, z) {
-  const dx = x - EYE[0];
-  const dz = z - EYE[1];
-  const r = Math.hypot(dx, dz);
-  const k = r > 1500 ? ((1500 + (r - 1500) * 0.4) * 0.965) / r : 1;
-  return [EYE[0] + dx * k, EYE[1] + dz * k];
-}
 
 const material = (mist) => new THREE.ShaderMaterial({
   name: 'NightLights',
@@ -137,8 +129,15 @@ export class NightLights {
       LIGHTS.forEach((l, i) => {
         const view = seen(l, from.x + cx, from.z + cz);
         if (!view || !lit(l, this.time + i * 1.7)) return;
-        const [x, z] = onStage(l.x, l.z);
-        add(x - cx, 5 + l.height * 0.35, z - cz, COLORS[view.color], 16 + 12 * view.strength, view.strength + 0.4);
+        let [x, z] = onStage(l.x, l.z);
+        let y = 5 + l.height * 0.35;
+        if (l.name === TEIGNOUSE.name) {
+          // Au sommet du phare modelé, un peu en avant pour ne pas être caché par la lanterne.
+          y = TEIGNOUSE.light;
+          x += (EYE[0] - x) * 0.01;
+          z += (EYE[1] - z) * 0.01;
+        }
+        add(x - cx, y, z - cz, COLORS[view.color], 16 + 12 * view.strength, view.strength + 0.4);
       });
     }
     const away = (x, z) => Math.hypot(x - from.x, z - from.z);

@@ -1,5 +1,5 @@
 // Plage de Kerbourgnec, Saint-Pierre-Quiberon : rivage, relief, fonds et balisage, sans Three.js ni DOM.
-import { COAST, SANDY, BEACH_GRID, BEACH, LAND_GRID, LAND, SEA_GRID, SEA, REEFS, MARKS } from './kerbourgnec.data.js';
+import { COAST, SANDY, EYE, BEACH_GRID, BEACH, LAND_GRID, LAND, SEA_GRID, SEA, REEFS, MARKS } from './kerbourgnec.data.js';
 import { clamp, lerp } from '../util.js';
 
 const N = COAST.length / 2;
@@ -50,6 +50,15 @@ export function elevation(x, z) {
     if (d < 8) h = Math.max(h, REEFS[i + 2] / 100 - Math.max(0, d - 0.6) * 0.65);
   }
   return h;
+}
+
+/** Position dans le décor : les côtes lointaines y sont rapprochées, les feux suivent la même règle. */
+export function onStage(x, z) {
+  const dx = x - EYE[0];
+  const dz = z - EYE[1];
+  const r = Math.hypot(dx, dz);
+  const k = r > 1500 ? ((1500 + (r - 1500) * 0.4) * 0.965) / r : 1;
+  return [EYE[0] + dx * k, EYE[1] + dz * k];
 }
 
 /** Lieu exprimé dans le repère d'un parcours centré en `center`. */

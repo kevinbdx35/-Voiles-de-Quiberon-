@@ -6,7 +6,9 @@ import { makeRng, lerp, smoothstep, clamp } from '../util.js';
 import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
-import { coast, elevation, shoreFor } from './kerbourgnec.js';
+import { coast, elevation, onStage, shoreFor } from './kerbourgnec.js';
+import { TEIGNOUSE, createTeignouse } from './teignouse.js';
+import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { CAMPUS_PINES, begRohu, begRohuSign, isCampus, isYard } from './begrohu.js';
 
 const noise = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) * 0.5 + Math.sin(x * 0.053 - z * 0.041) * 0.3 + Math.sin(x * 0.13 + z * 0.17) * 0.2;
@@ -69,7 +71,21 @@ function terrain(material) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setIndex(index);
   g.computeVertexNormals();
-  return new THREE.Mesh(g, material);
+  const m = new THREE.Mesh(g, material);
+  const find = (v, x) => {
+    let [lo, hi] = [0, v.length - 2];
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (v[mid] <= x) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  /** Hauteur exacte du relief dessiné : routes et haies le suivent sans le traverser. */
+  m.userData.height = (x, z) => {
+    const [i, j] = [find(xs, x), find(zs, z)];
+    const u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1);
+    const v = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1);
+    const [a, b, d, e] = [0, 1, nx, nx + 1].map((k) => pos[(j * nx + i + k) * 3 + 1]);
+    return u + v < 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
+  };
+  return m;
 }
 
 /** Toit à deux pans, faîtage selon x, pour une emprise 1 x 1 et une hauteur 1. */
@@ -329,6 +345,7 @@ function rocks(b) {
     const c = coast(x, z);
     if (c.sand < 0.5 && c.d > -7 && c.d < 7) put(x, z, 1.4 + rng() * 3);
   }
+  for (const [x, z, s] of LEDGES) b.add(shapes[(rng() * 6) | 0], ['#93897a', '#857c6e', '#a09584'][(rng() * 3) | 0], { pos: [x, groundAt(x, z) - s * 0.12, z], rot: [(rng() - 0.5) * 0.36, rng() * 6, (rng() - 0.5) * 0.36], scale: [s * 1.7, s * 0.42, s * 1.25] });
   return perches;
 }
 
@@ -344,7 +361,7 @@ function pine() {
 }
 
 function trees(material) {
-  const spots = [...TREES, ...CAMPUS_PINES];
+  const spots = [...TREES, ...CAMPUS_PINES, ...WOOD_PINES];
   const n = spots.length / 2;
   const rng = makeRng(83);
   const m = new THREE.InstancedMesh(pine(), material, n);
@@ -427,9 +444,13 @@ export function createKerbourgnec(def, sky) {
   const shoreline = hazeMaterial(sky, {}, 'sand');
   const granite = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide }, 'rock');
   const solid = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide });
+  const relief = terrain(shoreline);
+  const { height } = relief.userData;
   const town = new Builder();
   houses(town);
   begRohu(town, groundAt);
+  fort(town, height);
+  furniture(town, height);
   const reef = new Builder();
   const perches = rocks(reef).map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
   landmarks(town);
@@ -437,11 +458,12 @@ export function createKerbourgnec(def, sky) {
   const { y, poles } = school(club);
   const folk = new BeachLife(sky, poles);
   const life = new THREE.Mesh(new THREE.BufferGeometry(), solid);
-  const detail = [folk.group, new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [folk.group, roads(sky, height), ...greenery(sky, height), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
-  ground.add(terrain(shoreline), ...detail);
-  const far = horizon(land);
+  ground.add(relief, ...detail);
+  const far = new THREE.Group();
+  far.add(horizon(land), createTeignouse(sky, onStage(TEIGNOUSE.x, TEIGNOUSE.z)));
   for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
   let up = null;

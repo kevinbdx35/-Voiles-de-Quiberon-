@@ -189,13 +189,15 @@ function quay(b, groundAt) {
     b.rod([645 + s, 5.6, 340], [645 + s, 5.6, 364], 0.05, '#e3e6e3', 0.05, 4);
     for (let z = 340; z <= 364; z += 3) b.rod([645 + s, 4.5, z], [645 + s, 5.6, z], 0.04, '#e3e6e3', 0.04, 4);
   }
+  // Chapelet de pontons flottants dans l'anse.
+  for (let i = 0; i < 5; i++) b.add(box, i % 2 ? '#c9563c' : '#d9d7cd', { pos: [628 - i * 4.2, 0.1, 341 + i * 2.4], rot: [0, 0.5, 0], scale: [3, 0.45, 2] });
   // Grue : pied, tourelle et flèche au-dessus de l'eau.
   b.rod([637.5, top, 368], [637.5, top + 3, 368], 0.55, '#d8dad6', 0.5, 10);
   b.add(box, '#e6e8e4', { pos: [638, top + 3.4, 368.4], scale: [2.4, 1.3, 1.8] });
   b.rod([637.5, top + 3.7, 368], [630.5, top + 6.6, 364.5], 0.32, '#e6e8e4', 0.18, 6);
   b.rod([630.5, top + 6.6, 364.5], [630.5, top + 2.4, 364.5], 0.03, '#3b4046', 0.03, 4);
   b.add(box, '#f0f0ec', { pos: [648, top + 1.2, 368], scale: [2.6, 2.4, 2.6] });
-  // Mur de soutènement et haie au-dessus de la plage.
+  // Mur de soutènement au-dessus de la plage.
   const line = [[610, 437.5], [596, 437], [582, 435.5], [568, 433], [554, 430]];
   for (let i = 1; i < line.length; i++) {
     const [p, q] = [line[i - 1], line[i]];
@@ -203,7 +205,6 @@ function quay(b, groundAt) {
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const rot = [0, -Math.atan2(q[1] - p[1], q[0] - p[0]), 0];
     b.add(box, '#968f80', { pos: [mx, 2.4, mz], rot, scale: [len + 0.3, 6.6, 0.8] });
-    for (const s of [-0.25, 0.25]) b.add(box, s < 0 ? '#4c6238' : '#5a7040', { pos: [mx + s * len, groundAt(mx, mz + 3.2) + 0.7, mz + 3.2 + s * 3], rot, scale: [len * 0.46, 2 + s, 2.4] });
   }
   // Cale de mise à l'eau : un ruban de béton qui suit la plage.
   const [from, to] = [[530, 442], [551, 388]];
@@ -224,7 +225,7 @@ function quay(b, groundAt) {
   quads(b, '#938d80', ...sides);
 }
 
-/** Parc à bateaux, camionnettes et conteneurs de l'esplanade. */
+/** Camionnettes et conteneurs de l'esplanade. */
 function yard(b, groundAt) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   const van = (x, z, turn, color) => {
@@ -235,18 +236,9 @@ function yard(b, groundAt) {
     b.add(box, '#22262a', { pos: [x, y + 0.35, z], rot: [0, -turn, 0], scale: [4.4, 0.5, 1.9] });
   };
   for (let i = 0; i < 4; i++) van(618, 474 + i * 3.4, 0.07, i === 2 ? '#c9ced1' : '#f2f3f0');
-  van(588, 448, 0.2, '#f2f3f0');
   van(633, 397, 1.9, '#f2f3f0');
   for (const [x, z, turn, color, size] of [[628, 462, 0.5, '#1f62b0', [9, 2.7, 4]], [615, 462, 0.75, '#9a5230', [7, 2.6, 2.5]], [636, 480, 0.4, '#eceeea', [8, 2.6, 2.6]]]) {
     b.add(box, color, { pos: [x, groundAt(x, z) + size[1] / 2, z], rot: [0, -turn, 0], scale: size });
-  }
-  // Catamarans et dériveurs mâtés sur leurs remorques.
-  for (let i = 0; i < 9; i++) {
-    const x = 551 + i * 3.6;
-    const z = 446.5 + (i % 2) * 0.8;
-    const y = groundAt(x, z) + 0.75;
-    for (const s of i % 3 ? [-0.9, 0.9] : [0]) b.capsule([x + s, y, z - 2.2], [x + s, y + 0.1, z + 2.2], s ? 0.2 : 0.5, i % 4 ? '#f4f5f1' : '#d3352b');
-    b.rod([x, y, z - 0.6], [x, y + 7.2, z - 0.3], 0.06, '#c3cbd1', 0.04, 5);
   }
 }
 
