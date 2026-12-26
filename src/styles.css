@@ -452,7 +452,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 .credit { position: relative; z-index: 2; }
 @media (min-width: 900px) {
   .course-list { grid-template-columns: 1fr 1fr; }
-  .course-list .course:first-child { grid-column: 1 / -1; }
+  .course-list .course:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 }
 
 /* Balades et carnet de bord */

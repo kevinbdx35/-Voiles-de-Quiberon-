@@ -41,6 +41,33 @@ const bilinear = ([x0, z0, step, nx, nz], h, x, z) => {
   return lerp(lerp(h[k], h[k + 1], u - i), lerp(h[k + nx], h[k + nx + 1], u - i), v - j) / 100;
 };
 
+// Môle de Port d'Orange : axe de la terre vers le large, demi-largeur et hauteur du quai (m).
+export const MOLE = { a: [28, -704], b: [87, -821], half: 3.1, top: 3.7 };
+/** Bord du quai d'Orange, d'est en ouest. */
+export const QUAY = [[26, -712], [-23, -732.5], [-78, -747.5], [-134, -762.6], [-152, -770]];
+
+/** Distance à l'axe du môle et avancement le long de celui-ci (0 à terre, 1 au bout). */
+export function moleAt(x, z) {
+  const { a, b } = MOLE;
+  const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+  const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+  return { d: Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t };
+}
+
+/** Le relevé, trop lâche, étale le môle en butte et le quai en pente : le fond et la chaussée sont rétablis. */
+function port(x, z, h) {
+  if (x < -150 || x > 115 || z > -690 || z < -850) return h;
+  const { d, t } = moleAt(x, z);
+  if (t > 0 && d < 26) h = Math.min(h, t < 0.4 ? lerp(3.4, -0.7, t / 0.4) : lerp(-0.7, -2.1, (t - 0.4) / 0.6));
+  for (let i = 1; i < QUAY.length; i++) {
+    const [[u, w], [p, q]] = [QUAY[i - 1], QUAY[i]];
+    if (x > u || x < p) continue;
+    const edge = lerp(w, q, (x - u) / (p - u));
+    if (z > edge + 6 && z < edge + 34) h = Math.max(h, 3.95);
+  }
+  return h;
+}
+
 /** Altitude du sol ou du fond (m) par rapport au niveau moyen de la mer. */
 export function elevation(x, z) {
   let h = bilinear(BEACH_GRID, BEACH, x, z) ?? bilinear(LAND_GRID, LAND, x, z) ?? (x < LAND_GRID[0] ? 8 : bilinear(SEA_GRID, SEA, x, z) ?? -UNCHARTED);
@@ -49,7 +76,7 @@ export function elevation(x, z) {
     const d = Math.hypot(x - REEFS[i], z - REEFS[i + 1]);
     if (d < 8) h = Math.max(h, REEFS[i + 2] / 100 - Math.max(0, d - 0.6) * 0.65);
   }
-  return h;
+  return port(x, z, h);
 }
 
 /** Position dans le décor : les côtes lointaines y sont rapprochées, les feux suivent la même règle. */
@@ -61,11 +88,20 @@ export function onStage(x, z) {
   return [EYE[0] + dx * k, EYE[1] + dz * k];
 }
 
+const WALL = MOLE.half + 1.4; // demi-largeur du môle, plus un peu d'étrave
+
 /** Lieu exprimé dans le repère d'un parcours centré en `center`. */
 export function shoreFor([cx, cz]) {
   return {
     tide: 0, // niveau de l'eau par rapport à la mi-marée (m)
-    depth(x, z) { return this.tide - elevation(x + cx, z + cz); },
+    depth(x, z) {
+      const { d } = moleAt(x + cx, z + cz);
+      const h = elevation(x + cx, z + cz);
+      // Le môle arrête les bateaux : un mur dont la pente repousse vers l'eau.
+      return this.tide - (d < WALL ? Math.max(h, MOLE.top + WALL - d) : h);
+    },
+    /** Vrai contre le môle de Port d'Orange. */
+    wall(x, z) { return moleAt(x + cx, z + cz).d < WALL + 1.5; },
     /** Premier point assez profond en allant vers le large (l'est), à partir de (x, z). */
     offshore(x, z, need, radius = 0) {
       const ok = (px) => {

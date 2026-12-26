@@ -152,6 +152,7 @@ export class World {
       this.groundTide = place.setTide;
       this.gulls.setPerches(place.perches);
       this.folk = place.folk;
+      this.moorings = place.moorings;
     } else {
       const coast = createCoast(def, this.sky, seed);
       this.land.add(...coast);
@@ -161,6 +162,7 @@ export class World {
       this.groundTide = null;
       this.gulls.setPerches([]);
       this.folk = null;
+      this.moorings = null;
     }
   }
 
@@ -204,7 +206,7 @@ export class World {
 
   /** Position et longueur des bateaux du décor, pour les contacts en navigation libre. */
   vessels() {
-    return this.spectators.map((m) => ({ x: m.position.x, z: m.position.z, heading: -m.rotation.y, length: m.userData.length }));
+    return [...this.spectators.map((m) => ({ x: m.position.x, z: m.position.z, heading: -m.rotation.y, length: m.userData.length })), ...(this.moorings?.boats ?? [])];
   }
 
   resize(w, h) {
@@ -267,6 +269,7 @@ export class World {
       this.folk.update(dt, wind);
     }
     for (const s of this.spectators) s.userData.update?.(this.waves, dt);
+    this.moorings?.update(this.waves, dt, this.camera);
     for (const m of this.seamarks) m.userData.update?.(this.waves, dt);
     r.info.reset();
     this.camera.updateMatrixWorld();

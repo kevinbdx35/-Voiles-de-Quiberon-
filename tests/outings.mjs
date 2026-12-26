@@ -35,7 +35,7 @@ export function sail(id, cls, knots, { tide = 0, idle = false, max = 3600, from 
       const a = Math.atan2(s.x - goal.x, s.z - goal.z) + (orbit ? 0.75 : 0);
       const r = orbit ? 65 : id === 'ebb' ? 15 : 45;
       goal = { x: goal.x + Math.sin(a) * r, z: goal.z + Math.cos(a) * r };
-      if (outing.step.name === 'Large de la pointe') goal = outing.goal;
+      if (outing.step.name.startsWith('Large de')) goal = outing.goal;
       if (outing.step.name === 'Pierres Noires') goal = { x: outing.goal.x, z: outing.goal.z - 40 };
     }
     s.rudderInput = idle ? 0 : steerTo(s, headingTowards(s, goal, nav, { closeAngle: 0.8 }), 2.2);
@@ -74,6 +74,29 @@ if (process.argv[1].endsWith('outings.mjs')) {
   assert.ok(Math.abs(shore.depth(late.race.home.x, late.race.home.z) - CLASSES.optimist.draft) < 0.25, "l'arrivée manque d'eau à la limite");
   // À basse mer de vive-eau, le J/80 peut encore valider les balises.
   assert.ok(sail('beacons', 'j80', 12, { tide: -2.7 }).outing.done, 'tour à marée très basse');
+  assert.ok(sail('orange', 'j80', 12, { tide: -2.7 }).outing.done, "Port d'Orange à marée très basse");
+  // Le môle de Port d'Orange arrête un bateau, même à pleine mer de vive-eau, et laisse le large libre.
+  {
+    const course = freeWaters(COURSES[OUTING_COURSE]);
+    const { shore } = course;
+    shore.tide = 2.8;
+    const at = (x, z) => [x + shore.origin.x, z + shore.origin.z];
+    assert.ok(shore.depth(...at(58, -763)) < 0 && shore.wall(...at(58, -763)), 'môle solide');
+    assert.ok(shore.depth(...at(112, -851)) > 5 && !shore.wall(...at(112, -851)), 'eau libre au bout du môle');
+    for (const cls of ['optimist', 'j80']) {
+      const wind = new Wind();
+      wind.set(98, 14, COURSES[OUTING_COURSE].puff);
+      const [x, z] = at(105, -785);
+      const s = createBoatState({ cls, x, z, heading: 4.6, windDir: wind.dir });
+      const race = new FreeSail(course, [createRacer(s, { name: 'Vous', look: {} })], () => {});
+      const sim = new Simulation({ wind, race, pilots: [{ update() { s.rudderInput = s.capsized ? 0 : steerTo(s, 4.6, 2.2); s.sheetTarget = s.optimal; if (s.capsized) startRighting(s); } }] });
+      race.start();
+      for (let i = 0; i < 30 * 90; i++) sim.update(1 / 30);
+      const [px, pz] = [s.x - shore.origin.x, s.z - shore.origin.z];
+      console.log('môle', cls, Math.round(px), Math.round(pz));
+      assert.ok((px - 28) * 117 + (pz + 704) * 59 > 0, `${cls} ne traverse pas le môle`);
+    }
+  }
   assert.equal(incidents({ capsizes: 0, touches: 0 }), 'Sans incident');
   assert.equal(incidents({ capsizes: 2, touches: 1 }), '2 dessalages, 1 contact');
   console.log('balades ok');

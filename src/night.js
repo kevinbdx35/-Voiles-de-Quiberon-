@@ -4,6 +4,7 @@ import { EYE, HORIZON, HOUSES } from './places/kerbourgnec.data.js';
 import { elevation, onStage } from './places/kerbourgnec.js';
 import { TEIGNOUSE } from './places/teignouse.js';
 import { CAMPUS_LIGHTS } from './places/begrohu.js';
+import { PORT_LIGHTS } from './places/orange.js';
 import { LIGHTS } from './places/lights.data.js';
 import { lit, sailingLight, seen } from './lights.js';
 import { makeRng } from './util.js';
@@ -98,7 +99,7 @@ export class NightLights {
       if (church || L * W < 45 || rng() < 0.3) continue;
       list.push([x + Math.max(L, W) / 2 + 2, Math.max(elevation(x, z), 1) + 1.6 + rng() * 1.6, z + (rng() - 0.5) * W, 8 + rng() * 5, 0.7 + rng() * 0.3]);
     }
-    list.push(...CAMPUS_LIGHTS);
+    list.push(...CAMPUS_LIGHTS, ...PORT_LIGHTS);
     HORIZON.forEach((r, k) => {
       if (r < 1500 || rng() < 0.62) return;
       const a = (k * Math.PI) / 360;

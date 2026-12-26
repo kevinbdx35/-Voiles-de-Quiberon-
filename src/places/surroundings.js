@@ -31,6 +31,11 @@ const WAYS = [
   [1.6, DIRT, -38, 74, -50, 68, -59, 59, -79, 56, -112, 55, -126, 57],
   [23, TAR, -68, 1, -40, 35], // parking de la plage
   [38, '#5d7f6c', -153, 43, -94, 29], // tennis
+  // Port d'Orange
+  [4.5, LANE, -34, -644, -25, -650, -16, -655, -14, -659, -23, -691, -26, -716, -23, -722],
+  [4.5, LANE, -23, -691, 9, -695, 25, -695, 27, -688, 28, -676],
+  [4.5, LANE, -160, -738, -135, -735, -104, -730, -58, -725, -39, -721, -26, -716],
+  [4.5, LANE, 25, -695, 28, -706],
   // Beg Rohu
   [5, LANE, 282, 616, 377, 571, 469, 528, 493, 519, 560, 512],
   [4, LANE, 483, 523, 485, 503, 491, 431, 485, 406, 474, 393, 419, 387.5, 393, 402, 387, 423, 383, 482, 377, 571],
@@ -86,7 +91,7 @@ const box = new THREE.BoxGeometry(1, 1, 1);
 const PAINTS = ['#e9eae8', '#2f3a45', '#8c9298', '#b5bbbf', '#35577d', '#8e2f2a', '#d8d2c4', '#4c5b52'];
 
 /** Assemble des pièces dans le repère d'un objet posé au sol, l'avant vers +x. */
-function placer(b, x, y, z, turn) {
+export function placer(b, x, y, z, turn) {
   const base = new THREE.Matrix4().makeRotationY(-turn).setPosition(x, y, z);
   return (geometry, color, pos, scale = [1, 1, 1], rot = [0, 0, 0]) => b.add(geometry, color, {
     matrix: base.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale))),
@@ -96,7 +101,7 @@ function placer(b, x, y, z, turn) {
 const wheel = new THREE.CylinderGeometry(0.32, 0.32, 0.2, 10).rotateX(Math.PI / 2);
 const cabin = loft([[[-1.75, 0, -0.78], [-1.2, 0.58, -0.64], [0.35, 0.58, -0.64], [1.05, 0, -0.78]], [[-1.75, 0, 0.78], [-1.2, 0.58, 0.64], [0.35, 0.58, 0.64], [1.05, 0, 0.78]]]);
 
-function car(b, ground, x, z, turn, color) {
+export function car(b, ground, x, z, turn, color) {
   const put = placer(b, x, ground(x, z) + 0.1, z, turn);
   put(box, color, [0, 0.58, 0], [4.1, 0.55, 1.72]);
   put(cabin, '#222c34', [0, 0.85, 0]);
@@ -106,7 +111,7 @@ function car(b, ground, x, z, turn, color) {
 }
 
 /** Coque effilée : étrave à droite, tableau à gauche, longueur 1, largeur 1, creux 1. */
-const hull = (() => {
+export const hull = (() => {
   const sections = [[-0.5, 0.42, 0.25], [-0.2, 0.5, 0.05], [0.12, 0.45, 0], [0.34, 0.27, 0.1], [0.5, 0.02, 0.45]];
   return loft(sections.map(([x, w, keel]) => [[x, 1, -w], [x, keel + 0.28, -w * 0.85], [x, keel, 0], [x, keel + 0.28, w * 0.85], [x, 1, w], [x, 0.96, 0], [x, 1, -w]]));
 })();

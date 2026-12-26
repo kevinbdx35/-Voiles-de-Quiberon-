@@ -638,7 +638,8 @@ export class Game {
       case 'aground':
         if (mine) this.audio.play('aground');
         if (mine && this.outing && !this.outing.over) this.outing.touches++;
-        if (mine) this.hud.toast(CLASSES[this.player.state.cls].foil ? 'Les foils touchent le fond : gagnez le large' : `La ${CLASSES[this.player.state.cls].keel ? 'quille' : 'dérive'} touche le fond : gagnez le large`, 'warn', 4, 3);
+        if (mine && this.course.shore?.wall?.(this.player.state.x, this.player.state.z)) this.hud.toast('Vous touchez le môle : écartez-vous', 'warn', 4, 3);
+        else if (mine) this.hud.toast(CLASSES[this.player.state.cls].foil ? 'Les foils touchent le fond : gagnez le large' : `La ${CLASSES[this.player.state.cls].keel ? 'quille' : 'dérive'} touche le fond : gagnez le large`, 'warn', 4, 3);
         break;
       case 'finish':
         if (mine) this.onPlayerFinish();

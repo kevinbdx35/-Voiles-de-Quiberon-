@@ -12,12 +12,21 @@ const NOIRES = [1302, 1126];
 const CAPE = [850, 330]; // au large de la pointe, entre Pierres Noires et l'école
 const BUOY_F = [572, -12];
 const SCHOOL = [120, 0];
+const ORANGE = [112, -851]; // au large du bout du môle de Port d'Orange
+const ROCKS = [320, -430]; // au large des roches qui bordent la côte entre le port et l'école
 const ROCK = { x: 417, z: -374 }; // tête de roche de l'Ours de Kerbourgnec
 const ROCK_TOP = -0.38; // m, par rapport à la mi-marée
 const SCHOOL_REACH = 35;
 const EBB_MARGIN = 1.2; // eau perdue depuis la mi-marée quand l'arrivée n'a plus de fond (m)
 
 export const OUTINGS = {
+  orange: {
+    id: 'orange',
+    title: "Port d'Orange",
+    summary: "Passez au large des roches, allez jusqu'au bout du môle, puis rentrez à l'école. Environ 1,8\u00a0km.",
+    brief: "jusqu'au môle, puis retour",
+    route: [START, ROCKS, ORANGE, ROCKS, SCHOOL],
+  },
   beacons: {
     id: 'beacons',
     title: 'Tour des balises',
@@ -112,6 +121,18 @@ export class Outing {
         this.mark('Ours de Kerret', 'Passez à moins de 70 m, sans toucher'),
         this.mark('Pierres Noires', 'Passez au nord de la bouée', 'north'),
         { name: 'Large de la pointe', hint: 'Des roches débordent : passez au large', spot: () => cape, check: (s) => this.near(s, cape, 90) || s.z < cape.z - 60 },
+        school,
+      ];
+    }
+    if (this.id === 'orange') {
+      const { origin } = this.race.course.shore;
+      const rocks = { x: ROCKS[0] + origin.x, z: ROCKS[1] + origin.z };
+      const head = { x: ORANGE[0] + origin.x, z: ORANGE[1] + origin.z };
+      const offing = (beyond) => ({ name: 'Large des roches', hint: 'Des roches bordent la côte : passez au large', spot: () => rocks, check: (s) => this.near(s, rocks, 70) || beyond(s) });
+      return [
+        offing((s) => s.z < rocks.z - 60),
+        { name: "Port d'Orange", hint: 'Passez à moins de 50 m du bout du môle', say: "Port d'Orange, vous y êtes. Demi-tour, en passant au large des roches", spot: () => head, check: (s) => this.near(s, head, this.reach(head, 50)) },
+        offing((s) => s.z > rocks.z + 60),
         school,
       ];
     }

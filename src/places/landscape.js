@@ -9,6 +9,7 @@ import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './ker
 import { coast, elevation, onStage, shoreFor } from './kerbourgnec.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
+import { Moorings, isBlock, isPort, portOrange } from './orange.js';
 import { CAMPUS_PINES, begRohu, begRohuSign, isCampus, isYard } from './begrohu.js';
 
 const noise = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) * 0.5 + Math.sin(x * 0.053 - z * 0.041) * 0.3 + Math.sin(x * 0.13 + z * 0.17) * 0.2;
@@ -24,7 +25,7 @@ function axis(lo, hi, a, b, step, max) {
   return v;
 }
 
-/** Resserre un axe entre a et b, pour un relief plus précis autour de Beg Rohu. */
+/** Resserre un axe entre a et b, pour un relief plus précis autour de Beg Rohu et de Port d'Orange. */
 const refine = (v, a, b, step) => v.flatMap((x, i) => {
   const gap = (v[i + 1] ?? x) - x;
   const n = x + gap > a && x < b ? Math.max(1, Math.ceil(gap / step)) : 1;
@@ -32,8 +33,8 @@ const refine = (v, a, b, step) => v.flatMap((x, i) => {
 });
 
 function terrain(material) {
-  const xs = refine(axis(BOX[0], BOX[1], -8, 96, 4, 14), 500, 700, 7);
-  const zs = refine(axis(BOX[2], BOX[3], -80, 80, 5, 18), 350, 520, 7);
+  const xs = refine(refine(axis(BOX[0], BOX[1], -8, 96, 4, 14), 500, 700, 7), -160, -8, 7);
+  const zs = refine(refine(axis(BOX[2], BOX[3], -80, 80, 5, 18), 350, 520, 7), -850, -690, 6);
   const nx = xs.length;
   const pos = [];
   const colors = [];
@@ -53,6 +54,8 @@ function terrain(material) {
     pos.push(x, h + (h > 0.4 ? (1 - sand) * n * 0.5 : 0), z);
     // Estran découvert à marée basse : sable gorgé d'eau et plaques d'algues.
     c.copy(wet).lerp(weed, smoothstep(0.2, -0.8, h) * clamp(0.3 + noise(x * 3.1, z * 1.7) * 0.75, 0, 0.75)).lerp(dry, smoothstep(0.3, 1.5, h)).lerp(rock, (1 - sand) * 0.85);
+    // Fond du port : goémon échoué par grandes plaques.
+    if (x > -110 && x < 60 && z > -800 && z < -712) c.lerp(weed, smoothstep(0.6, -0.3, h) * clamp(0.45 + noise(x * 5, z * 4) * 1.1, 0, 0.9));
     for (let i = 0; d < 0 && i < REEFS.length; i += 3) c.lerp(rock, smoothstep(24, 14, Math.hypot(x - REEFS[i], z - REEFS[i + 1])));
     c.lerp(path, smoothstep(5, 8, d) * sand);
     c.lerp(grass, smoothstep(12, 17, d)).lerp(lawn, smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1));
@@ -132,12 +135,16 @@ function houses(town) {
     const v = [-u[1], u[0]];
     const at = (p, q, h) => [x + u[0] * p + v[0] * q, y + h, z + u[1] * p + v[1] * q];
     const area = L * W;
-    const wall = church ? 9 : area < 45 ? 2.5 : (rng() < 0.55 ? 3 : 5.4);
+    const port = area >= 45 && isPort(x, z);
+    const tower = isBlock(x, z);
+    const low = church ? 9 : area < 45 ? 2.5 : (rng() < 0.55 ? 3 : 5.4);
+    const wall = tower ? 13.4 : port ? 5.4 : low;
     const rise = church ? 7 : clamp(W * 0.52, 1.4, 5);
     const slate = church ? '#454c56' : pick(['#4b535e', '#535b65', '#444c57', '#5d646c']);
     const white = church ? '#a9a294' : pick(['#f4f2ea', '#f1efe6', '#e6dfcf', '#eee9dc', '#b3a998', '#e9d9bd', '#dcdcd6', '#e8d3c4']);
-    b.add(box, white, { pos: at(0, 0, wall / 2 - 1), rot, scale: [L, wall + 2, W] });
-    b.add(roof, slate, { pos: at(0, 0, wall), rot, scale: [L + 0.5, rise, W + 0.7] });
+    b.add(box, tower ? '#a5a096' : white, { pos: at(0, 0, wall / 2 - 1), rot, scale: [L, wall + 2, W] });
+    if (tower) b.add(box, '#6d6f70', { pos: at(0, 0, wall + 0.2), rot, scale: [L + 0.4, 0.5, W + 0.4] });
+    else b.add(roof, slate, { pos: at(0, 0, wall), rot, scale: [L + 0.5, rise, W + 0.7] });
     if (church) {
       b.add(box, white, { pos: at(L / 2, 0, 9), rot, scale: [6, 20, 6] });
       b.add(new THREE.ConeGeometry(4.2, 15, 4).rotateY(Math.PI / 4), slate, { pos: at(L / 2, 0, 26.5), rot });
@@ -145,20 +152,24 @@ function houses(town) {
     }
     if (area < 45) continue;
     // Souches de cheminée aux pignons, à la bretonne.
-    for (const s of rng() < 0.6 ? [-1, 1] : [1]) b.add(box, '#a39a8a', { pos: at(s * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
+    for (const s of rng() < 0.6 ? [-1, 1] : [1]) if (!tower) b.add(box, '#a39a8a', { pos: at(s * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
+    if (port) windows(b, box, at, rot, L, W, wall, ['#2f6ea3', '#e9ebe8', '#55748a'][i % 3]);
     if (Math.hypot(x - 40, z) > 420) continue;
     b.add(box, '#a59c8b', { pos: at(0, 0, 0.1), rot, scale: [L + 0.12, 0.9, W + 0.12] }); // soubassement de pierre
     garden(b, box, i, at, rot, L, W, v[0] >= 0 ? 1 : -1, rng);
     const shutter = pick(['#2f6ea3', '#3f86a8', '#e9ebe8', '#55748a', '#8f3b34']);
-    const n = Math.max(1, Math.min(4, Math.floor(L / 3.6)));
-    for (const side of [-1, 1]) for (let f = 1.5; f < wall; f += 2.6) for (let k = 0; k < n; k++) {
-      const p = ((k + 0.5) / n - 0.5) * (L - 1);
-      b.add(box, shutter, { pos: at(p, side * (W / 2 + 0.02), f), rot, scale: [1.9, 1.25, 0.08] });
-      b.add(box, '#26323d', { pos: at(p, side * (W / 2 + 0.05), f), rot, scale: [1, 1.2, 0.08] });
-    }
+    windows(b, box, at, rot, L, W, wall, shutter);
   }
-  // Jetée de Port d'Orange.
-  town.add(box, '#9b968a', { pos: [58, 0.6, -768], rot: [0, Math.atan2(107, 58), 0], scale: [124, 4.4, 5] });
+}
+
+/** Fenêtres à volets sur les deux longs côtés. */
+function windows(b, box, at, rot, L, W, wall, shutter) {
+  const n = Math.max(1, Math.min(L > 20 ? 7 : 4, Math.floor(L / 3.6)));
+  for (const side of [-1, 1]) for (let f = 1.5; f < wall; f += 2.6) for (let k = 0; k < n; k++) {
+    const p = ((k + 0.5) / n - 0.5) * (L - 1);
+    b.add(box, shutter, { pos: at(p, side * (W / 2 + 0.02), f), rot, scale: [1.9, 1.25, 0.08] });
+    b.add(box, '#26323d', { pos: at(p, side * (W / 2 + 0.05), f), rot, scale: [1, 1.2, 0.08] });
+  }
 }
 
 // Façade est de l'école : milieu, direction et normale vers la mer.
@@ -452,6 +463,7 @@ export function createKerbourgnec(def, sky) {
   fort(town, height);
   furniture(town, height);
   const reef = new Builder();
+  portOrange(town, reef, height);
   const perches = rocks(reef).map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
   landmarks(town);
   const club = new Builder();
@@ -466,10 +478,12 @@ export function createKerbourgnec(def, sky) {
   far.add(horizon(land), createTeignouse(sky, onStage(TEIGNOUSE.x, TEIGNOUSE.z)));
   for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
+  const moorings = new Moorings(sky, def.center, def.windFrom);
   let up = null;
   let pathLevel = Infinity;
   const setTide = (level) => {
     ground.position.y = -level;
+    moorings.setTide(level);
     for (const m of marks) if (m.userData.fixed) m.position.y = -level;
     // Le bas de la colonie, à 63 m, reste au sec.
     let dry = 63;
@@ -483,5 +497,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks], detail, marks, perches, folk, setTide, shore: depthMap(def.center) };
+  return { objects: [ground, far, ...marks, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, shore: depthMap(def.center) };
 }
