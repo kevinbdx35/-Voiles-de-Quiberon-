@@ -4,6 +4,7 @@ import { describeMark } from './seamarks.js';
 import { FreeSail, freeWaters } from './free.js';
 import { COURSES, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
 import { LiveWeather, weatherToast } from './weather.js';
+import { Showers } from './showers.js';
 import { tideShort } from './tide.js';
 import { Wind } from './wind.js';
 import { Waves } from './waves.js';
@@ -66,6 +67,7 @@ export class Game {
     this.buoys = [];
     this.wind = new Wind();
     this.weather = new LiveWeather();
+    this.showers = new Showers();
     this.skyKey = '';
     this.state = 'menu';
     this.paused = false;
@@ -160,7 +162,8 @@ export class Game {
   }
 
   setSky(def, weather) {
-    const key = `${weather ? `${weather.time}/${weather.dir}/${weather.cloud}` : ''}${this.isNight ? '/nuit' : ''}`;
+    this.showers.set(weather);
+    const key = `${weather ? `${weather.time}/${weather.dir}/${weather.cloud}/${weather.sky}/${weather.visibility}` : ''}${this.isNight ? '/nuit' : ''}`;
     if (key === this.skyKey) return;
     this.world.applySky(def, weather, this.isNight);
     this.skyKey = key;
@@ -642,6 +645,7 @@ export class Game {
     }
     this.waves.update(step);
 
+    this.updateShowers(step);
     if (live) this.advance(dt);
     this.updateCamera(dt);
     this.updateVisuals(step, dt);
@@ -654,9 +658,19 @@ export class Game {
     // Ressac : d'autant plus fort que l'eau est peu profonde du côté de la plage.
     const near = shore ? clamp(1.15 - Math.max(0, shore.depth(me.x - 60, me.z)) / 3.2, 0, 1) : 0;
     const look = this.world.camera.matrixWorld.elements;
-    this.audio.update(listener, this.wind, dt, this.paused, { yaw: headingOf(-look[8], -look[10]), shore: near, night: this.isNight, coast: !!shore });
+    this.audio.update(listener, this.wind, dt, this.paused, { yaw: headingOf(-look[8], -look[10]), shore: near, night: this.isNight, coast: !!shore, rain: this.showers.level });
     this.world.adapt(dt);
     this.world.render(this.focus, this.wind, step);
+  }
+
+  /** Pluie et grains de la vraie météo : ils se voient, s'entendent et poussent le bateau. */
+  updateShowers(dt) {
+    const news = this.showers.update(dt);
+    this.wind.squall = this.showers.blow;
+    this.world.wet = this.showers.level;
+    if (!news || this.state !== 'racing') return;
+    if (news === 'over') this.hud.toast('Le grain est passé.', 'info', 3, 1);
+    else this.hud.toast(this.showers.push > 1.05 ? 'Grain en approche : le vent va monter' : 'Averse en approche', 'warn', 5, 3);
   }
 
   advance(dt) {

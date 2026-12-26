@@ -3,7 +3,7 @@
 import { DEG, clamp, lerp } from './util.js';
 import { readTide, tideDetail } from './tide.js';
 
-const FORECAST = 'https://api.open-meteo.com/v1/forecast?latitude=47.514&longitude=-3.115&cell_selection=sea&wind_speed_unit=kn&timezone=Europe%2FParis&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code';
+const FORECAST = 'https://api.open-meteo.com/v1/forecast?latitude=47.514&longitude=-3.115&cell_selection=sea&wind_speed_unit=kn&timezone=Europe%2FParis&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code,precipitation,visibility';
 const MARINE = 'https://marine-api.open-meteo.com/v1/marine?latitude=47.52&longitude=-3.08&timezone=Europe%2FParis&current=wave_height&hourly=sea_level_height_msl&past_days=7&forecast_days=7';
 const FRESH = 10 * 60 * 1000; // les données changent tous les quarts d'heure
 const TIMEOUT = 7000;
@@ -15,9 +15,20 @@ const PUFF_GUST = 0.24; // amplitude des rafales du jeu, voir wind.js
 const POINTS = ['de nord', 'de nord-est', "d'est", 'de sud-est', 'de sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'];
 export const windFromText = (deg) => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
+const SNOW = (code) => (code >= 71 && code <= 77) || code === 85 || code === 86;
+
+/** Pluie en mm/h : la quantité du dernier quart d'heure, avec un minimum quand le temps est annoncé pluvieux. */
+function rainRate(c, code) {
+  if (SNOW(code)) return 0;
+  const span = c.interval > 0 ? c.interval : 900;
+  const measured = Number.isFinite(c.precipitation) ? (Math.max(0, c.precipitation) * 3600) / span : 0;
+  return Math.max(measured, code >= 95 ? 5 : code >= 80 ? 2 : code >= 61 ? 1 : code >= 51 ? 0.3 : 0);
+}
+
 function skyText(code, cloud) {
   if (code >= 95) return 'orage';
-  if (code >= 71 && code <= 77) return 'neige';
+  if (SNOW(code)) return 'neige';
+  if (code >= 80) return 'averses';
   if (code >= 51) return 'pluie';
   if (code >= 45) return 'brouillard';
   if (cloud > 85) return 'couvert';
@@ -34,6 +45,10 @@ export function readWeather(forecast, marine) {
   const gust = Math.max(knots, num(c.wind_gusts_10m, knots * 1.3));
   const cloud = num(c.cloud_cover, 50);
   const code = num(c.weather_code, 0);
+  const rain = rainRate(c, code);
+  const showers = rain > 0 && code >= 80;
+  // Le brouillard annoncé sans mesure de visibilité est joué à 700 m.
+  const visibility = Math.max(200, num(c.visibility, code === 45 || code === 48 ? 700 : 20000));
   const waves = num(marine?.current?.wave_height, null);
 
   const puff = clamp((gust / Math.max(knots, 1) - 1.1) / PUFF_GUST, 0.5, 1.9);
@@ -45,6 +60,8 @@ export function readWeather(forecast, marine) {
     dir, knots, gust, cloud, waves,
     temp: num(c.temperature_2m, null),
     sky: skyText(code, cloud),
+    rain, showers, visibility,
+    ceiling: GUST_MAX / (1.1 + PUFF_GUST * puff),
     tide: readTide(marine),
     played, puff,
     limited: Math.abs(played - knots) > 0.5,
@@ -58,10 +75,12 @@ const windText = (w) => `${n(w.knots)} nd ${windFromText(w.dir)}, rafales ${n(w.
 const limitText = (w) => (w.limited ? ` Vent ramené à ${n(w.played)} nd pour le jeu.` : '');
 
 /** Résumé court, affiché au départ. */
-export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}.${limitText(w)}`;
+export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}${w.rain ? `, ${w.sky}` : w.visibility < 2000 ? ', visibilité réduite' : ''}.${limitText(w)}`;
 /** Résumé complet, affiché dans le menu. */
 export const weatherDetail = (w) => {
   const more = [w.sky[0].toUpperCase() + w.sky.slice(1)];
+  if (w.rain) more[0] += ` (${w.rain < 1 ? 'moins de 1' : n(w.rain)} mm/h)`;
+  if (w.visibility < 5000) more.push(`visibilité ${w.visibility < 1000 ? `${n(w.visibility / 50) * 50} m` : `${(w.visibility / 1000).toFixed(1).replace('.', ',')} km`}`);
   if (w.temp !== null) more.push(`${n(w.temp)} °C`);
   if (w.waves !== null) more.push(`vagues ${w.waves.toFixed(1).replace('.', ',')} m au large`);
   return `À ${w.time} : ${windText(w)}. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}${limitText(w)}`;

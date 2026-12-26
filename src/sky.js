@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { DEG } from './util.js';
 import { createCloudTexture } from './textures.js';
 
+const CLEAR = 7200; // portée de vue du décor par temps clair (m)
+
 const PRESETS = {
   day: {
     zenith: '#1558a6', mid: '#5b9fd6', horizon: '#c3dbe8', sun: '#fff1d6',
@@ -75,6 +77,7 @@ export class Sky {
       uDrift: { value: new THREE.Vector2() },
       uCover: { value: 0.5 },
       uGlow: { value: 1 },
+      uMist: { value: 1 }, // épaisseur de la brume : 1 par temps clair
     };
     const material = new THREE.ShaderMaterial({
       name: 'SkyDome',
@@ -94,6 +97,7 @@ export class Sky {
         uniform sampler2D uClouds;
         uniform vec2 uDrift;
         uniform float uCover;
+        uniform float uMist;
         ${SKY_GLSL}
         float cloudDensity(vec2 p) {
           float a = texture2D(uClouds, p * 0.055 + uDrift).r;
@@ -126,6 +130,9 @@ export class Sky {
             c = mix(c, mix(uHorizon, cloud, fade), density * 0.93 * smoothstep(0.0, 0.07, d.y));
           }
           c += uSunColor * smoothstep(0.99935, 0.9997, sun) * 14.0;
+          // Pluie et brouillard : le ciel se fond dans l'horizon, d'abord près de l'eau.
+          float veil = 1.0 - exp(-(uMist - 1.0) * 0.16);
+          c = mix(c, uHorizon, veil * mix(1.0, 0.35 + 0.6 * veil, smoothstep(0.02, 0.55, d.y)));
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -148,10 +155,18 @@ export class Sky {
     u.uHorizon.value.set(p.horizon);
     u.uSunColor.value.set(p.sun);
     u.uCover.value = p.cover;
+    this.visibility = weather?.visibility ?? CLEAR;
+    this.setRain(0);
     const az = (course.windFrom + course.sun.azimuth) * DEG;
     const el = (night ? 27 : course.sun.elevation) * DEG;
     this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.driftDir = ((weather?.dir ?? course.windFrom) + 180) * DEG;
+  }
+
+  /** La pluie bouche la vue ; la visibilité réelle garde le dernier mot si elle est plus courte. */
+  setRain(level) {
+    const seen = Math.min(CLEAR, this.visibility, level > 0 ? 6500 - 4300 * level : CLEAR);
+    this.uniforms.uMist.value = CLEAR / seen;
   }
 
   update(dt) {

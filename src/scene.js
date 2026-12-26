@@ -7,6 +7,7 @@ import { Builder, cap, loft } from './geometry.js';
 import { createSprayTexture } from './textures.js';
 import { hazeMaterial } from './haze.js';
 import { NightLights } from './night.js';
+import { Rain } from './rain.js';
 import { createKerbourgnec } from './places/landscape.js';
 import { makeRng, lerp, smoothstep, DEG, clamp } from './util.js';
 
@@ -45,9 +46,12 @@ export class World {
     this.scene.add(this.land);
     this.spray = new Spray();
     this.scene.add(this.spray.points);
+    this.rain = new Rain(this.sky, quality);
+    this.scene.add(this.rain.mesh);
+    this.wet = 0;
     this.actors = new THREE.Group();
     this.scene.add(this.actors);
-    this.night = new NightLights();
+    this.night = new NightLights(this.sky);
     this.scene.add(this.night.group);
     // Lampe du bord, présente la nuit seulement : elle ne coûte rien le jour.
     this.lamp = new THREE.SpotLight('#ffe9c8', 0, 120, 0.3, 0.7, 1.3);
@@ -75,6 +79,7 @@ export class World {
     this.quality = q;
     this.applyQuality();
     this.water.setQuality(q);
+    this.rain.quality = q;
     this.renderScale = 1;
     this.resize(this.width, this.height);
   }
@@ -227,6 +232,9 @@ export class World {
     const r = this.renderer;
     this.sky.mesh.position.copy(this.camera.position);
     this.sky.update(dt);
+    this.sky.setRain(this.wet);
+    this.water.uniforms.uRain.value = this.wet;
+    this.rain.update(dt, this.wet, wind, r);
     this.water.update(this.camera, wind);
     this.sun.target.position.set(focus.x, 0.5, focus.z);
     this.sun.position.copy(this.sky.sunDir).multiplyScalar(40).add(this.sun.target.position);
@@ -238,7 +246,7 @@ export class World {
     this.wake.render(r, focus.x, focus.z);
     // Un reflet sur deux images suffit : la matrice de projection reste celle du reflet.
     this.tick = (this.tick || 0) + 1;
-    if (this.quality === 'high' || this.tick % 2) this.water.renderReflection(r, this.scene, this.camera, [this.sky.mesh, this.spray.points, ...this.farDetail, ...this.hiddenInMirror]);
+    if (this.quality === 'high' || this.tick % 2) this.water.renderReflection(r, this.scene, this.camera, [this.sky.mesh, this.spray.points, this.rain.mesh, ...this.farDetail, ...this.hiddenInMirror]);
     r.render(this.scene, this.camera);
   }
 

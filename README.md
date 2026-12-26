@@ -123,3 +123,9 @@ Quatrième choix de vent, dans « Choix du parcours », pour la navigation libre
 - Marée : hauteurs horaires d'Open-Meteo (modèle à 8 km), recalées sur leur moyenne de deux semaines. Heures et hauteurs approchées ; elles ne remplacent pas l'annuaire du SHOM. La plage, les roches, les fonds et la carte suivent le niveau en temps réel, et le départ recule vers le large à marée basse. Les courants de marée ne sont pas simulés. Courses : toujours à mi-marée.
 - Hors connexion : « Jolie brise », à mi-marée.
 - Wind Morbihan n'est pas utilisé : ses conditions interdisent l'extraction automatique sans accord.
+
+La pluie, les averses et la brume suivent la même source, en navigation libre et en balade avec « Météo réelle » (`src/showers.js` pour les règles, `src/rain.js` pour les gouttes) :
+
+- **Pluie** : quantité du dernier quart d'heure (mm/h). Elle se voit, s'entend et raccourcit la vue.
+- **Averses et orages** : ils passent en grains, annoncés à l'écran. Le vent monte alors vers la rafale réelle. Le moment exact de chaque grain est tiré au sort, le service ne le donne pas.
+- **Brume** : la visibilité annoncée, avec un minimum de 200 m pour le jeu.

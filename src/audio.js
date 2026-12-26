@@ -104,6 +104,7 @@ export class AudioEngine {
     this.surf = layer('bandpass', 520, 0.4, 4.8, 0.91); // ressac sur la plage
     this.hull = layer('bandpass', 700, 0.7, 5.2, 1.17);
     this.wash = layer('highpass', 2400, 0.4, 0.9, 1.31); // pétillement de l'écume
+    this.rain = layer('bandpass', 2600, 0.35, 2.1, 1.13); // pluie sur l'eau et le ciré
     this.timers = { flap: 0, lap: 1, bubble: 0.5, slap: 1, gull: 6, swell: 0, sheet: 0, creak: 4, haul: 0, stow: 0 };
     this.swell = 0.5;
     this.sheet = null;
@@ -172,7 +173,7 @@ export class AudioEngine {
     return true;
   }
 
-  tick(s, wind, dt, muted, { yaw = 0, shore = 0, night = false, coast = false } = {}) {
+  tick(s, wind, dt, muted, { yaw = 0, shore = 0, night = false, coast = false, rain = 0 } = {}) {
     const t = this.ctx.currentTime;
     const set = (p, v, slow = 0.2) => p.setTargetAtTime(v, t, slow);
     const k = muted ? 0.12 : 1;
@@ -204,6 +205,8 @@ export class AudioEngine {
     const run = clamp((speed - 0.25) / 3.4, 0, 1.2);
     set(this.hull.g.gain, run ** 1.2 * 0.5 * voice.water * (0.85 + 0.3 * Math.random()) * k, 0.15);
     set(this.hull.f.frequency, voice.hiss * (0.75 + run * 0.7), 0.3);
+    set(this.rain.g.gain, rain * 0.2 * k, 0.6);
+    set(this.rain.f.frequency, 1900 + 1500 * rain, 0.6);
     set(this.wash.g.gain, run ** 2 * 0.13 * voice.water * k, 0.25);
     if (muted) return;
 

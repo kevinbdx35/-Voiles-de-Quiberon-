@@ -33,6 +33,7 @@ export class Wind {
     this.speed = this.baseSpeed;
     this.blockers = [];
     this.target = null;
+    this.squall = 1; // coup de vent d'un grain, voir showers.js
   }
 
   /** Fait évoluer le vent en douceur vers de nouvelles conditions, bateau en route. */
@@ -53,7 +54,7 @@ export class Wind {
     }
     // Oscillations lentes de direction (bascules) et de force.
     this.dir = this.baseDir + (0.1 * Math.sin(t * 0.071 + 0.6) + 0.045 * Math.sin(t * 0.19 + 2.1)) * (0.6 + 0.4 * this.puff);
-    this.speed = this.baseSpeed * (1 + 0.07 * Math.sin(t * 0.113) + 0.04 * Math.sin(t * 0.31 + 1));
+    this.speed = this.baseSpeed * this.squall * (1 + 0.07 * Math.sin(t * 0.113) + 0.04 * Math.sin(t * 0.31 + 1));
   }
 
   gust(x, z) {

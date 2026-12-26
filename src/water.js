@@ -55,6 +55,8 @@ export class Water {
       uSunColor: sky.uniforms.uSunColor,
       uSunDir: sky.uniforms.uSunDir,
       uGlow: sky.uniforms.uGlow,
+      uMist: sky.uniforms.uMist,
+      uRain: { value: 0 },
       uLamp: { value: 0 },
       uLampPos: { value: new THREE.Vector3() },
       uLampDir: { value: new THREE.Vector3(0, 0, -1) },
@@ -152,6 +154,8 @@ export class Water {
         uniform float uTide;
         uniform vec2 uWindTo;
         uniform float uLamp;
+        uniform float uMist;
+        uniform float uRain;
         uniform vec3 uLampPos;
         uniform vec3 uLampDir;
         #ifdef MIRROR
@@ -166,6 +170,19 @@ export class Water {
         #include <lights_pars_begin>
         #include <shadowmap_pars_fragment>
         #include <shadowmask_pars_fragment>
+        // Ronds de pluie : une goutte par case, à un rythme et un endroit différents.
+        vec2 rings(vec2 p, float t) {
+          vec2 id = floor(p);
+          float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+          float age = t * 1.1 + h * 7.0;
+          float k = fract(sin(dot(id + floor(age) * 17.0, vec2(269.5, 183.3))) * 43758.5453);
+          if (k > uRain * 0.9 + 0.1) return vec2(0.0);
+          age = fract(age);
+          vec2 o = fract(p) - 0.5 - (vec2(h, k / (uRain * 0.9 + 0.1)) - 0.5) * 0.4;
+          float r = length(o) + 1e-4;
+          float wave = sin((r - age * 0.3) * 70.0) * smoothstep(0.09, 0.0, abs(r - age * 0.3)) * (1.0 - age);
+          return o / r * wave;
+        }
         void main() {
           vec2 p = vWorld.xz;
           vec3 toEye = cameraPosition - vWorld;
@@ -192,6 +209,7 @@ export class Water {
           if (inMap > 0.0) wake = texture2D(uWake, wuv) * inMap;
 
           vec2 slope = waveGradient(p) * vFade + rip * (1.0 - wake.g * 0.35);
+          if (uRain > 0.0 && dist < 34.0) slope += (rings(p * 2.6, uTime) + rings(p * 3.7 + 9.3, uTime + 0.4)) * 0.3 * (1.0 - smoothstep(12.0, 34.0, dist));
           vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
           float NdV = max(dot(N, V), 0.0);
           float fres = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
@@ -264,7 +282,7 @@ export class Water {
 
           // Brume : l'eau rejoint la couleur exacte de l'horizon.
           vec3 haze = skyBase(normalize(vec3(-V.x, 0.012, -V.z)));
-          float fog = 1.0 - exp(-pow(dist * 0.00062, 1.35));
+          float fog = 1.0 - exp(-pow(dist * 0.00062 * uMist, 1.35));
           col = mix(col, haze, clamp(fog, 0.0, 1.0));
 
           gl_FragColor = vec4(col, 1.0);

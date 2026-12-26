@@ -43,3 +43,40 @@ for (let i = 0, last = wind.baseDir; i < 60 * 180; i++) {
 }
 assert.ok(Math.abs(Math.sin(wind.baseDir - (20 * Math.PI) / 180)) < 0.01 && Math.abs(wind.baseSpeed / KNOT - 15) < 0.1);
 console.log('Météo réelle : ok');
+
+// Pluie, grains et brume.
+import { Showers } from '../src/showers.js';
+const wet = (code, mm, extra = {}) => { const r = reply(12, 230, 20, 95, code); Object.assign(r.current, { interval: 900, precipitation: mm, visibility: 9000 }, extra); return readWeather(r, null); };
+assert.ok(wet(3, 0).rain === 0 && !wet(3, 0).showers);
+const steady = wet(63, 1);
+assert.ok(steady.rain === 4 && !steady.showers && steady.sky === 'pluie');
+assert.match(weatherDetail(steady), /Pluie \(4 mm\/h\)/);
+assert.equal(weatherToast(steady), 'Météo de 22:30 : 12 nd de sud-ouest, rafales 20, pluie.');
+assert.equal(wet(73, 1).rain, 0, 'pas de pluie sous la neige');
+assert.match(weatherDetail(wet(45, 0, { visibility: 420 })), /visibilité 400 m/);
+assert.equal(readWeather(reply(12, 230, 20, 95, 45), null).visibility, 700);
+
+const run = (w, minutes) => {
+  const s = new Showers(() => 0.5);
+  s.set(w);
+  const seen = { coming: 0, over: 0, max: 0, min: 1, blow: 1, jump: 0 };
+  for (let i = 0, last = s.level; i < minutes * 3600; i++) {
+    const news = s.update(1 / 60);
+    if (news) seen[news]++;
+    seen.max = Math.max(seen.max, s.level);
+    seen.min = Math.min(seen.min, s.level);
+    seen.blow = Math.max(seen.blow, s.blow);
+    seen.jump = Math.max(seen.jump, Math.abs(s.level - last));
+    last = s.level;
+  }
+  return seen;
+};
+const dry = run(wet(3, 0), 5);
+assert.ok(dry.max === 0 && dry.blow === 1 && dry.coming === 0);
+const rain = run(steady, 5);
+assert.ok(rain.min > 0.6 && rain.blow === 1 && rain.coming === 0, 'pluie continue, sans coup de vent');
+const squalls = run(wet(81, 1), 12);
+assert.ok(squalls.coming >= 3 && squalls.over >= 3 && squalls.min === 0 && squalls.max > 0.6 && squalls.blow > 1.2 && squalls.jump < 0.02);
+const gale = readWeather(reply(45, 270, 70, 100, 95), null);
+assert.ok(run(gale, 8).blow < 1.02, 'un grain ne dépasse pas la limite des dériveurs');
+console.log('Pluie, grains et brume : ok');

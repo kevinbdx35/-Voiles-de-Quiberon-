@@ -19,18 +19,20 @@ function onStage(x, z) {
   return [EYE[0] + dx * k, EYE[1] + dz * k];
 }
 
-const material = () => new THREE.ShaderMaterial({
+const material = (mist) => new THREE.ShaderMaterial({
   name: 'NightLights',
   transparent: true, depthWrite: false,
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-  uniforms: { uHeight: { value: 800 } },
+  uniforms: { uHeight: { value: 800 }, uMist: mist },
   vertexShader: /* glsl */ `
     attribute vec3 aColor;
     attribute float aSize; // diamètre en millièmes de la hauteur d'image
     uniform float uHeight;
+    uniform float uMist;
     varying vec3 vColor;
     void main() {
-      vColor = aColor;
+      float far = length((modelViewMatrix * vec4(position, 1.0)).xyz);
+      vColor = aColor * exp(-pow(far * 0.0003 * (uMist - 1.0), 1.15)); // un feu perce mieux la brume que la côte
       gl_PointSize = max(2.0, aSize * uHeight * 0.001);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       if (aSize <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -42,7 +44,7 @@ const material = () => new THREE.ShaderMaterial({
       if (d > 1.0) discard;
       float core = smoothstep(0.42, 0.12, d);
       float halo = pow(1.0 - d, 2.5) * 0.45;
-      gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.45) * (core + halo), core + halo);
+      gl_FragColor = vec4((vColor + (max(vColor.r, max(vColor.g, vColor.b)) - vColor) * core * 0.45) * (core + halo), core + halo);
       #include <colorspace_fragment>
     }`,
 });
@@ -75,10 +77,10 @@ function put(p, i, x, y, z, color, size, strength = 1) {
 }
 
 export class NightLights {
-  constructor() {
+  constructor(sky) {
     this.group = new THREE.Group();
     this.group.visible = false;
-    this.material = material();
+    this.material = material(sky.uniforms.uMist);
     this.moving = points(MOVING, this.material);
     this.group.add(this.moving);
     this.time = 0;
