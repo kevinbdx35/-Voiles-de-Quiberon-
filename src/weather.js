@@ -1,5 +1,6 @@
 // Météo réelle à Kerbourgnec, par Open-Meteo (modèles de prévision, CC BY 4.0, sans clé,
 // usage non commercial). Rien n'est envoyé d'autre que la position fixe du plan d'eau.
+import { GUST_GAIN, GUST_PEAK } from './wind.js';
 import { DEG, clamp, lerp } from './util.js';
 import { readTide, tideDetail } from './tide.js';
 
@@ -10,7 +11,7 @@ const TIMEOUT = 7000;
 
 const KNOTS_MIN = 4;
 const GUST_MAX = 24; // au-delà, un dériveur ne sortirait pas
-const PUFF_GUST = 0.24; // amplitude des rafales du jeu, voir wind.js
+const PUFF_GUST = GUST_GAIN * GUST_PEAK; // amplitude des rafales du jeu
 
 const POINTS = ['de nord', 'de nord-est', "d'est", 'de sud-est', 'de sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'];
 export const windFromText = (deg) => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];

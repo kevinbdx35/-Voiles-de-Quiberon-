@@ -87,6 +87,7 @@ export class Game {
     this.hud = new Hud(root, (a) => this.action(a));
     this.controls.bindTouch(this.hud.root);
     this.hud.setHelm(this.store.settings.helm);
+    this.hud.gusts = this.store.settings.gusts;
     this.results = new Results(root, { onRestart: () => this.start(this.mode), onMenu: () => this.toMenu() });
     this.report = new Report(root, { onRestart: () => this.start('free', this.outing.id), onContinue: () => this.keepSailing(), onMenu: () => this.toMenu() });
     this.menu = new Menu(root, this.store, {
@@ -526,6 +527,7 @@ export class Game {
     const s = this.store.settings;
     if (name === 'volume') this.audio.setVolume(key, s.volumes[key]);
     if (name === 'fullscreen') (s.fullscreen ? fillScreen : leaveScreen)();
+    if (name === 'gusts') this.hud.gusts = s.gusts;
     if (name === 'helm') this.hud.setHelm(s.helm);
     if (name === 'quality') this.world.setQuality(s.quality);
     if (name === 'autoTrim') this.controls.auto = s.autoTrim;

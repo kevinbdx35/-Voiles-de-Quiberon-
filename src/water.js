@@ -74,7 +74,8 @@ export class Water {
       uWakeRange: { value: wake.range },
       uReflect: { value: null },
       uReflectMatrix: { value: this.reflectMatrix },
-      uGustTime: { value: 0 },
+      uGustShift: { value: new THREE.Vector2() },
+      uGustDir: { value: new THREE.Vector2(0, 1) },
       uPuff: { value: 1 },
       uShore: { value: null },
       uShoreRect: { value: new THREE.Vector4() },
@@ -147,7 +148,6 @@ export class Water {
         uniform vec3 uDeep;
         uniform vec3 uScatter;
         uniform float uStrength;
-        uniform float uGustTime;
         uniform float uPuff;
         uniform sampler2D uShore;
         uniform vec4 uShoreRect;
@@ -189,14 +189,13 @@ export class Water {
           float dist = length(toEye);
           vec3 V = toEye / dist;
 
-          // Risées : rafales réelles, plus ridées et plus sombres.
-          float gust = gustField(p, uGustTime) * uPuff;
-          float ruffle = clamp(0.62 + uStrength * 0.7 + gust * 0.42, 0.2, 1.7);
-
           vec2 drift = uWindTo * uTime;
           vec4 d1 = texture2D(uDetail, p * 0.16 + drift * 0.045);
           vec4 d2 = texture2D(uDetail, p.yx * 0.061 - drift.yx * 0.022 + 0.37);
           vec4 d3 = texture2D(uDetail, p * 0.013 + drift * 0.004);
+          // Risées : les vraies rafales, bord déchiqueté, eau plus ridée et plus sombre.
+          float gust = gustPatch(p + (d3.xy - 0.5) * 9.0 + (d2.xy - 0.5) * 5.0) * min(0.55 + 0.45 * uPuff, 1.15);
+          float ruffle = clamp(0.58 + uStrength * 0.7 + gust * 0.3, 0.2, 1.8);
           float nearDetail = 1.0 / (1.0 + dist * 0.022);
           vec4 d4 = texture2D(uDetail, p.yx * 0.47 + drift * 0.09);
           vec2 rip = (d1.xy - 0.5) * 0.52 * nearDetail + (d2.xy - 0.5) * 0.5 * (0.35 + 0.65 * nearDetail) + (d3.xy - 0.5) * 0.3;
@@ -242,10 +241,11 @@ export class Water {
             body = mix(body, vec3(0.42, 0.44, 0.32) * uGlow, smoothstep(1.2, 0.0, off) * 0.7);
           }
           body *= (0.55 + 0.6 * sunUp) * (0.62 + 0.38 * shadow);
-          body *= 1.0 - 0.16 * clamp(gust, 0.0, 1.0);
           body *= 1.0 - wake.b * 0.45;
 
           vec3 col = mix(body, refl, fres);
+          // Sous la risée, les rides serrées cassent le reflet clair de l'horizon : l'eau vire au bleu sombre.
+          col *= mix(vec3(1.0), vec3(0.36, 0.46, 0.58), smoothstep(0.08, 0.62, gust));
 
           // Soleil : large nappe brillante plus paillettes serrées.
           vec3 H = normalize(V + uSunDir);
@@ -309,7 +309,8 @@ export class Water {
   update(camera, wind) {
     const cell = this.mesh.geometry.userData.cell;
     this.uniforms.uTime.value = this.waves.time;
-    this.uniforms.uGustTime.value = wind.time;
+    this.uniforms.uGustShift.value.set(wind.shiftX, wind.shiftZ);
+    this.uniforms.uGustDir.value.set(-Math.sin(wind.baseDir), Math.cos(wind.baseDir));
     this.uniforms.uStrength.value = wind.strength;
     this.uniforms.uPuff.value = wind.puff;
     this.uniforms.uCenter.value.set(

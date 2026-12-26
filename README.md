@@ -26,7 +26,7 @@ npm run dev      # http://localhost:5173
 
 Sur téléphone, la barre est progressive : posez le pouce sur la piste en bas à gauche et glissez. Un petit écart corrige le cap, un grand donne toute la barre. Les flèches restent disponibles dans Options.
 
-Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit. Pour monter, tirez des bords à environ 45° du vent. Les taches sombres sur l'eau sont de vraies rafales.
+Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit. Pour monter, tirez des bords à environ 45° du vent. Les taches sombres sur l'eau sont de vraies risées : elles descendent le vent, avec 3 nœuds de plus environ en brise moyenne. Un message annonce celles qui arrivent sur votre route (réglable dans Options).
 
 ## Simulation
 

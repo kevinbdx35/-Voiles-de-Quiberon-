@@ -27,6 +27,8 @@ const TOUCH = `
     </div>
   </div>`;
 
+const sideText = (b) => (Math.abs(b) < 0.5 ? 'devant' : Math.abs(b) > 2.6 ? 'derrière' : b > 0 ? 'à droite' : 'à gauche');
+
 export class Hud {
   constructor(root, onAction) {
     this.root = el(`
@@ -103,6 +105,9 @@ export class Hud {
     this.root.classList.toggle('is-chart', v);
     this.slow = 0;
   }
+
+  /** Annonce des risées qui arrivent. */
+  gusts = true;
 
   /** Barre tactile : 'slider' (progressive) ou 'arrows'. */
   setHelm(kind) {
@@ -265,6 +270,7 @@ export class Hud {
     const kn = speedKnots(s);
     let text = '';
     let kind = '';
+    let next = null;
     if (s.held) text = 'Prêt au départ';
     else if (s.capsized) [text, kind] = [s.righting ? 'Redressement en cours' : `Dessalé : ${RIGHTING} pour redresser`, 'warn'];
     else if (s.broach) [text, kind] = ['Départ au lof : choquez en grand', 'warn'];
@@ -281,7 +287,8 @@ export class Hud {
     else if (s.swamp > 0.15) [text, kind] = ["Bateau plein d'eau : on écope", 'warn'];
     else if (s.luff > 0.6) [text, kind] = ['La voile faseye : bordez', 'warn'];
     else if (s.shadow > 0.12) [text, kind] = ['Dévent : cherchez du vent frais', 'warn'];
-    else if (s.tws > wind.baseSpeed * 1.17) text = 'Vent fort : risée';
+    else if (wind.patch(s.x, s.z) > 0.45) text = 'Risée : ça pousse';
+    else if (this.gusts && (next = wind.incoming(s))) text = `Risée dans ${Math.ceil(next.eta)} s, ${sideText(next.bearing)}`;
     else if (s.tws < wind.baseSpeed * 0.8) text = 'Vent faible';
     else if (kn > Math.min(4.6, (s.tws / KNOT) * 0.35) && Math.abs(s.sheet - s.optimal) < 0.12) [text, kind] = ['Bonne allure', 'good'];
     // Évite le clignotement : un message reste au moins 0,8 s.
