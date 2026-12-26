@@ -1,0 +1,163 @@
+// Constantes partagées par la simulation et le rendu.
+
+export const KNOT = 0.5144; // m/s
+
+// Les forces sont calculées à l'échelle réelle d'un Optimist (3 à 6 nœuds), mais
+// les distances parcourues sont accélérées pour garder un rythme de jeu soutenu.
+export const SPEED_SCALE = 1.75;
+
+export const RACE_RADIUS = 250; // rayon de la zone de course (m)
+export const COUNTDOWN = 10; // s
+export const MAX_RACE_TIME = 15 * 60; // s
+
+export const WIND_LEVELS = {
+  light: { label: 'Petite brise', knots: 8 },
+  medium: { label: 'Jolie brise', knots: 12 },
+  strong: { label: 'Bonne brise', knots: 16.5 },
+};
+
+/** Vent « Météo réelle » : navigation libre à Kerbourgnec. Partout ailleurs, `LIVE_FALLBACK` s'applique. */
+export const LIVE_WIND = 'live';
+export const LIVE_FALLBACK = 'medium';
+
+export const DIFFICULTIES = {
+  easy: { label: 'Découverte', power: 0.86 },
+  normal: { label: 'Club', power: 0.95 },
+  hard: { label: 'Championnat', power: 1.02 },
+};
+
+// Coordonnées de parcours : [right, up] en mètres, "up" pointant au vent.
+// `place` situe le parcours dans un lieu réel : `center` est la position de son centre par
+// rapport à l'école de voile (est, sud, en mètres).
+export const COURSES = {
+  kerbourgnec: {
+    id: 'kerbourgnec',
+    name: 'École de Kerbourgnec',
+    summary: 'Saint-Pierre-Quiberon : départ devant la plage, brise régulière venue de la baie.',
+    place: 'kerbourgnec',
+    center: [262, -34],
+    freeRadius: 1650,
+    windFrom: 98,
+    puff: 0.7,
+    sun: { azimuth: 40, elevation: 36 },
+    sky: 'brittany',
+    intro: { from: [118, -52, 12], look: [4, 0, 6] },
+    menuBack: 26,
+    fleet: [[-62, 22], [-250, 170, 55], [90, 330, 60], [-420, 420, 110]],
+    start: { y: -8, half: 21 },
+    steps: [
+      { kind: 'gate', name: 'Porte 1', at: [0, 42], half: 13, color: 'yellow' },
+      { kind: 'mark', name: 'Bouée au vent', at: [4, 122], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée de largue', at: [-66, 68], leave: 'port', color: 'yellow' },
+      { kind: 'mark', name: 'Bouée de la plage', at: [0, 14], leave: 'port', color: 'red' },
+    ],
+    finish: { at: [34, 84], half: 11, up: true },
+  },
+  baie: {
+    id: 'baie',
+    name: 'Baie de Quiberon',
+    summary: "Du large vers la plage, par vent de terre : eau plate, rafales, deux remontées au vent.",
+    place: 'kerbourgnec',
+    center: [262, -30],
+    freeRadius: 1650,
+    windFrom: 266,
+    puff: 1.45,
+    chop: 0.6,
+    sun: { azimuth: -62, elevation: 33 },
+    sky: 'brittany',
+    fleet: [[62, 70], [260, -60, 60], [-60, -260, 70], [330, -330, 120]],
+    start: { y: -8, half: 21 },
+    steps: [
+      { kind: 'gate', name: 'Porte 1', at: [0, 48], half: 13, color: 'yellow' },
+      { kind: 'mark', name: 'Bouée au vent', at: [8, 172], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée de largue', at: [-92, 92], leave: 'port', color: 'yellow' },
+      { kind: 'mark', name: 'Bouée sous le vent', at: [0, 16], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée au vent, tour 2', at: [8, 172], leave: 'port', color: 'red' },
+    ],
+    finish: { at: [-42, 62], half: 11 },
+  },
+  triangle: {
+    id: 'triangle',
+    name: 'Triangle de la baie',
+    summary: 'Le parcours olympique : un bord de près, deux bords de largue, arrivée au vent.',
+    windFrom: 20,
+    sun: { azimuth: -48, elevation: 34 },
+    sky: 'day',
+    start: { y: -8, half: 21 },
+    steps: [
+      { kind: 'gate', name: 'Porte 1', at: [0, 48], half: 13, color: 'yellow' },
+      { kind: 'mark', name: 'Bouée au vent', at: [0, 165], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée de largue', at: [-88, 84], leave: 'port', color: 'yellow' },
+      { kind: 'mark', name: 'Bouée sous le vent', at: [0, 16], leave: 'port', color: 'red' },
+    ],
+    finish: { at: [34, 118], half: 11, up: true },
+  },
+  sprint: {
+    id: 'sprint',
+    name: 'Sprint du chenal',
+    summary: 'Montée au vent, descente au portant. Court et sans pardon au départ.',
+    windFrom: 335,
+    sun: { azimuth: -62, elevation: 24 },
+    sky: 'golden',
+    start: { y: -8, half: 21 },
+    steps: [
+      { kind: 'gate', name: 'Porte 1', at: [0, 42], half: 13, color: 'yellow' },
+      { kind: 'mark', name: 'Bouée au vent', at: [8, 128], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée de dégagement', at: [-34, 104], leave: 'port', color: 'yellow' },
+      { kind: 'mark', name: 'Bouée sous le vent', at: [-46, 22], leave: 'port', color: 'red' },
+    ],
+    finish: { at: [48, 44], half: 11, side: 'right' },
+  },
+  offshore: {
+    id: 'offshore',
+    name: 'Grand large',
+    summary: 'Deux tours, un slalom et des bouées à laisser des deux côtés.',
+    windFrom: 50,
+    sun: { azimuth: -20, elevation: 46 },
+    sky: 'day',
+    start: { y: -8, half: 21 },
+    steps: [
+      { kind: 'gate', name: 'Porte 1', at: [0, 48], half: 13, color: 'yellow' },
+      { kind: 'mark', name: 'Bouée au vent', at: [10, 185], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée de largue', at: [-105, 100], leave: 'port', color: 'yellow' },
+      { kind: 'mark', name: 'Slalom 1', at: [-62, 58], leave: 'starboard', color: 'yellow' },
+      { kind: 'mark', name: 'Bouée sous le vent', at: [-10, 14], leave: 'port', color: 'red' },
+      { kind: 'mark', name: 'Bouée au vent, tour 2', at: [10, 185], leave: 'starboard', color: 'red' },
+      { kind: 'mark', name: 'Bouée du large', at: [112, 92], leave: 'starboard', color: 'yellow' },
+      { kind: 'mark', name: 'Dernière bouée', at: [58, 20], leave: 'starboard', color: 'red' },
+    ],
+    finish: { at: [-26, 104], half: 11, up: true },
+  },
+};
+
+export const HULL_COLORS = [
+  { name: 'Jaune bouée', hex: '#f5b81c' },
+  { name: 'Rouge balise', hex: '#d3352b' },
+  { name: 'Bleu baltique', hex: '#1c5fa8' },
+  { name: 'Vert goémon', hex: '#1f7a55' },
+  { name: 'Orange secours', hex: '#ee6a24' },
+  { name: 'Blanc craie', hex: '#eef0ec' },
+  { name: 'Noir carbone', hex: '#23282d' },
+  { name: 'Turquoise', hex: '#1fa3a3' },
+  { name: 'Bleu glacier', hex: '#8fcfe8' },
+];
+
+export const NUMBER_COLORS = [
+  { name: 'Encre', hex: '#14243a' },
+  { name: 'Rouge', hex: '#c42a22' },
+  { name: 'Bleu', hex: '#1b55a0' },
+  { name: 'Vert', hex: '#1a6b48' },
+];
+
+export const DEFAULT_BOAT = {
+  type: 'optimist', // les autres bateaux se prennent en navigation libre
+  j80Hull: '#eef0ec',
+  topazHull: '#eef0ec',
+  fusionHull: '#8fcfe8',
+  crew: '2',
+  hull: '#f5b81c',
+  number: '1987',
+  numberColor: '#14243a',
+  sail: 'sprit',
+  sailor: { skin: 1, headgear: 'cap', jacket: '#d3352b' },
+};

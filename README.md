@@ -1,0 +1,123 @@
+# Voiles de Quiberon
+
+Jeu de voile en 3D dans le navigateur : régates contre cinq adversaires IA, balades et navigation libre en baie de Quiberon. Three.js, Vite et JavaScript, sans moteur physique externe.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+```
+
+`npm run build` produit `dist/`, `npm run preview` le sert. `npm test` fait courir la flotte d'IA sans navigateur sur tous les parcours et les trois forces de vent, et vérifie la validation des bouées (`npm test -- 1` pour une version courte).
+
+## Naviguer
+
+| Touche | Action |
+| --- | --- |
+| Z, W, ↑ | Border et se mettre au rappel : accélérer |
+| S, ↓ | Choquer l'écoute : ralentir |
+| Q, A, ← / D, → | Bâbord / tribord |
+| Espace | Virement ou empannage assisté |
+| E | Réglage de voile assisté ou manuel |
+| C, molette, glisser | Caméra, zoom, orbite |
+| R | Redresser ou replacer le bateau |
+| Échap | Pause |
+
+Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit. Pour monter, tirez des bords à environ 45° du vent. Les taches sombres sur l'eau sont de vraies rafales.
+
+## Simulation
+
+- **Voile** : portance et traînée calculées sur le vent apparent. La polaire, l'angle mort et le réglage optimal en découlent (`node tests/polar.mjs` l'affiche).
+- **Coque** : résistance, dérive, inertie, gîte, rappel, dessalage. La stabilité est maximale vers 33° et s'annule vers 66° : par vent fort, une écoute bloquée ou un empannage brutal couche le bateau. On le redresse avec R, il repart plein d'eau et se vide en une quinzaine de secondes. Unités réelles ; seuls les déplacements sont accélérés (`SPEED_SCALE` dans `src/config.js`) pour garder du rythme.
+- **Vent** : bascules, rafales localisées et dévent derrière les autres voiles.
+- **Bouées** : règle de la ficelle. Il faut franchir le rayon d'entrée puis le rayon de sortie de la marque, du bon côté et dans le bon sens.
+- **Pénalités** : bouée touchée 5 s ; collision 3 ou 5 s pour le bateau en tort (tribord prioritaire, puis sous le vent, puis bateau rattrapé).
+- **IA** : même physique que le joueur, cinq profils dans `src/ai/strategy.js`.
+
+## Navigation libre
+
+Ni bouées, ni chrono limite, ni pénalités : un plan d'eau de 650 m de rayon autour du lieu choisi (1 650 m à Kerbourgnec, jusqu'à la bouée Pierres Noires). La touche M agrandit la carte. La carte suit le bateau avec sa trace, et une flèche indique le retour (l'école de voile à Kerbourgnec).
+
+## Balades et carnet de bord
+
+Trois sorties à objectifs partent devant l'école de Kerbourgnec, avec le bateau choisi (`src/outings.js`) :
+
+- **Tour des balises** : l'Ours de Kerbourgnec, l'Ours de Kerret, Pierres Noires par le nord, le large de la pointe, puis l'école. Avec la météo réelle, la marée réelle s'applique, et la distance de passage s'élargit si le bateau manque d'eau près d'une balise.
+- **Avant la basse mer** : virer la bouée F et rentrer avant que l'arrivée manque d'eau. Le délai dépend du bateau et du vent.
+- **L'Ours à découvert** : attendre que la roche dépasse de 80 cm, en faire le tour, puis rentrer.
+
+Les deux dernières ont leur propre marée, accélérée : la descente se joue en quelques minutes, puis la mer reste étale. Chaque balade terminée ou perdue est notée au carnet (200 dernières), dans le navigateur, avec un record par bateau. Une balade abandonnée n'est pas notée.
+
+## Nuit
+
+Le réglage « Moment » propose une nuit de pleine lune, en navigation libre et en balade, avec le J/80 seulement : c'est le seul des quatre bateaux à porter des feux de route (feu rouge et vert à l'avant, visible sur 112,5° de chaque bord, et feu blanc à l'arrière, visible sur 135°). Leur emplacement suit le [cahier des charges de construction du J/80](https://www.rzvnaarden.nl/bestanden/j80standardbuildingspecifications.pdf), point 39 : feu avant fixé sur le pont, feu arrière sur le balcon arrière. Le document ne donne pas de cotes : la position au centimètre est interprétée. Les feux de La Teignouse, de Port-Haliguen, de Sud Banc Quiberon, de Basse Nouvelle et de NE Teignouse suivent les rythmes, couleurs, secteurs et portées relevés dans OpenSeaMap (`src/places/lights.data.js`). Les bouées dont la portée n'est pas renseignée reçoivent 4,5 milles. La durée de chaque éclat est interprétée, comme les fenêtres du village et les lumières lointaines. **Les balises proches n'ont pas de feu dans la réalité** : la touche L allume une lampe qui fait briller leur bande réfléchissante (supposée). **Ne pas utiliser pour naviguer.**
+
+## Sillages
+
+Chaque bateau a sa signature (`WAKES` dans `src/wake.js`) : écume courte et large pour l'Optimist, trace plate entre deux liserés quand le Fusion plane, deux traces fines pour le Topaz (une seule quand une coque vole), longue traînée et vagues d'arrière en travers pour le J/80. L'espacement de ces vagues suit la vitesse, comme en eau profonde (2πv²/g). C'est un dessin d'écume : la surface de l'eau n'est pas déformée.
+
+## Kerbourgnec, Saint-Pierre-Quiberon
+
+Deux parcours se courent devant la plage de Kerbourgnec : « École de Kerbourgnec » (brise de la baie) et « Baie de Quiberon » (vent de terre). Le relief et les fonds viennent du relevé laser Litto3D Bretagne 2018-2021 (« Shom - IGN, 2024. https://doi.org/10.17183/L3D_BZH_2018_2021 », Licence Ouverte 2.0), le balisage et la position des roches d'OpenSeaMap. Les niveaux suivent les Références altimétriques maritimes du Shom à Port-Haliguen : niveau moyen à 3,13 m, basse mer moyenne à 0,75 m en vive-eau et 2,00 m en morte-eau. Sans marée réelle, l'eau reste au niveau moyen. **Ne pas utiliser pour naviguer.** Le trait de côte, l'emplacement et l'emprise des maisons et de l'école, les bois et l'horizon viennent d'OpenStreetMap ; les façades, l'enseigne et les bateaux sur le sable sont interprétés, d'après l'allure générale du club de la SRSP (Société des Régates de Saint-Pierre-Quiberon). Les côtes lointaines sont rapprochées. Près du sable, la dérive touche et le bateau ralentit.
+
+Données © contributeurs OpenStreetMap, licence ODbL. `tools/kerbourgnec.py` régénère `src/places/kerbourgnec.data.js`.
+
+## Architecture
+
+`simulation.js`, `physics.js`, `wind.js`, `waves.js`, `race.js` et `ai/` ne dépendent ni du DOM ni de Three.js. `scene.js`, `water.js`, `sky.js`, `wake.js`, `boat.js`, `sail.js`, `sailor.js`, `buoy.js` et `camera.js` gèrent le rendu ; `ui/` l'interface ; `game.js` relie le tout.
+
+Modèles, textures et sons sont générés par le code. Police Archivo (OFL), icônes Phosphor (MIT).
+
+## Fusion Plus
+
+Deuxième bateau, à choisir dans « Personnaliser mon bateau », en solo ou à deux, pour la navigation libre. Les courses et l'entraînement se font en Optimist.
+
+- Longueur, largeur, poids et surfaces de voile (5,25 m² et 1,75 m²) : fiche du constructeur.
+- Stabilité, rappel, résistance, mât, dérive et safran : estimés, d'après photos et par comparaison avec l'Optimist.
+- Forme de la coque, accastillage et couleurs des voiles : relevés sur les photos de l'essai de BoatNews et de revendeurs. Aucune photo ni logo n'est repris.
+- Chiffres physiques de chaque bateau : `src/classes.js`. Modèle 3D : `src/fusion.js`. Polaire : `node tests/polar.mjs fusion` (ou `fusion1` en solo).
+
+## Topaz 16
+
+Catamaran de sport, à choisir dans « Personnaliser mon bateau », en solo ou à deux, pour la navigation libre. C'est la version 16 CX, avec gennaker.
+
+- Longueur, largeur, grand-voile (11,58 m²) et foc (2,67 m²) : [fiche World Sailing](https://www.sailing.org/tools/documents/TopazCat16Brochure2018-[9794].pdf). Poids armé (140 kg) et gennaker (11,18 m²) : fiches de vente, qui ne donnent pas toutes les mêmes chiffres.
+- Coques, mât, voiles et couleurs : d'après les deux photos de cette fiche, sans les reprendre. Mât, safrans, stabilité et résistance : estimés.
+- Il lève une coque par bonne brise, l'équipage sort au trapèze, les étraves plongent quand on borde trop au largue (`dive` dans `src/physics.js`), et il vire lentement. Choquer fait reculer l'équipage et soulage les étraves.
+- Modèle 3D : `src/topaz.js`. Chiffres : `src/classes.js`. Tests : `node tests/topaz.mjs`.
+
+## J/80
+
+Quillard de 8 m, à choisir dans « Personnaliser mon bateau », pour la navigation libre. Toujours mené à quatre.
+
+- Dimensions, poids, lest (675 kg), voilure (21 m² et 14 m²), plan de pont et plan de voilure : [manuel J Europe](https://yachting.web.cern.ch/documentation/keelboats/files/j80/J80_Owner_Guide_Europe.pdf). Spi de 65 m² : fiches de vente.
+- Vitesses : résistance réglée sur le diagramme du [guide J/Boats](https://yachting.web.cern.ch/documentation/keelboats/files/j80/J80_User_Guide.pdf). `node tests/j80.mjs` mesure l'écart. Stabilité, inertie et départ au lof : estimés.
+- Il ne chavire pas. Trop gîté sous spi, le safran décroche et il part au lof (`broach` dans `src/physics.js`) : choquer en grand, puis abattre.
+- Il lui faut 1,50 m d'eau.
+- Modèle 3D : `src/j80.js`. Couleurs du spi et détails d'après des photos du domaine public (Wikimedia Commons), non reprises.
+
+## Dessaler
+
+Par 12 nœuds et plus, l'empannage brutal est la faute qui couche le bateau : au vent arrière, choquer en grand (S) puis tourner barre à fond. Enchaîner les virages serrés déséquilibre l'équipage (`grip` dans `src/physics.js`). La barre espace fait un empannage propre, sans risque.
+
+## Spi
+
+Fusion Plus, Topaz 16 et J/80, en navigation libre : touche `G` ou bouton spi. Sur le Fusion, spi asymétrique de 8,8 m² ([fiche du spi Fusion II](https://www.marconyachting.com/fr/fusion-2/1839-spi-fusion-ii-.html) ; la fiche du Fusion Plus annonce 7 m²) sur bout-dehors rétractable. Contour, couleur, sigle et hauteur sont relevés sur des photos du Fusion II ; le creux et le comportement sont estimés.
+
+- Il s'envoie à partir de 80° du vent, en 3 s à deux et 5,5 s en solo. Il est le plus efficace entre 100 et 150°.
+- L'équipier règle son écoute ; `S` la choque avec celle de la grand-voile.
+- Trop près du vent il bat et freine ; en vent arrière il est déventé par la grand-voile ; lofer par bonne brise couche le bateau.
+- Après un dessalage, il est rangé au redressement.
+- Chaque bateau a sa coupe (`CUTS` dans `src/kite.js`), d'après des photos sous spi : grand dôme rond à bord d'attaque très bombé pour le Fusion, toile tendue à bas arrondi pour le Topaz (coutures d'après un plan 3D de voile, silhouette d'après des photos du 16 CX ; largeur à mi-hauteur estimée), spi ample à chute haute pour le J/80. `tests/kite.mjs` vérifie que la toile dessinée fait la surface réelle (8,8, 11,18 et 65 m²), à 6 % près au largue.
+- J/80 : le foc s'enroule en 2,5 s une fois le spi établi et se déroule avant qu'on l'affale, comme le demande le [manuel J Europe](https://yachting.web.cern.ch/documentation/keelboats/files/j80/J80_Owner_Guide_Europe.pdf).
+
+## Météo réelle
+
+Quatrième choix de vent, dans « Choix du parcours », pour la navigation libre à Kerbourgnec et dans la baie. Les courses gardent leur vent habituel.
+
+- Source : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, sans clé, usage non commercial). Ce sont des modèles de prévision, pas des mesures de capteurs.
+- Le navigateur du joueur contacte Open-Meteo directement, seulement si ce choix est sélectionné. Seule la position fixe du plan d'eau est transmise.
+- Vent borné entre 4 nœuds et des rafales d'environ 24 nœuds ; le jeu l'indique. Il fait toujours jour, et la pluie n'est rendue que par un ciel gris.
+- Vagues : la hauteur annoncée vaut pour le large, le clapot du jeu en est déduit selon que le vent vient de terre ou du large.
+- Marée : hauteurs horaires d'Open-Meteo (modèle à 8 km), recalées sur leur moyenne de deux semaines. Heures et hauteurs approchées ; elles ne remplacent pas l'annuaire du SHOM. La plage, les roches, les fonds et la carte suivent le niveau en temps réel, et le départ recule vers le large à marée basse. Les courants de marée ne sont pas simulés. Courses : toujours à mi-marée.
+- Hors connexion : « Jolie brise », à mi-marée.
+- Wind Morbihan n'est pas utilisé : ses conditions interdisent l'extraction automatique sans accord.

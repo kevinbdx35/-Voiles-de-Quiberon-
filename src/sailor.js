@@ -1,0 +1,223 @@
+// Jeune navigateur : assis au vent, il se penche au rappel et tient barre et écoute.
+import * as THREE from 'three';
+import { Builder, stretchBetween } from './geometry.js';
+import { damp, clamp } from './util.js';
+
+export const SKINS = ['#f3cdb0', '#d9a27c', '#a86f4c', '#6b4430'];
+const SUIT = '#1d2a36';
+const ACCENT = '#3a4b5a';
+
+function torsoGeometry(jacket) {
+  const b = new Builder();
+  // Buste, puis gilet matelassé en trois boudins.
+  b.add(new THREE.CapsuleGeometry(0.095, 0.2, 3, 10), SUIT, { pos: [0, 0.18, 0], scale: [1.18, 1, 0.8] });
+  for (const [y, w] of [[0.13, 0.118], [0.215, 0.126], [0.3, 0.12]]) {
+    b.add(new THREE.SphereGeometry(w, 14, 8), jacket, { pos: [0, y, 0], scale: [1.2, 0.52, 0.95] });
+  }
+  b.add(new THREE.BoxGeometry(0.03, 0.24, 0.012), '#f2f3ee', { pos: [0, 0.215, -0.116] });
+  b.add(new THREE.TorusGeometry(0.128, 0.011, 6, 20), '#20272e', { pos: [0, 0.17, 0], rot: [Math.PI / 2, 0, 0], scale: [1.18, 0.95, 1] });
+  // Bretelles.
+  for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.075, 0.024, 6, 14, Math.PI), jacket, { pos: [s * 0.085, 0.325, 0], rot: [0, Math.PI / 2, 0] });
+  return b.build();
+}
+
+function headGeometry(skin, headgear) {
+  const b = new Builder();
+  const hair = ['#5a3b22', '#2b1d14', '#1a1411', '#120e0c'][SKINS.indexOf(skin)] || '#3a281a';
+  b.add(new THREE.CylinderGeometry(0.04, 0.045, 0.07, 10), skin, { pos: [0, 0.02, 0] });
+  b.add(new THREE.SphereGeometry(0.1, 16, 12), skin, { pos: [0, 0.135, 0], scale: [0.92, 1.1, 0.98] });
+  b.add(new THREE.SphereGeometry(0.017, 8, 6), skin, { pos: [0, 0.123, -0.1], scale: [0.85, 1, 1] });
+  for (const s of [-1, 1]) {
+    b.add(new THREE.SphereGeometry(0.02, 6, 4), skin, { pos: [s * 0.092, 0.13, 0.004], scale: [0.5, 1, 0.8] });
+    // Lunettes de soleil.
+    b.add(new THREE.SphereGeometry(0.029, 8, 6), '#14181d', { pos: [s * 0.036, 0.15, -0.081], scale: [1.08, 0.78, 0.55] });
+    b.add(new THREE.BoxGeometry(0.006, 0.009, 0.09), '#14181d', { pos: [s * 0.088, 0.155, -0.045] });
+  }
+  b.add(new THREE.BoxGeometry(0.03, 0.007, 0.01), '#14181d', { pos: [0, 0.156, -0.098] });
+  b.add(new THREE.CapsuleGeometry(0.005, 0.03, 3, 6), '#a5574c', { pos: [0, 0.084, -0.089], rot: [0, 0, Math.PI / 2] });
+  const dome = (r, sy, color, y, z = 0.006) =>
+    b.add(new THREE.SphereGeometry(r, 16, 7, 0, Math.PI * 2, 0, Math.PI * 0.52), color, { pos: [0, y, z], scale: [0.98, sy, 1.04] });
+  const nape = () => b.add(new THREE.SphereGeometry(0.1, 14, 9), hair, { pos: [0, 0.145, 0.018], scale: [0.98, 0.98, 0.96] });
+  if (headgear === 'cap') {
+    nape();
+    dome(0.107, 1.02, '#f2f3ee', 0.165);
+    b.add(new THREE.CylinderGeometry(0.085, 0.09, 0.012, 20, 1, false, Math.PI / 2, Math.PI), '#1c5fa8', { pos: [0, 0.172, -0.062], rot: [0.12, 0, 0], scale: [0.95, 1, 1.05] });
+    b.add(new THREE.SphereGeometry(0.012, 8, 6), '#1c5fa8', { pos: [0, 0.275, 0.006] });
+  } else if (headgear === 'beanie') {
+    nape();
+    dome(0.111, 1.22, '#d3352b', 0.155);
+    b.add(new THREE.TorusGeometry(0.102, 0.018, 8, 22), '#f2f3ee', { pos: [0, 0.162, 0.006], rot: [Math.PI / 2, 0, 0], scale: [0.98, 1.05, 1.1] });
+    b.add(new THREE.SphereGeometry(0.03, 10, 8), '#f2f3ee', { pos: [0, 0.3, 0.006] });
+  } else if (headgear === 'helmet') {
+    dome(0.121, 1.05, '#f5b81c', 0.142);
+    b.add(new THREE.TorusGeometry(0.119, 0.009, 6, 22), '#20272e', { pos: [0, 0.144, 0.006], rot: [Math.PI / 2, 0, 0], scale: [0.98, 1.04, 1] });
+    for (const s of [-1, 1]) b.rod([s * 0.1, 0.14, 0], [0, 0.03, -0.055], 0.006, '#20272e', 0.006, 5);
+  } else {
+    nape();
+    dome(0.112, 1.06, hair, 0.15, 0.01);
+    b.add(new THREE.SphereGeometry(0.05, 12, 10), hair, { pos: [0, 0.17, 0.12], scale: [0.7, 0.9, 1] });
+    b.capsule([0, 0.165, 0.14], [0, 0.03, 0.17], 0.026, hair);
+    b.add(new THREE.TorusGeometry(0.026, 0.009, 6, 12), '#f5b81c', { pos: [0, 0.17, 0.135] });
+  }
+  return b.build();
+}
+
+/** Assis sur une coque de catamaran, pieds posés sur le trampoline. */
+function flatLegsGeometry() {
+  const b = new Builder();
+  b.add(new THREE.SphereGeometry(0.115, 14, 10), SUIT, { pos: [0, 0.055, 0], scale: [1.2, 0.72, 1] });
+  for (const s of [-1, 1]) {
+    b.capsule([s * 0.075, 0.06, -0.03], [s * 0.11, 0.24, -0.27], 0.058, SUIT);
+    b.capsule([s * 0.11, 0.24, -0.27], [s * 0.1, 0.055, -0.5], 0.046, SUIT);
+    b.add(new THREE.SphereGeometry(0.052, 8, 6), ACCENT, { pos: [s * 0.11, 0.25, -0.275] });
+    b.capsule([s * 0.1, 0.045, -0.5], [s * 0.1, 0.04, -0.6], 0.04, '#11171d');
+  }
+  return b.build();
+}
+
+/** Au trapèze : jambes tendues, pieds contre la coque, ceinture de trapèze à la taille. */
+const STAND = 0.76;
+function standingLegsGeometry() {
+  const b = new Builder();
+  b.add(new THREE.SphereGeometry(0.115, 14, 10), SUIT, { pos: [0, 0.055, 0], scale: [1.2, 0.8, 0.95] });
+  b.add(new THREE.TorusGeometry(0.125, 0.03, 8, 20), '#20272e', { pos: [0, 0.08, 0], rot: [Math.PI / 2, 0, 0], scale: [1.1, 0.9, 1] });
+  for (const s of [-1, 1]) {
+    b.capsule([s * 0.075, 0.02, 0], [s * 0.1, -0.36, -0.05], 0.06, SUIT);
+    b.capsule([s * 0.1, -0.36, -0.05], [s * 0.12, -0.7, 0], 0.046, SUIT);
+    b.capsule([s * 0.12, -0.73, 0.02], [s * 0.12, -0.735, -0.1], 0.04, '#11171d');
+  }
+  return b.build();
+}
+
+function legsGeometry() {
+  const b = new Builder();
+  b.add(new THREE.SphereGeometry(0.115, 14, 10), SUIT, { pos: [0, 0.055, 0], scale: [1.2, 0.72, 1] });
+  for (const s of [-1, 1]) {
+    // Cuisse vers l'intérieur du cockpit, genou plié, pied sous la sangle.
+    b.capsule([s * 0.075, 0.05, -0.03], [s * 0.095, 0.075, -0.31], 0.058, SUIT);
+    b.capsule([s * 0.095, 0.075, -0.31], [s * 0.09, -0.19, -0.37], 0.046, SUIT);
+    b.add(new THREE.SphereGeometry(0.052, 8, 6), ACCENT, { pos: [s * 0.095, 0.082, -0.315] });
+    b.capsule([s * 0.09, -0.215, -0.36], [s * 0.09, -0.225, -0.46], 0.04, '#11171d');
+  }
+  return b.build();
+}
+
+export class Sailor {
+  constructor({ skin = 1, headgear = 'cap', jacket = '#d3352b' }, seat = { x: 0.47, y: 0.31, z: 0.34 }, trapeze = null, size = 1) {
+    this.seat = { ...seat, x: seat.x / size, y: seat.y / size, z: seat.z / size };
+    this.size = size;
+    this.trapeze = trapeze;
+    this.out = false;
+    this.wire = 0; // 0 assis, 1 debout au trapèze
+    this.hips = new THREE.Vector3();
+    this.root = new THREE.Group();
+    this.root.scale.setScalar(size);
+    this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, envMapIntensity: 0.6 });
+    const mesh = (g) => {
+      const m = new THREE.Mesh(g, this.material);
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    };
+    const skinHex = SKINS[skin] || SKINS[1];
+    this.body = new THREE.Group();
+    this.root.add(this.body);
+    this.legs = mesh(seat.flat ? flatLegsGeometry() : legsGeometry());
+    this.body.rotation.order = 'YXZ';
+    this.body.add(this.legs);
+    if (trapeze) {
+      this.stand = mesh(standingLegsGeometry());
+      this.body.add(this.stand);
+    }
+    this.torso = new THREE.Group();
+    this.torso.position.y = 0.07;
+    this.torso.add(mesh(torsoGeometry(jacket)));
+    this.head = mesh(headGeometry(skinHex, headgear));
+    this.head.position.y = 0.375;
+    this.torso.add(this.head);
+    this.body.add(this.torso);
+
+    const sleeve = new THREE.MeshStandardMaterial({ color: SUIT, roughness: 0.75 });
+    const glove = new THREE.MeshStandardMaterial({ color: '#e8eae6', roughness: 0.7 });
+    const forearm = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.65 });
+    this.extra = [sleeve, glove, forearm];
+    this.arms = [-1, 1].map((side) => {
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.9, 3, 8).scale(1, 0.95, 1), sleeve);
+      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.9, 3, 8).scale(1, 0.95, 1), forearm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), glove);
+      upper.castShadow = lower.castShadow = true;
+      this.root.add(upper, lower, hand);
+      return { side, upper, lower, hand };
+    });
+    this.side = 1;
+    this.lean = 0;
+    this.v = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+  }
+
+  /**
+   * @param o {side: bord au vent ±1, hike 0..1, turn: barre, luff, time}
+   * @param tiller, sheet : positions des deux mains dans le repère du bateau
+   */
+  update(dt, o, tiller, sheet) {
+    const { outward, over = -0.17 } = this.seat; // assis face à la mer ; passage par-dessus le roof
+    const facing = outward ? -1 : 1;
+    this.side = damp(this.side, o.side, 5.5, dt);
+    const p = clamp(this.side, -1, 1);
+    const crossing = 1 - Math.abs(p);
+    this.lean = damp(this.lean, 0.06 + o.hike * 0.95 + Math.abs(o.turn) * 0.18, 4, dt);
+    // Se glisse d'un bord à l'autre en passant accroupi sous la bôme.
+    this.body.position.set(p * this.seat.x, this.seat.y + crossing * over, this.seat.z);
+    this.body.rotation.y = (facing * p * Math.PI) / 2;
+    if (this.trapeze) {
+      // Il sort quand il faut vraiment du rappel, et ne rentre qu'une fois le bateau soulagé.
+      this.out = crossing < 0.25 && o.hike > (this.out ? 0.22 : 0.5);
+      this.wire = damp(this.wire, this.out ? 1 : 0, 4.5, dt);
+      const w = this.wire;
+      const a = 1.02 + 0.22 * o.hike;
+      const [fx, fy] = this.trapeze.foot;
+      this.body.position.x += (p * (fx + Math.sin(a) * STAND) - this.body.position.x) * w;
+      this.body.position.y += (fy + Math.cos(a) * STAND - this.body.position.y) * w;
+      this.body.rotation.x = a * w;
+      this.legs.visible = this.legs.visible && w < 0.5;
+      this.stand.visible = w >= 0.5;
+      this.hips.set(0, 0.1, -0.12).applyEuler(this.body.rotation).add(this.body.position);
+    }
+    this.torso.rotation.x = this.lean * (1 - crossing) * (1 - 0.85 * this.wire) * (outward ? -0.45 : 1) - crossing * 0.75;
+    this.torso.rotation.z = Math.sin(o.time * 1.3) * 0.02 + o.turn * 0.08 * Math.sign(p || 1);
+    // La tête compense l'inclinaison et regarde vers l'avant du bateau.
+    this.head.rotation.set(-this.torso.rotation.x * 0.7 + 0.04 - this.wire * 0.55, -p * facing * 0.95 + Math.sin(o.time * 0.45) * 0.14, 0, 'YXZ');
+    this.body.updateMatrix();
+    this.torso.updateMatrix();
+
+    // Face au cockpit, la main arrière tient la barre, l'autre l'écoute.
+    const [shoulder, elbow, dir, bend, target] = this.v;
+    for (const arm of this.arms) {
+      const aft = arm.side * p < 0;
+      const hand = target.copy(aft ? tiller : sheet).divideScalar(this.size);
+      shoulder.set(arm.side * 0.135, 0.315, 0).applyMatrix4(this.torso.matrix).applyMatrix4(this.body.matrix);
+      dir.subVectors(hand, shoulder);
+      const reach = dir.length();
+      const L1 = 0.235;
+      const L2 = 0.235;
+      const d = Math.min(reach, L1 + L2 - 0.004);
+      dir.normalize();
+      const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+      const h = L1 * Math.sqrt(1 - cosA * cosA);
+      bend.set(0, -1, 0.35 * (aft ? 1 : -1)).addScaledVector(dir, -dir.dot(bend)).normalize();
+      elbow.copy(shoulder).addScaledVector(dir, L1 * cosA).addScaledVector(bend, h);
+      arm.hand.position.copy(shoulder).addScaledVector(dir, d);
+      stretchBetween(arm.upper, shoulder, elbow);
+      stretchBetween(arm.lower, elbow, arm.hand.position);
+    }
+  }
+
+  /** Position d'une main dans le repère du bateau : 0 bâbord, 1 tribord du corps. */
+  grip(i, out) {
+    return out.copy(this.arms[i].hand.position).multiplyScalar(this.size);
+  }
+
+  dispose() {
+    this.root.traverse((o) => o.geometry?.dispose());
+    this.material.dispose();
+    this.extra.forEach((m) => m.dispose());
+  }
+}

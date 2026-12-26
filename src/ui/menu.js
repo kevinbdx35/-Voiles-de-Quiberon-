@@ -1,0 +1,423 @@
+import { el, escapeHtml } from './dom.js';
+import { drawCoursePreview, drawOutingPreview } from './minimap.js';
+import { buildCourse } from '../race.js';
+import { weatherDetail } from '../weather.js';
+import { COURSES, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
+import { SKINS } from '../sailor.js';
+import { formatMinutes, formatTime } from '../util.js';
+import { OUTINGS, OUTING_COURSE, incidents } from '../outings.js';
+import { CLASSES, classOf } from '../classes.js';
+import { formatKm } from './report.js';
+
+const QUALITIES = { low: 'Légère', medium: 'Équilibrée', high: 'Élevée' };
+const HEADGEAR = { cap: 'Casquette', beanie: 'Bonnet', helmet: 'Casque', hair: 'Queue de cheval' };
+const JACKETS = [['Rouge', '#d3352b'], ['Orange', '#ee6a24'], ['Jaune', '#e9c42f'], ['Bleu', '#1c5fa8'], ['Noir', '#23282d']];
+
+const segmented = (name, options, value) => `
+  <div class="seg" role="radiogroup" data-seg="${name}">
+    ${Object.entries(options).map(([k, v]) => `<button type="button" role="radio" aria-checked="${k === value}" data-v="${k}">${v.label || v}</button>`).join('')}
+  </div>`;
+const swatches = (name, list, value) => `
+  <div class="swatches" role="radiogroup" data-seg="${name}">
+    ${list.map(([label, hex, v = hex]) => `<button type="button" role="radio" aria-checked="${String(v) === String(value)}" data-v="${v}" title="${label}" aria-label="${label}" style="--c:${hex}"></button>`).join('')}
+  </div>`;
+
+const COMMANDS = [
+  ['Naviguer', [
+    [['Z', 'W', '↑'], 'Border et se mettre au rappel : accélérer'],
+    [['S', '↓'], "Choquer l'écoute : ralentir"],
+    [['Q', 'A', '←'], 'Tourner à bâbord'],
+    [['D', '→'], 'Tourner à tribord'],
+  ]],
+  ['Manœuvrer', [
+    [['Espace'], 'Virement de bord ou empannage assisté'],
+    [['E'], 'Réglage de voile : automatique ou manuel'],
+    [['R'], 'Redresser ou replacer le bateau'],
+    [['G'], 'Hisser ou affaler le spi (sauf Optimist)'],
+    [['L'], 'Allumer ou éteindre la lampe, la nuit'],
+  ]],
+  ['Observer', [
+    [['C'], 'Changer de caméra'],
+    [['M'], 'Agrandir la carte'],
+    [['Molette'], 'Zoomer'],
+    [['Souris'], 'Glisser pour tourner autour du bateau'],
+    [['Échap'], 'Pause'],
+  ]],
+];
+
+export class Menu {
+  /** @param api actions du jeu : start, preview, setting, resume, restart, quit, click */
+  constructor(root, store, api) {
+    this.store = store;
+    this.api = api;
+    this.stack = [];
+    this.root = root;
+    this.screens = {};
+    this.buildHome();
+    this.buildCourses();
+    this.buildOutings();
+    this.buildLogbook();
+    this.buildCustomize();
+    this.buildOptions();
+    this.buildCommands();
+    this.buildPause();
+    root.addEventListener('click', (e) => { if (e.target.closest('button')) api.click(); });
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    window.addEventListener('resize', () => {
+      if (this.current === 'courses') this.drawPreviews();
+      if (this.current === 'outings') this.drawOutings();
+    });
+  }
+
+  add(name, html) {
+    const node = el(`<section class="screen ${name}" aria-hidden="true" inert>${html}</section>`);
+    this.root.append(node);
+    this.screens[name] = node;
+    node.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => this.open(b.dataset.go)));
+    node.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => this.back()));
+    return node;
+  }
+
+  /** Associe un groupe radio à un rappel. */
+  bindSeg(node, name, fn) {
+    const group = node.querySelector(`[data-seg="${name}"]`);
+    group.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b) return;
+      group.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-checked', x === b));
+      fn(b.dataset.v);
+      this.store.save();
+    });
+  }
+
+  buildHome() {
+    const n = this.add('home', `
+      <div class="home-in">
+        <h1>Voiles de<br><em>Quiberon</em></h1>
+        <nav aria-label="Menu principal">
+          <button type="button" class="btn primary" data-a="race">Nouvelle course</button>
+          <button type="button" class="btn" data-a="free">Navigation libre</button>
+          <button type="button" class="btn" data-go="outings">Balades</button>
+          <button type="button" class="btn" data-a="training">Entraînement</button>
+          <button type="button" class="btn" data-go="courses">Choix du parcours</button>
+          <button type="button" class="btn" data-go="customize">Personnaliser mon bateau</button>
+          <button type="button" class="btn" data-go="options">Options</button>
+          <button type="button" class="btn" data-go="commands">Commandes</button>
+        </nav>
+      </div>`);
+    n.querySelector('[data-a=race]').addEventListener('click', () => this.api.start('race'));
+    n.querySelector('[data-a=free]').addEventListener('click', () => this.api.start('free'));
+    n.querySelector('[data-a=training]').addEventListener('click', () => this.api.start('training'));
+  }
+
+  buildCourses() {
+    const sel = this.store.selection;
+    const n = this.add('courses', `
+      <div class="panel wide">
+        <h2>Choix du parcours</h2>
+        <div class="course-list" role="radiogroup" data-seg="course">
+          ${Object.values(COURSES).map((c) => `
+            <button type="button" class="course" role="radio" aria-checked="${c.id === sel.course}" data-v="${c.id}">
+              <canvas data-course="${c.id}"></canvas>
+              <span class="course-text"><b>${c.name}</b><span>${c.summary}</span><small data-best="${c.id}"></small></span>
+            </button>`).join('')}
+        </div>
+        <div class="fields two">
+          <div class="field"><span class="label">Vent</span>${segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, sel.wind)}
+            <p class="note" data-live role="status"></p></div>
+          <div class="field"><span class="label">Mode</span>${segmented('mode', { race: 'Course', trial: 'Contre-la-montre', free: 'Navigation libre' }, sel.mode)}</div>
+          <div class="field"><span class="label">Moment</span>${segmented('time', { day: 'Jour', night: 'Nuit' }, sel.time)}
+            <p class="note" data-night hidden></p></div>
+        </div>
+        <div class="row sticky">
+          <button type="button" class="btn primary" data-a="go">Prendre le départ</button>
+          <button type="button" class="btn" data-back>Retour</button>
+        </div>
+        <p class="credit">Kerbourgnec : rivage, maisons et balisage © contributeurs OpenStreetMap et OpenSeaMap, relief et fonds © <a href="https://doi.org/10.17183/L3D_BZH_2018_2021" target="_blank" rel="noreferrer">Shom - IGN, 2024</a>. Météo réelle : <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> (CC BY 4.0). Ne pas utiliser pour naviguer.</p>
+      </div>`);
+    this.bindSeg(n, 'course', (v) => { sel.course = v; this.api.preview('course'); this.showLive(); });
+    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.showBests(); this.api.preview('wind'); this.showLive(); });
+    this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showLive(); this.showNight(); });
+    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); });
+    n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start(sel.mode));
+  }
+
+  showNight() {
+    const { time, mode } = this.store.selection;
+    const boat = this.store.boat.type === 'j80' ? '' : "De nuit, il faut des feux : seul le J/80 en a. Avec votre bateau, vous partirez de jour.";
+    for (const [name, text] of [['courses', mode === 'free' ? boat : "La nuit ne vaut qu'en navigation libre. Ici, vous partirez de jour."], ['outings', boat]]) {
+      const note = this.screens[name].querySelector('[data-night]');
+      note.textContent = text;
+      note.hidden = time !== 'night' || !text;
+    }
+  }
+
+  /** Explique où la vraie météo s'applique, et ce qu'elle annonce. */
+  async showLive() {
+    const note = this.screens.courses.querySelector('[data-live]');
+    const { wind, mode, course } = this.store.selection;
+    note.hidden = wind !== LIVE_WIND;
+    if (note.hidden) return;
+    const usual = WIND_LEVELS[LIVE_FALLBACK].label;
+    if (mode !== 'free' || !COURSES[course].place) {
+      note.textContent = `Seulement en navigation libre à Kerbourgnec ou dans la baie. Ici, le vent sera « ${usual} ».`;
+      return;
+    }
+    note.textContent = 'Lecture de la météo...';
+    const w = await this.api.weather();
+    const now = this.store.selection;
+    if (now.wind !== wind || now.mode !== mode || now.course !== course) return;
+    note.textContent = w ? weatherDetail(w) : `Météo injoignable. Le vent sera « ${usual} ».`;
+  }
+
+  showBests() {
+    const { mode } = this.store.selection;
+    const wind = WIND_LEVELS[this.store.selection.wind] ? this.store.selection.wind : LIVE_FALLBACK;
+    this.screens.courses.querySelectorAll('[data-best]').forEach((b) => {
+      const t = this.store.getBest(mode, b.dataset.best, wind);
+      b.textContent = mode === 'free' ? '' : t ? `Record : ${formatTime(t)}` : 'Pas encore de record';
+    });
+  }
+
+  drawPreviews() {
+    this.screens.courses.querySelectorAll('canvas').forEach((c) => drawCoursePreview(c, buildCourse(COURSES[c.dataset.course])));
+  }
+
+  buildOutings() {
+    const sel = this.store.selection;
+    const list = Object.values(OUTINGS);
+    let chosen = list[0].id;
+    const n = this.add('outings', `
+      <div class="panel wide solid">
+        <h2>Balades</h2>
+        <p class="lede">Devant l'école de Kerbourgnec, avec le bateau de votre choix.</p>
+        <div class="course-list" role="radiogroup" data-seg="outing">
+          ${list.map((o) => `
+            <button type="button" class="course" role="radio" aria-checked="${o.id === chosen}" data-v="${o.id}">
+              <canvas data-outing="${o.id}"></canvas>
+              <span class="course-text"><b>${o.title}</b><span>${o.summary}</span><small data-done="${o.id}"></small></span>
+            </button>`).join('')}
+        </div>
+        <div class="fields two">
+          <div class="field"><span class="label">Vent</span>${segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, sel.wind)}</div>
+          <div class="field"><span class="label">Moment</span>${segmented('time', { day: 'Jour', night: 'Nuit' }, sel.time)}
+            <p class="note" data-night hidden></p></div>
+          <div class="field"><span class="label">Bateau</span><p class="value" data-boat></p></div>
+        </div>
+        <div class="row sticky">
+          <button type="button" class="btn primary" data-a="go">Partir</button>
+          <button type="button" class="btn" data-go="logbook">Carnet de bord</button>
+          <button type="button" class="btn" data-back>Retour</button>
+        </div>
+      </div>`);
+    this.bindSeg(n, 'outing', (v) => { chosen = v; });
+    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); });
+    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); });
+    n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start('free', chosen));
+  }
+
+  get boatClass() {
+    return classOf(this.store.boat);
+  }
+
+  showOutings() {
+    const n = this.screens.outings;
+    n.querySelector('[data-boat]').textContent = CLASSES[this.boatClass].name;
+    n.querySelectorAll('[data-done]').forEach((b) => {
+      const t = this.store.getBest('outing', b.dataset.done, this.boatClass);
+      const done = this.store.log.some((e) => e.outing === b.dataset.done && e.done);
+      b.textContent = t ? `Record : ${formatMinutes(t)}` : done ? 'Réussie avec un autre bateau' : 'Pas encore réussie';
+    });
+    this.drawOutings();
+  }
+
+  drawOutings() {
+    const course = buildCourse(COURSES[OUTING_COURSE]);
+    this.screens.outings.querySelectorAll('canvas').forEach((c) => drawOutingPreview(c, course, OUTINGS[c.dataset.outing].route));
+  }
+
+  buildLogbook() {
+    this.add('logbook', `
+      <div class="panel wide solid">
+        <h2>Carnet de bord</h2>
+        <p class="lede" data-total></p>
+        <ol class="log"></ol>
+        <div class="row sticky"><button type="button" class="btn primary" data-back>Retour</button></div>
+      </div>`);
+  }
+
+  showLogbook() {
+    const n = this.screens.logbook;
+    // Les données enregistrées peuvent être abîmées : seules les lignes lisibles comptent.
+    const log = this.store.log.filter((e) => OUTINGS[e.outing] && CLASSES[e.boat] && [e.time, e.distance, e.date, e.wind].every(Number.isFinite));
+    const total = log.reduce((sum, e) => sum + e.distance, 0);
+    n.querySelector('[data-total]').textContent = log.length
+      ? `${log.length} sortie${log.length > 1 ? 's' : ''}, ${formatKm(total)} parcourus.`
+      : 'Aucune sortie pour le moment. Votre première balade terminée sera notée ici.';
+    n.querySelector('.log').innerHTML = log.slice(0, 20).map((e) => `
+      <li>
+        <b>${OUTINGS[e.outing].title}</b><b>${e.done ? formatMinutes(e.time) : 'Trop tard'}</b>
+        <span>${new Date(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, ${CLASSES[e.boat].name}, vent ${Math.round(e.wind)} nd${e.night ? ', de nuit' : ''}</span>
+        <span>${formatKm(e.distance)}</span>
+        <span class="wide">${escapeHtml(incidents({ capsizes: Number(e.capsizes) || 0, touches: Number(e.touches) || 0 }))}</span>
+      </li>`).join('');
+  }
+
+  buildCustomize() {
+    const b = this.store.boat;
+    const n = this.add('customize', `
+      <div class="panel">
+        <h2>Mon bateau</h2>
+        <div class="fields">
+          <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80' }, b.type)}
+            <p class="note" data-for="fusion topaz j80">En navigation libre seulement. Les courses se font en Optimist.</p></div>
+          <div class="field" data-for="fusion topaz"><span class="label">Équipage</span>${segmented('crew', { 2: 'À deux', 1: 'En solo' }, String(b.crew))}</div>
+          <div class="field"><span class="label">Couleur de coque</span>${swatches('hull', HULL_COLORS.map((c) => [c.name, c.hex]), b.hull)}</div>
+          <div class="pair"><div class="field"><label class="label" for="sail-number">Numéro de voile</label>
+            <input id="sail-number" type="text" inputmode="numeric" maxlength="5" autocomplete="off" value="${escapeHtml(b.number)}" /></div>
+          <div class="field"><span class="label">Couleur du numéro</span>${swatches('numberColor', NUMBER_COLORS.map((c) => [c.name, c.hex]), b.numberColor)}</div></div>
+          <div class="field" data-for="optimist"><span class="label">Voile</span>${segmented('sail', { sprit: 'Optimist, à livarde', triangle: 'Triangulaire' }, b.sail)}</div>
+          <div class="field"><span class="label">Couvre-chef</span>${segmented('headgear', HEADGEAR, b.sailor.headgear)}</div>
+          <div class="field"><span class="label">Gilet</span>${swatches('jacket', JACKETS, b.sailor.jacket)}</div>
+          <div class="field"><span class="label">Peau</span>${swatches('skin', SKINS.map((s, i) => [`Teinte ${i + 1}`, s, i]), b.sailor.skin)}</div>
+        </div>
+        <div class="row"><button type="button" class="btn primary" data-back>Terminé</button></div>
+      </div>
+      <p class="drag-hint">Glissez pour tourner autour du bateau</p>`);
+    const showType = () => {
+      const hull = b[`${b.type}Hull`] ?? b.hull;
+      n.querySelectorAll('[data-for]').forEach((x) => { x.hidden = !x.dataset.for.split(' ').includes(b.type); });
+      n.querySelectorAll('[data-seg=hull] [data-v]').forEach((x) => x.setAttribute('aria-checked', x.dataset.v === hull));
+    };
+    showType();
+    this.bindSeg(n, 'type', (v) => { b.type = v; showType(); this.api.preview('boat'); });
+    this.bindSeg(n, 'hull', (v) => { b[`${b.type}Hull` in b ? `${b.type}Hull` : 'hull'] = v; this.api.preview('boat'); });
+    for (const k of ['crew', 'numberColor', 'sail']) this.bindSeg(n, k, (v) => { b[k] = v; this.api.preview('boat'); });
+    this.bindSeg(n, 'headgear', (v) => { b.sailor.headgear = v; this.api.preview('boat'); });
+    this.bindSeg(n, 'jacket', (v) => { b.sailor.jacket = v; this.api.preview('boat'); });
+    this.bindSeg(n, 'skin', (v) => { b.sailor.skin = Number(v); this.api.preview('boat'); });
+    const input = n.querySelector('#sail-number');
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/\D/g, '');
+      if (!input.value) return;
+      b.number = input.value;
+      this.store.save();
+      this.api.preview('boat');
+    });
+    input.addEventListener('blur', () => { input.value = b.number; });
+  }
+
+  buildOptions() {
+    const s = this.store.settings;
+    const slider = (k, label) => `
+      <div class="field"><label class="label" for="vol-${k}">${label}</label>
+        <input id="vol-${k}" type="range" min="0" max="1" step="0.05" value="${s.volumes[k]}" data-vol="${k}" /></div>`;
+    const n = this.add('options', `
+      <div class="panel">
+        <h2>Options</h2>
+        <div class="fields">
+          ${slider('master', 'Volume général')}
+          ${slider('ambient', 'Vent et vagues')}
+          ${slider('effects', 'Manœuvres et signaux')}
+          <div class="field"><span class="label">Qualité graphique</span>${segmented('quality', QUALITIES, s.quality)}</div>
+          <div class="field"><span class="label">Niveau des adversaires</span>${segmented('difficulty', DIFFICULTIES, s.difficulty)}</div>
+          <div class="field"><span class="label">Réglage de voile</span>${segmented('autoTrim', { true: 'Assisté', false: 'Manuel' }, String(s.autoTrim))}</div>
+          <div class="field"><span class="label">Flèches de parcours</span>${segmented('guide', { true: 'Affichées', false: 'Masquées' }, String(s.guide))}</div>
+        </div>
+        <div class="row"><button type="button" class="btn primary" data-back>Terminé</button></div>
+      </div>`);
+    n.querySelectorAll('[data-vol]').forEach((i) => {
+      const paint = () => i.style.setProperty('--p', `${i.value * 100}%`);
+      paint();
+      i.addEventListener('input', () => {
+        paint();
+        s.volumes[i.dataset.vol] = Number(i.value);
+        this.store.save();
+        this.api.setting('volume', i.dataset.vol);
+      });
+    });
+    this.bindSeg(n, 'quality', (v) => { s.quality = v; this.api.setting('quality'); });
+    this.bindSeg(n, 'difficulty', (v) => { s.difficulty = v; this.api.setting('difficulty'); });
+    this.bindSeg(n, 'autoTrim', (v) => { s.autoTrim = v === 'true'; this.api.setting('autoTrim'); });
+    this.bindSeg(n, 'guide', (v) => { s.guide = v === 'true'; this.api.setting('guide'); });
+  }
+
+  /** Reflète un réglage changé pendant la course (touche E). */
+  syncTrim() {
+    this.screens.options.querySelectorAll('[data-seg=autoTrim] [data-v]').forEach((b) => b.setAttribute('aria-checked', b.dataset.v === String(this.store.settings.autoTrim)));
+  }
+
+  buildCommands() {
+    this.add('commands', `
+      <div class="panel wide">
+        <h2>Commandes</h2>
+        <div class="keys">
+          ${COMMANDS.map(([title, list]) => `<div><h3>${title}</h3><dl>${list.map(([k, t]) => `<div><dt>${k.map((x) => `<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl></div>`).join('')}
+        </div>
+        <p class="tip">Un voilier ne remonte pas face au vent : visez 45° d'un côté, puis de l'autre. Sur écran tactile, les mêmes commandes apparaissent en bas de l'écran.</p>
+        <div class="row"><button type="button" class="btn primary" data-back>Retour</button></div>
+      </div>`);
+  }
+
+  buildPause() {
+    const n = this.add('pause', `
+      <div class="panel slim">
+        <h2>Pause</h2>
+        <nav>
+          <button type="button" class="btn primary" data-a="resume">Reprendre</button>
+          <button type="button" class="btn" data-a="restart">Recommencer</button>
+          <button type="button" class="btn" data-go="options">Options</button>
+          <button type="button" class="btn" data-go="commands">Commandes</button>
+          <button type="button" class="btn" data-a="quit">Retour au menu</button>
+        </nav>
+      </div>`);
+    for (const a of ['resume', 'restart', 'quit']) n.querySelector(`[data-a=${a}]`).addEventListener('click', () => this.api[a]());
+  }
+
+  get current() {
+    return this.stack[this.stack.length - 1] || null;
+  }
+
+  sync() {
+    for (const [k, n] of Object.entries(this.screens)) {
+      const on = k === this.current;
+      n.classList.toggle('open', on);
+      n.inert = !on;
+      n.setAttribute('aria-hidden', !on);
+    }
+    // Le vent et le moment se règlent dans deux écrans : ils montrent la même valeur.
+    for (const k of ['wind', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
+    this.showNight();
+    if (this.current === 'outings') this.showOutings();
+    if (this.current === 'logbook') this.showLogbook();
+    if (this.current === 'courses') { this.showBests(); this.drawPreviews(); this.showLive(); }
+    this.api.screen(this.current);
+  }
+
+  open(name) {
+    this.stack.push(name);
+    this.sync();
+    this.screens[name].querySelector('.btn.primary')?.focus({ preventScroll: true });
+  }
+
+  back() {
+    if (this.stack.length < 2) return false;
+    this.stack.pop();
+    this.sync();
+    return true;
+  }
+
+  close() {
+    this.stack = [];
+    this.sync();
+  }
+
+  onKey(e) {
+    if (!this.current || !['ArrowDown', 'ArrowUp'].includes(e.key) || e.target.matches('input')) return;
+    const items = [...this.screens[this.current].querySelectorAll('button')];
+    const i = items.indexOf(document.activeElement);
+    const next = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+    next?.focus();
+    e.preventDefault();
+  }
+}

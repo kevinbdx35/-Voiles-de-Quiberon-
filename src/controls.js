@@ -1,0 +1,146 @@
+// Clavier, souris et tactile, ramenés à un même état d'intentions.
+import { clamp, wrap, approach } from './util.js';
+import { steerTo } from './ai/navigation.js';
+import { CLASSES } from './classes.js';
+
+const KEYS = {
+  z: 'power', w: 'power', arrowup: 'power',
+  s: 'ease', arrowdown: 'ease',
+  q: 'port', a: 'port', arrowleft: 'port',
+  d: 'starboard', arrowright: 'starboard',
+};
+const ACTIONS = { e: 'trim', ' ': 'tack', c: 'camera', m: 'chart', g: 'spi', l: 'lamp', r: 'reset', escape: 'pause' };
+
+export class Controls {
+  constructor(canvas, onAction) {
+    this.held = new Map(); // code physique -> intention
+    this.touch = new Set();
+    this.onAction = onAction;
+    this.enabled = false;
+    this.steer = 0;
+    this.maneuver = null;
+    this.auto = true;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'escape') return void (!e.repeat && onAction('pause'));
+      if (!this.enabled) return;
+      if (KEYS[key]) {
+        this.held.set(e.code, KEYS[key]);
+        e.preventDefault();
+      } else if (ACTIONS[key]) {
+        e.preventDefault();
+        if (!e.repeat) onAction(ACTIONS[key]);
+      }
+    });
+    window.addEventListener('keyup', (e) => this.held.delete(e.code));
+    window.addEventListener('blur', () => this.release());
+
+    let pointer = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (pointer) return;
+      pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (pointer?.id !== e.pointerId) return;
+      this.onDrag?.(e.clientX - pointer.x, e.clientY - pointer.y);
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    });
+    const end = (e) => { if (pointer?.id === e.pointerId) pointer = null; };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.onWheel?.(e.deltaY); }, { passive: false });
+  }
+
+  /** Branche les boutons tactiles portant data-hold ou data-act. */
+  bindTouch(root) {
+    root.querySelectorAll('[data-hold]').forEach((b) => {
+      const name = b.dataset.hold;
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId);
+        this.touch.add(name);
+        b.classList.add('on');
+      });
+      const up = () => { this.touch.delete(name); b.classList.remove('on'); };
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, up);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+    root.querySelectorAll('[data-act]:not(.hud-buttons *)').forEach((b) => b.addEventListener('click', () => this.enabled && this.onAction(b.dataset.act)));
+  }
+
+  release() {
+    this.held.clear();
+    this.touch.clear();
+  }
+
+  is(name) {
+    if (this.touch.has(name)) return true;
+    for (const v of this.held.values()) if (v === name) return true;
+    return false;
+  }
+
+  /** Lance un virement assisté au près, ou un empannage assisté aux allures portantes. */
+  startManeuver(s) {
+    if (s.capsized || this.maneuver) return null;
+    const twa = Math.abs(s.twa);
+    const upwind = twa < Math.PI * 0.55;
+    const side = -s.windSide;
+    this.maneuver = { type: upwind ? 'tack' : 'gybe', angle: upwind ? 0.8 : Math.max(2.15, Math.min(twa, 2.6)), side, time: 0, settle: 0 };
+    return this.maneuver.type;
+  }
+
+  /** Traduit les intentions en ordres de barre et d'écoute. */
+  apply(s, dt) {
+    const port = this.is('port');
+    const star = this.is('starboard');
+    const want = (star ? 1 : 0) - (port ? 1 : 0);
+    if (want) this.maneuver = null;
+
+    if (this.maneuver) {
+      const m = this.maneuver;
+      m.time += dt;
+      const target = wrap(s.windDir - m.side * m.angle);
+      const err = wrap(target - s.heading);
+      // Imposer le sens de rotation : par l'avant pour virer, par l'arrière pour empanner.
+      const through = m.type === 'tack' ? -m.side : m.side;
+      s.rudderInput = Math.abs(err) > 0.5 && s.windSide !== m.side ? through : steerTo(s, target, 2.6);
+      m.settle = Math.abs(err) < 0.09 ? m.settle + dt : 0;
+      if (m.settle > 0.35 || m.time > 9) this.maneuver = null;
+      this.steer = 0;
+    } else {
+      this.steer = approach(this.steer, want, (want ? 6 : 9) * dt);
+      s.rudderInput = this.steer;
+    }
+
+    const power = this.is('power');
+    const ease = this.is('ease');
+    s.hikeBoost = power ? 1 : 0;
+    s.spiEase = approach(s.spiEase, ease ? 1 : 0, 2.5 * dt);
+    if (this.auto) {
+      // Réglage assisté : correct sans intervention, optimal quand on borde activement.
+      // Empannage assisté : l'écoute est reprise pour que la bôme passe en douceur.
+      // Empannage à la barre : l'aide n'en reprend qu'une partie, et rien si on choque.
+      const swinging = Math.abs(s.twa) > 2.3 && s.rudderInput * s.windSide < 0;
+      // Catamaran : on choque un peu quand la coque monte trop ou que les étraves plongent, sauf si on borde.
+      // Quillard : on choque quand il se couche.
+      const C = CLASSES[s.cls];
+      const relief = C.keel && !power ? clamp((Math.abs(s.heel) - 0.4) * 1.8, 0, 0.7) : C.cat && !power ? clamp((Math.abs(s.heel) - 0.2) * 1.7, 0, 0.6) + clamp((s.dive - 0.3) * 1.2, 0, 0.8) : 0;
+      const goal = ease ? 1.48 : this.maneuver?.type === 'gybe' ? Math.min(s.optimal, 0.45) : swinging ? Math.min(s.optimal, 0.85) : s.optimal + (power ? 0 : 0.055) + relief;
+      s.sheetTarget += (goal - s.sheetTarget) * (1 - Math.exp(-(power ? 6 : 3) * dt));
+      s.power = this.basePower * (power ? 1.04 : 0.98);
+    } else {
+      if (power) s.sheetTarget -= 0.55 * dt;
+      if (ease) s.sheetTarget += 0.7 * dt;
+      s.sheetTarget = clamp(s.sheetTarget, 0.1, 1.48);
+      s.power = this.basePower * 1.05;
+    }
+    // Choquer en grand sert aussi de frein : l'équipier traîne la main et la pale.
+    if (ease && this.auto) s.u *= Math.exp(-0.32 * dt);
+  }
+
+  basePower = 1;
+}

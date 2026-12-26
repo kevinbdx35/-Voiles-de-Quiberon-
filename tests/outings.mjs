@@ -1,0 +1,80 @@
+// Balades : un pilote automatique les termine toutes, avec chaque bateau. Sans DOM.
+import assert from 'node:assert/strict';
+import { COURSES } from '../src/config.js';
+import { freeWaters, FreeSail } from '../src/free.js';
+import { Outing, OUTINGS, OUTING_COURSE, incidents } from '../src/outings.js';
+import { Simulation } from '../src/simulation.js';
+import { Wind } from '../src/wind.js';
+import { CLASSES } from '../src/classes.js';
+import { createRacer } from '../src/race.js';
+import { createBoatState, startRighting } from '../src/physics.js';
+import { headingTowards, steerTo } from '../src/ai/navigation.js';
+
+export function sail(id, cls, knots, { tide = 0, idle = false, max = 3600, from = 98 } = {}) {
+  const def = COURSES[OUTING_COURSE];
+  const course = freeWaters(def);
+  const { shore } = course;
+  shore.tide = tide;
+  const wind = new Wind();
+  wind.set(from, knots, def.puff);
+  const x = shore.offshore(course.start.center.x, course.start.center.z, Math.max(1.5, CLASSES[cls].draft + 0.8));
+  const s = createBoatState({ cls, x, z: course.start.center.z, heading: wind.dir - 0.85, windDir: wind.dir, held: true });
+  const events = [];
+  let grounded = 0;
+  const race = new FreeSail(course, [createRacer(s, { name: 'Vous', look: {} })], (t) => { events.push(t); if (t === 'aground') { grounded++; if (process.env.VERBOSE) console.log('   touche', id, Math.round(s.x + 262), Math.round(s.z - 34)); } });
+  const outing = (race.outing = new Outing(id, race, { knots, emit: (t) => events.push(t) }));
+  if (outing.tide) shore.tide = outing.tide.at();
+  race.setTide();
+  const nav = {};
+  const pilot = { update() {
+    if (s.capsized) return startRighting(s);
+    let goal = race.goal;
+    // Contourne : vise un point à 45 m de la balise, puis tourne autour de la roche.
+    const orbit = id === 'reef' && outing.index > 0 && outing.index < 3;
+    if (outing.index < outing.steps.length - 1) {
+      const a = Math.atan2(s.x - goal.x, s.z - goal.z) + (orbit ? 0.75 : 0);
+      const r = orbit ? 65 : id === 'ebb' ? 15 : 45;
+      goal = { x: goal.x + Math.sin(a) * r, z: goal.z + Math.cos(a) * r };
+      if (outing.step.name === 'Large de la pointe') goal = outing.goal;
+      if (outing.step.name === 'Pierres Noires') goal = { x: outing.goal.x, z: outing.goal.z - 40 };
+    }
+    s.rudderInput = idle ? 0 : steerTo(s, headingTowards(s, goal, nav, { closeAngle: 0.8 }), 2.2);
+    s.sheetTarget = idle ? 1.4 : s.optimal;
+  } };
+  const sim = new Simulation({ wind, race, pilots: [pilot] });
+  race.start();
+  for (let i = 0; !outing.over && race.time < max; i++) {
+    sim.update(1 / 30);
+    if (outing.tide && i % 12 === 0) { shore.tide = outing.tide.at(); race.setTide(); }
+  }
+  return { outing, race, events, grounded };
+}
+
+if (process.argv[1].endsWith('outings.mjs')) {
+  for (const id of Object.keys(OUTINGS)) for (const cls of ['optimist', 'fusion', 'topaz', 'j80']) {
+    const { outing, race, events, grounded } = sail(id, cls, 12);
+    console.log(id.padEnd(8), cls.padEnd(9), outing.done ? 'ok' : `ÉCHEC étape ${outing.index}`, `${Math.round(race.time)} s`, `${Math.round(race.distance)} m`, outing.limit ? `limite ${Math.round(outing.limit)}` : '', `fond ${grounded}`);
+    assert.ok(outing.done, `${id} ${cls}`);
+    assert.equal(events.filter((e) => e === 'outingDone').length, 1);
+    assert.equal(events.filter((e) => e === 'outingStep').length, outing.steps.length - 1);
+  }
+  // Petite brise : la marée laisse aussi le temps de rentrer.
+  for (const cls of ['optimist', 'fusion1', 'topaz1', 'j80']) for (const [k, from] of [[8, 98], [16.5, 98], [12, 270]]) {
+    // Seul sur un Topaz par bonne brise, le pilote dessale sans cesse : ce n'est pas la marée qu'on teste.
+    if (cls === 'topaz1' && k > 16) continue;
+    const { outing, race } = sail('ebb', cls, k, { from });
+    console.log('ebb', cls, k, from, outing.done ? 'ok' : 'ÉCHEC', Math.round(race.time), 'limite', Math.round(outing.limit));
+    assert.ok(outing.done, `ebb ${cls} ${k} nd`);
+  }
+  // Qui traîne trouve la plage à sec, une seule fois.
+  const late = sail('ebb', 'optimist', 12, { idle: true });
+  assert.ok(late.outing.failed && !late.outing.done);
+  assert.equal(late.events.filter((e) => e === 'outingFailed').length, 1);
+  const { shore } = late.race.course;
+  assert.ok(Math.abs(shore.depth(late.race.home.x, late.race.home.z) - CLASSES.optimist.draft) < 0.25, "l'arrivée manque d'eau à la limite");
+  // À basse mer de vive-eau, le J/80 peut encore valider les balises.
+  assert.ok(sail('beacons', 'j80', 12, { tide: -2.7 }).outing.done, 'tour à marée très basse');
+  assert.equal(incidents({ capsizes: 0, touches: 0 }), 'Sans incident');
+  assert.equal(incidents({ capsizes: 2, touches: 1 }), '2 dessalages, 1 contact');
+  console.log('balades ok');
+}

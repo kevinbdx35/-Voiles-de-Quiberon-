@@ -1,0 +1,11 @@
+Vrais enregistrements utilisés par `src/audio.js` pour la manœuvre de spi (tout le reste est synthétisé).
+
+Source : Joseph SARDIN, [BigSoundBank.com](https://bigsoundbank.com), licence CC0 (domaine public).
+
+| Fichier | Son d'origine | Usage |
+|---|---|---|
+| `flag-wind.mp3` | [Flag in the wind #2](https://bigsoundbank.com/s1633.html), de 44 à 63 s | toile qui bat |
+| `flag-4.mp3`, `flag-6.mp3` | [Flag #4](https://bigsoundbank.com/s1790.html), [Flag #6](https://bigsoundbank.com/s1792.html) | spi qui se gonfle |
+| `nylon.mp3` | [Synthetic coat rubbed](https://bigsoundbank.com/s1104.html) | spi qui sort du sac ou y rentre |
+| `rope-1.mp3` à `rope-3.mp3` | [Sliding rope #1](https://bigsoundbank.com/s1818.html), [#2](https://bigsoundbank.com/s1819.html), [#3](https://bigsoundbank.com/s1820.html) | drisse tirée à la main |
+| `winch.mp3` | [Manual winch #1](https://bigsoundbank.com/s0901.html) | écoute reprise au winch, J/80 |

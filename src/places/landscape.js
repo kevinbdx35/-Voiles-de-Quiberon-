@@ -1,0 +1,403 @@
+// Décor de Kerbourgnec : relief, bourg, école de voile, bateaux sur le sable et horizon de la baie.
+import * as THREE from 'three';
+import { Builder } from '../geometry.js';
+import { hazeMaterial } from '../haze.js';
+import { makeRng, lerp, smoothstep, clamp } from '../util.js';
+import { createSeamark } from '../seamarks.js';
+import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
+import { coast, elevation, shoreFor } from './kerbourgnec.js';
+
+const noise = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) * 0.5 + Math.sin(x * 0.053 - z * 0.041) * 0.3 + Math.sin(x * 0.13 + z * 0.17) * 0.2;
+
+const groundAt = elevation;
+
+/** Axe à pas serré entre a et b, qui s'élargit ensuite jusqu'aux bords. */
+function axis(lo, hi, a, b, step, max) {
+  const v = [];
+  for (let x = a; x <= b; x += step) v.push(x);
+  for (let x = b, s = step; x < hi;) { s = Math.min(max, s * 1.14); x += s; v.push(x); }
+  for (let x = a, s = step; x > lo;) { s = Math.min(max, s * 1.14); x -= s; v.unshift(x); }
+  return v;
+}
+
+function terrain(material) {
+  const xs = axis(BOX[0], BOX[1], -8, 96, 4, 14);
+  const zs = axis(BOX[2], BOX[3], -80, 80, 5, 18);
+  const nx = xs.length;
+  const pos = [];
+  const colors = [];
+  const c = new THREE.Color();
+  const wet = new THREE.Color('#a8946c');
+  const weed = new THREE.Color('#6f6f4c');
+  const dry = new THREE.Color('#eadcb6');
+  const rock = new THREE.Color('#88857b');
+  const grass = new THREE.Color('#7d9158');
+  const lawn = new THREE.Color('#5f7a45');
+  const path = new THREE.Color('#bdb5a3');
+  for (const z of zs) for (const x of xs) {
+    const h = elevation(x, z);
+    const { d, sand } = coast(x, z);
+    const n = noise(x * 2.3, z * 2.3);
+    pos.push(x, h + (h > 0.4 ? (1 - sand) * n * 0.5 : 0), z);
+    // Estran découvert à marée basse : sable gorgé d'eau et plaques d'algues.
+    c.copy(wet).lerp(weed, smoothstep(0.2, -0.8, h) * clamp(0.3 + noise(x * 3.1, z * 1.7) * 0.75, 0, 0.75)).lerp(dry, smoothstep(0.3, 1.5, h)).lerp(rock, (1 - sand) * 0.85);
+    for (let i = 0; d < 0 && i < REEFS.length; i += 3) c.lerp(rock, smoothstep(24, 14, Math.hypot(x - REEFS[i], z - REEFS[i + 1])));
+    c.lerp(path, smoothstep(5, 8, d) * sand);
+    c.lerp(grass, smoothstep(12, 17, d)).lerp(lawn, smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1));
+    colors.push(c.r, c.g, c.b);
+  }
+  const index = [];
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const k = j * nx + i;
+    const top = Math.max(pos[k * 3 + 1], pos[k * 3 + 4], pos[(k + nx) * 3 + 1], pos[(k + nx) * 3 + 4]);
+    if (top > -3.6) index.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, material);
+}
+
+/** Toit à deux pans, faîtage selon x, pour une emprise 1 x 1 et une hauteur 1. */
+function gable() {
+  const p = [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0], [0.5, 0, -0.5], [-0.5, 0, -0.5]];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3, 4, 5, 3, 4, 3, 2, 1, 4, 2, 5, 0, 3].flatMap((i) => p[i]), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function houses(b) {
+  const rng = makeRng(29);
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const roof = gable();
+  const pick = (list) => list[(rng() * list.length) | 0];
+  for (let i = 0; i < HOUSES.length; i += 6) {
+    const [x, z, L, W, a, church] = HOUSES.slice(i, i + 6);
+    const y = groundAt(x, z);
+    const rot = [0, -a, 0];
+    const u = [Math.cos(a), Math.sin(a)];
+    const v = [-u[1], u[0]];
+    const at = (p, q, h) => [x + u[0] * p + v[0] * q, y + h, z + u[1] * p + v[1] * q];
+    const area = L * W;
+    const wall = church ? 9 : area < 45 ? 2.5 : (rng() < 0.55 ? 3 : 5.4);
+    const rise = church ? 7 : clamp(W * 0.52, 1.4, 5);
+    const slate = church ? '#454c56' : pick(['#4b535e', '#535b65', '#444c57', '#5d646c']);
+    const white = church ? '#a9a294' : pick(['#f4f2ea', '#f7f6f1', '#ece8dc', '#f1eee4', '#b9b0a0']);
+    b.add(box, white, { pos: at(0, 0, wall / 2 - 1), rot, scale: [L, wall + 2, W] });
+    b.add(roof, slate, { pos: at(0, 0, wall), rot, scale: [L + 0.5, rise, W + 0.7] });
+    if (church) {
+      b.add(box, white, { pos: at(L / 2, 0, 9), rot, scale: [6, 20, 6] });
+      b.add(new THREE.ConeGeometry(4.2, 15, 4).rotateY(Math.PI / 4), slate, { pos: at(L / 2, 0, 26.5), rot });
+      continue;
+    }
+    if (area < 45) continue;
+    // Souches de cheminée aux pignons, à la bretonne.
+    for (const s of rng() < 0.6 ? [-1, 1] : [1]) b.add(box, '#a39a8a', { pos: at(s * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
+    if (Math.hypot(x - 40, z) > 420) continue;
+    const shutter = pick(['#2f6ea3', '#3f86a8', '#e9ebe8', '#55748a', '#8f3b34']);
+    const n = Math.max(1, Math.min(4, Math.floor(L / 3.6)));
+    for (const side of [-1, 1]) for (let f = 1.5; f < wall; f += 2.6) for (let k = 0; k < n; k++) {
+      const p = ((k + 0.5) / n - 0.5) * (L - 1);
+      b.add(box, shutter, { pos: at(p, side * (W / 2 + 0.02), f), rot, scale: [1.9, 1.25, 0.08] });
+      b.add(box, '#26323d', { pos: at(p, side * (W / 2 + 0.05), f), rot, scale: [1, 1.2, 0.08] });
+    }
+  }
+  // Jetée de Port d'Orange.
+  b.add(box, '#9b968a', { pos: [58, 0.6, -768], rot: [0, Math.atan2(107, 58), 0], scale: [124, 4.4, 5] });
+}
+
+// Façade est de l'école : milieu, direction et normale vers la mer.
+const FACADE = { x: 0.5, z: -1.5, a: Math.atan2(23, 3) };
+const front = (along, out) => [
+  FACADE.x + Math.cos(FACADE.a) * along + Math.sin(FACADE.a) * out,
+  FACADE.z + Math.sin(FACADE.a) * along - Math.cos(FACADE.a) * out,
+];
+
+/** Emprise réelle du bâtiment ; façades, enseigne et couleurs sont interprétées. */
+function school(b) {
+  const y = groundAt(-3, 0) - 0.1;
+  const plan = [[-1, -13], [-10, -12], [-10, -9], [-9, -9], [-7, 4], [-12, 5], [-12, 12], [2, 10]];
+  const shape = new THREE.Shape(plan.map(([x, z]) => new THREE.Vector2(x, z)));
+  b.add(new THREE.ExtrudeGeometry(shape, { depth: 4.6, bevelEnabled: false }).rotateX(Math.PI / 2), '#f6f5f0', { pos: [0, y + 3.6, 0] });
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const roof = gable();
+  const rot = [0, -FACADE.a, 0];
+  const put = (along, out, h, scale, color) => {
+    const [x, z] = front(along, out);
+    b.add(box, color, { pos: [x, y + h, z], rot, scale });
+  };
+  // Longue toiture d'ardoise qui descend bas au-dessus de la terrasse.
+  const [mx, mz] = front(0, -4.1);
+  b.add(roof, '#59636c', { pos: [mx, y + 2.95, mz], rot, scale: [24.8, 3.9, 12.6] });
+  b.add(roof, '#59636c', { pos: [-9, y + 3.35, 8.4], rot: [0, 0.1, 0], scale: [8, 2.4, 7.8] });
+  put(0, 2.18, 2.98, [24.8, 0.16, 0.1], '#f7f7f3');
+  // Grande baie ouverte du club-house, menuiseries blanches et bar au fond.
+  put(-5.6, 0.04, 1.35, [8.6, 2.5, 0.1], '#22282d');
+  put(-5.6, 0.1, 0.62, [5.2, 1.05, 0.1], '#8a5f3c');
+  put(-5.6, 0.14, 1.18, [5.4, 0.08, 0.14], '#d9c9a8');
+  put(-5.6, 0.12, 2.62, [9, 0.18, 0.16], '#ffffff');
+  for (const p of [-10, -7.9, -3.3, -1.2]) put(p, 0.12, 1.32, [0.16, 2.6, 0.16], '#ffffff');
+  put(1.6, 0.06, 1.15, [1.2, 2.3, 0.1], '#2468a2');
+  // Garage à voiles et fenêtres.
+  put(5, 0.06, 1.3, [3.4, 2.6, 0.1], '#e9ecea');
+  for (const h of [0.55, 1.1, 1.65, 2.2]) put(5, 0.12, h, [3.3, 0.04, 0.06], '#bcc4c6');
+  put(9.3, 0.05, 1.6, [2.3, 1.35, 0.1], '#ffffff');
+  put(9.3, 0.08, 1.6, [2.05, 1.12, 0.1], '#2b3a47');
+  // Terrasse carrelée, muret, puis cale jusqu'à la mer.
+  const [tx, tz] = front(0, 3.4);
+  b.add(box, '#a5604d', { pos: [tx, y - 0.42, tz], rot, scale: [27, 1, 6.8] });
+  put(-8, 6.7, 0.25, [11, 0.6, 0.3], '#d8d3c6');
+  put(8.6, 6.7, 0.25, [9.8, 0.6, 0.3], '#d8d3c6');
+  for (const [p, o] of [[-9, 3.6], [-6.4, 4.6], [-3.6, 3.7]]) {
+    put(p, o, 0.75, [1.3, 0.07, 0.8], '#f1efe8');
+    put(p, o, 0.38, [0.12, 0.75, 0.12], '#7b8288');
+    for (const q of [-0.95, 0.95]) put(p + q, o, 0.45, [0.42, 0.06, 0.42], '#2468a2');
+  }
+  // La cale épouse la plage, par dalles, et descend sous l'eau.
+  for (let x = 6; x < 84; x += 6) {
+    const [p, q] = [groundAt(x, 1) + 0.1, groundAt(x + 6, 1) + 0.1];
+    b.add(box, '#aaa497', { pos: [x + 3, (p + q) / 2 - 0.12, 1], rot: [0, 0, Math.atan2(q - p, 6)], scale: [6.1, 0.3, 5] });
+  }
+  // Mâts de pavillons.
+  [[-10.5, ['#1f4e9a', '#f6f7f4', '#d0382b']], [10.5, ['#17202a', '#f6f7f4', '#17202a']]].forEach(([p, stripes]) => {
+    const [x, z] = front(p, 5.6);
+    b.rod([x, y, z], [x, y + 8, z], 0.06, '#e8ebea', 0.035);
+    stripes.forEach((color, k) => b.add(box, color, { pos: [x - 0.35 - k * 0.55, y + 7.2, z + 0.05 * k], scale: [0.55, 1.1, 0.03] }));
+  });
+  return y;
+}
+
+function sign(y) {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f6f5f0';
+  g.fillRect(0, 0, 1024, 128);
+  g.fillStyle = '#1b527f';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '800 82px "Archivo Variable", Arial, sans-serif';
+  g.fillText('SRSP  ÉCOLE DE VOILE', 512, 70, 980);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.2), new THREE.MeshStandardMaterial({ map, roughness: 0.8 }));
+  const [x, z] = front(2, 2.3);
+  m.position.set(x, y + 3.72, z);
+  m.rotation.y = Math.PI - FACADE.a;
+  return m;
+}
+
+function beachedOptimist(b, x, z, turn, hull, rigged) {
+  const y = groundAt(x, z) + 0.22;
+  const m = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
+  const add = (g, color, pos, scale = 1, rot = [0, 0, 0]) => {
+    const local = new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
+      Array.isArray(scale) ? new THREE.Vector3(...scale) : new THREE.Vector3(scale, scale, scale));
+    b.add(g, color, { matrix: m.clone().multiply(local) });
+  };
+  const tub = new THREE.CylinderGeometry(0.707, 0.56, 1, 4).rotateY(Math.PI / 4);
+  add(tub, hull, [0, 0.18, 0], [1.13, 0.38, 2.3]);
+  add(tub, '#23282d', [0, 0.38, 0], [1.17, 0.04, 2.34]);
+  add(tub, '#dfe4e4', [0, 0.4, 0], [1.02, 0.02, 2.16]);
+  if (!rigged) return;
+  add(new THREE.CylinderGeometry(0.022, 0.022, 2.3, 6), '#c3cbd1', [0, 1.4, -0.72]);
+  const s = new THREE.BufferGeometry();
+  s.setAttribute('position', new THREE.Float32BufferAttribute([[0, 0.7, -0.7], [0.32, 0.78, 1.2], [0.42, 3.2, 0.48], [0, 0.7, -0.7], [0.42, 3.2, 0.48], [0, 2.4, -0.7]].flat(), 3));
+  s.computeVertexNormals();
+  add(s, '#f7f8f4', [0, 0, 0]);
+}
+
+function catamaran(b, x, z, sail) {
+  const y = groundAt(x, z) + 0.3;
+  for (const s of [-1, 1]) b.capsule([x - 1.9, y, z + s * 1.05], [x + 1.9, y + 0.16, z + s * 1.05], 0.2, '#f4f5f1');
+  b.add(new THREE.BoxGeometry(1.8, 0.05, 1.9), '#2a333c', { pos: [x - 0.4, y + 0.28, z] });
+  b.rod([x + 0.5, y + 0.3, z], [x + 0.35, y + 6.8, z], 0.045, '#c3cbd1');
+  if (!sail) return;
+  // Grand-voile bleue à tête rouge et foc rouge des catamarans du club.
+  const cloth = (points, color) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([dx, dy, dz]) => [x + dx, y + dy, z + dz]), 3));
+    g.computeVertexNormals();
+    b.add(g, color);
+  };
+  const [tack, clew, leech, luff, head] = [[0.45, 0.9, 0], [-1.7, 1, 0.35], [-0.95, 4.9, 0.25], [0.38, 4.6, 0], [0.35, 6.7, 0]];
+  cloth([tack, clew, leech, tack, leech, luff], '#1f66c4');
+  cloth([luff, leech, [-0.5, 6.5, 0.1], luff, [-0.5, 6.5, 0.1], head], '#e0442c');
+  cloth([[0.6, 0.8, 0], [1.8, 0.6, 0], [0.4, 5, 0]], '#c93a2c');
+}
+
+/** Bateaux et élèves sur le sable, remontés de `up` mètres quand la mer est haute. */
+function beachLife(b, up) {
+  const rng = makeRng(5);
+  const hulls = ['#f5b81c', '#eef0ec', '#1c5fa8', '#d3352b', '#eef0ec', '#1fa3a3', '#ee6a24', '#eef0ec', '#1f7a55'];
+  hulls.forEach((h, i) => beachedOptimist(b, 46 - up + (i % 2) * 3.4 + rng() * 0.6, -9 - i * 3.3, -Math.PI / 2 + (rng() - 0.5) * 0.24, h, i % 3 !== 2));
+  for (let i = 0; i < 6; i++) catamaran(b, 45 - up + rng() * 2, 11 + i * 4.4, i % 3 !== 1);
+  const jackets = ['#ee6a24', '#f5b81c', '#d3352b', '#1c5fa8'];
+  const skins = ['#e2b48f', '#c98f68', '#8d5a3c'];
+  for (let i = 0; i < 15; i++) {
+    const kid = i < 10;
+    const x = kid ? 54 - up + rng() * 9 : 20 - up * 0.4 + rng() * 30;
+    const z = kid ? -7 + rng() * 11 : -60 + rng() * 120;
+    const y = groundAt(x, z);
+    const k = kid ? 0.78 : 1;
+    b.capsule([x, y + 0.95 * k, z], [x, y + 1.35 * k, z], 0.17 * k, kid ? jackets[i % 4] : ['#3b5d7a', '#e9e6dc', '#a44a3f'][i % 3]);
+    for (const s of [-0.09, 0.09]) b.rod([x, y, z + s], [x, y + 0.85 * k, z + s * 0.8], 0.075 * k, '#24303b', 0.085 * k, 6);
+    b.add(new THREE.SphereGeometry(0.13, 8, 6), skins[i % 3], { pos: [x, y + 1.68 * k, z] });
+  }
+}
+
+function rocks(b) {
+  const rng = makeRng(17);
+  const stone = new THREE.DodecahedronGeometry(1, 0);
+  const tints = ['#8b877c', '#7a776e', '#989287', '#6c6a62'];
+  const put = (x, z, s) => b.add(stone, tints[(rng() * 4) | 0], { pos: [x, groundAt(x, z) + s * 0.12, z], rot: [rng() * 3, rng() * 3, rng() * 3], scale: [s * (0.8 + rng() * 0.7), s * 0.62, s] });
+  for (let i = 0; i < ROCKS.length; i += 2) {
+    const x = ROCKS[i];
+    const z = ROCKS[i + 1];
+    if (elevation(x, z) > -3.2) for (let k = 0; k < 4; k++) put(x + (rng() - 0.5) * 12, z + (rng() - 0.5) * 12, 0.9 + rng() * 2.2);
+  }
+  // Roches de la carte, au sommet mesuré : un pied et quelques blocs, découverts à marée basse.
+  for (let i = 0; i < REEFS.length; i += 3) {
+    b.add(new THREE.CylinderGeometry(0.7, 6.8, 4, 9), tints[(i / 3) % 4], { pos: [REEFS[i], REEFS[i + 2] / 100 - 2.05, REEFS[i + 1]] });
+  }
+  for (let i = 0; i < REEFS.length; i += 3) for (let k = 0; k < 7; k++) {
+    const s = 0.5 + rng() * 0.6;
+    b.add(stone, tints[k % 4], { pos: [REEFS[i] + (rng() - 0.5) * 2.4, REEFS[i + 2] / 100 - 0.45 + rng() * 0.15, REEFS[i + 1] + (rng() - 0.5) * 2.4], rot: [rng() * 3, rng() * 3, rng() * 3], scale: [s * 1.3, s * 0.5, s] });
+  }
+  // Pointe de Beg Rohu et criques rocheuses.
+  for (let i = 0; i < 1500; i++) {
+    const x = 300 + rng() * 420;
+    const z = 300 + rng() * 500;
+    const c = coast(x, z);
+    if (c.sand < 0.5 && c.d > -7 && c.d < 7) put(x, z, 1.4 + rng() * 3);
+  }
+}
+
+/** Pin maritime : tronc nu et houppier étalé, hauteur 2 pour une largeur de 2. */
+function pine() {
+  const b = new Builder();
+  const clump = new THREE.IcosahedronGeometry(1, 0);
+  b.rod([0, 0, 0], [0.12, 1.3, 0.05], 0.09, '#c9a98a', 0.05, 5);
+  for (const [x, y, z, w, h, t] of [[0, 1.5, 0, 0.8, 0.42, 1], [0.55, 1.3, 0.2, 0.55, 0.32, 0.86], [-0.5, 1.25, -0.25, 0.6, 0.34, 0.8], [0.05, 1.22, 0.55, 0.5, 0.3, 0.9], [0.1, 1.8, -0.1, 0.45, 0.26, 1.1]]) {
+    b.add(clump, new THREE.Color(t, t, t), { pos: [x, y, z], rot: [x * 2, y * 3, z], scale: [w, h, w] });
+  }
+  return b.build();
+}
+
+function trees(material) {
+  const n = TREES.length / 2;
+  const rng = makeRng(83);
+  const m = new THREE.InstancedMesh(pine(), material, n);
+  const o = new THREE.Object3D();
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = TREES[i * 2];
+    const z = TREES[i * 2 + 1];
+    const s = 3 + rng() * 2.6;
+    o.position.set(x, groundAt(x, z) - 0.3, z);
+    o.scale.set(s, s * (0.8 + rng() * 0.45), s);
+    o.rotation.y = rng() * 6;
+    o.updateMatrix();
+    m.setMatrixAt(i, o.matrix);
+    m.setColorAt(i, c.set('#3a5233').offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.06));
+  }
+  m.frustumCulled = false;
+  return m;
+}
+
+/** Côtes lointaines (Carnac, La Trinité, Quiberon) relevées sur la carte, distances resserrées. */
+function horizon(material) {
+  const pos = [];
+  const colors = [];
+  const index = [];
+  const rows = [[0, 0], [12, 0.1], [70, 0.55], [260, 1]];
+  const tint = ['#d9cba4', '#8d9a72', '#5e7550', '#4f6748'].map((h) => new THREE.Color(h));
+  HORIZON.forEach((r, k) => {
+    const a = (k * Math.PI) / 360;
+    const near = r > 1500 ? 1500 + (r - 1500) * 0.4 : r;
+    const tall = 20 + (near / 1500) * 14 + 9 * Math.sin(k * 0.31) + 6 * Math.sin(k * 0.83 + 1) + 4 * Math.sin(k * 1.9);
+    rows.forEach(([back, h], j) => {
+      const d = near + back;
+      pos.push(EYE[0] + Math.sin(a) * d, r ? h * tall - 0.5 + (j ? 1.5 : 0) : -5, EYE[1] - Math.cos(a) * d);
+      colors.push(tint[j].r, tint[j].g, tint[j].b);
+    });
+    const next = HORIZON[(k + 1) % HORIZON.length];
+    if (!r || !next || (Math.abs(next - r) > 0.3 * r && Math.min(r, next) < 1400)) return;
+    const q = ((k + 1) % HORIZON.length) * rows.length;
+    for (let j = 0; j < rows.length - 1; j++) {
+      const p = k * rows.length + j;
+      index.push(p, q + j, p + 1, q + j, q + j + 1, p + 1);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material);
+  m.frustumCulled = false;
+  return m;
+}
+
+/** Amers portés sur la carte : tours visibles de loin. */
+function landmarks(b) {
+  for (const [x, z, h] of LANDMARKS) {
+    const y = Math.max(elevation(x, z), 8) - 1;
+    b.add(new THREE.CylinderGeometry(2.6, 3.4, h * 0.7, 12), '#d9d4c6', { pos: [x, y + h * 0.35, z] });
+    b.add(new THREE.CylinderGeometry(3.4, 3, h * 0.12, 12), '#8f8a7c', { pos: [x, y + h * 0.76, z] });
+  }
+}
+
+function depthMap([cx, cz]) {
+  const [x0, z0, w, h, cell] = [-200, -1750, 1680, 3440, 8];
+  const nx = w / cell;
+  const nz = h / cell;
+  const data = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = clamp((3 - elevation(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell)) / 12, 0, 1) * 255;
+  const texture = new THREE.DataTexture(data, nx, nz, THREE.RedFormat);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return { texture, rect: [x0 - cx, z0 - cz, 1 / w, 1 / h] };
+}
+
+/** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
+export function createKerbourgnec(def, sky) {
+  const land = hazeMaterial(sky);
+  const solid = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide });
+  const town = new Builder();
+  houses(town);
+  rocks(town);
+  landmarks(town);
+  const club = new Builder();
+  const y = school(club);
+  const life = new THREE.Mesh(new THREE.BufferGeometry(), solid);
+  const detail = [new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), life, sign(y), trees(hazeMaterial(sky, { flatShading: true }))];
+  // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
+  const ground = new THREE.Group();
+  ground.add(terrain(land), ...detail);
+  const far = horizon(land);
+  for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
+  const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
+  let up = null;
+  const setTide = (level) => {
+    ground.position.y = -level;
+    for (const m of marks) if (m.userData.fixed) m.position.y = -level;
+    // Le bas de la colonie, à 63 m, reste au sec.
+    let dry = 63;
+    while (dry > 36 && elevation(dry, 0) < level + 0.35) dry -= 1;
+    if (up === 63 - dry) return;
+    up = 63 - dry;
+    const b = new Builder();
+    beachLife(b, up);
+    life.geometry.dispose();
+    life.geometry = b.build();
+  };
+  setTide(0);
+  return { objects: [ground, far, ...marks], detail, marks, setTide, shore: depthMap(def.center) };
+}
