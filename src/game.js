@@ -23,6 +23,7 @@ import { Opponent } from './ai/opponent.js';
 import { PROFILES } from './ai/strategy.js';
 import { avoid, steerTo } from './ai/navigation.js';
 import { Hud } from './ui/hud.js';
+import { fillScreen, leaveScreen } from './ui/fullscreen.js';
 import { EASE_KEY, LAMP_KEY, RIGHTING, SPI_KEY, TOUCH_ONLY } from './ui/dom.js';
 import { Menu } from './ui/menu.js';
 import { Results } from './ui/results.js';
@@ -92,7 +93,7 @@ export class Game {
       start: (mode, outing) => this.start(mode, outing),
       preview: (what) => this.preview(what),
       setting: (name, key) => this.setting(name, key),
-      resume: () => this.pause(false),
+      resume: () => { if (this.store.settings.fullscreen) fillScreen(); this.pause(false); },
       restart: () => this.start(this.mode, this.outing?.id),
       quit: () => this.toMenu(),
       click: () => { this.audio.unlock(); this.audio.play('click'); },
@@ -261,6 +262,7 @@ export class Game {
 
   /** @param outing balade à objectifs (clé d'OUTINGS), en navigation libre */
   start(mode = 'race', outing = null) {
+    if (this.store.settings.fullscreen) fillScreen();
     this.mode = mode;
     this.state = 'intro';
     this.outing = null;
@@ -522,6 +524,7 @@ export class Game {
   setting(name, key) {
     const s = this.store.settings;
     if (name === 'volume') this.audio.setVolume(key, s.volumes[key]);
+    if (name === 'fullscreen') (s.fullscreen ? fillScreen : leaveScreen)();
     if (name === 'quality') this.world.setQuality(s.quality);
     if (name === 'autoTrim') this.controls.auto = s.autoTrim;
     if (name === 'guide' && this.state === 'racing') this.showGuide();
