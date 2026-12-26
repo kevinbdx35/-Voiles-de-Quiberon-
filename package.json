@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/helm.mjs && node tests/gusts.mjs && node tests/weather.mjs && node tests/tide.mjs && node tests/conditions.mjs && node tests/outings.mjs && node tests/wake.mjs && node tests/night.mjs && node tests/spi.mjs && node tests/kite.mjs && node tests/topaz.mjs && node tests/birdyfish.mjs && node tests/j80.mjs && node tests/stability.mjs && node tests/simulate.mjs"
+    "test": "node tests/helm.mjs && node tests/gusts.mjs && node tests/weather.mjs && node tests/tide.mjs && node tests/conditions.mjs && node tests/sun.mjs && node tests/outings.mjs && node tests/wake.mjs && node tests/night.mjs && node tests/spi.mjs && node tests/kite.mjs && node tests/topaz.mjs && node tests/birdyfish.mjs && node tests/j80.mjs && node tests/stability.mjs && node tests/simulate.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

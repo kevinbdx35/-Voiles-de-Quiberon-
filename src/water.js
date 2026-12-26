@@ -189,6 +189,26 @@ export class Water {
           float wave = sin((r - age * 0.3) * 70.0) * smoothstep(0.09, 0.0, abs(r - age * 0.3)) * (1.0 - age);
           return o / r * wave;
         }
+        // Moutons : une crête par case, qui déferle, s'étire au vent en traînée puis se dissout.
+        // Renvoie la densité d'écume et l'usure de la dentelle.
+        vec2 whitecap(vec2 p, float chance) {
+          vec2 across = vec2(-uWindTo.y, uWindTo.x);
+          vec2 q = vec2(dot(p, across), dot(p, uWindTo) - uTime * 1.7);
+          vec2 size = vec2(8.0, 9.5);
+          vec2 id = floor(q / size);
+          float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+          float turn = uTime * (0.2 + 0.1 * h) + h * 11.0;
+          vec3 r = fract(sin(vec3(dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)), dot(id, vec2(97.3, 157.1))) + floor(turn) * vec3(1.7, 2.3, 3.1)) * 43758.5453);
+          if (r.x > chance) return vec2(0.0);
+          float life = fract(turn);
+          vec2 o = q - (id + 0.5) * size - (r.yz - 0.5) * vec2(2.6, 2.4);
+          float wide = 0.7 + 1.7 * r.y * r.z + 0.5 * life;
+          float u = o.x / wide;
+          o.y += u * u * 0.5 + sin(o.x * 2.3 + h * 9.0) * 0.16; // crête cintrée, irrégulière
+          float tail = 0.35 + 3.0 * life;
+          float body = o.y > 0.0 ? smoothstep(0.3, 0.0, o.y) : smoothstep(-tail, 0.0, o.y);
+          return vec2(body * smoothstep(1.0, 0.45, abs(u)) * smoothstep(0.0, 0.08, life) * pow(1.0 - life, 1.3), life);
+        }
         void main() {
           vec2 p = vWorld.xz;
           vec3 toEye = cameraPosition - vWorld;
@@ -204,7 +224,7 @@ export class Water {
           float ruffle = clamp(0.58 + uStrength * 0.7 + gust * 0.3, 0.2, 1.8);
           float nearDetail = 1.0 / (1.0 + dist * 0.022);
           vec4 d4 = texture2D(uDetail, p.yx * 0.47 + drift * 0.09);
-          vec2 rip = (d1.xy - 0.5) * 0.52 * nearDetail + (d2.xy - 0.5) * 0.5 * (0.35 + 0.65 * nearDetail) + (d3.xy - 0.5) * 0.3;
+          vec2 rip = (d1.xy - 0.5) * 0.4 * nearDetail + (d4.xy - 0.5) * 0.24 / (1.0 + dist * 0.06) + (d2.xy - 0.5) * 0.5 * (0.35 + 0.65 * nearDetail) + (d3.xy - 0.5) * 0.3;
           rip *= ruffle;
 
           vec4 wake = vec4(0.0);
@@ -216,8 +236,15 @@ export class Water {
           vec2 slope = waveGradient(p) * vFade + rip * (1.0 - wake.g * 0.35);
           if (uRain > 0.0 && dist < 34.0) slope += (rings(p * 2.6, uTime) + rings(p * 3.7 + 9.3, uTime + 0.4)) * 0.3 * (1.0 - smoothstep(12.0, 34.0, dist));
           vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
-          float NdV = max(dot(N, V), 0.0);
-          float fres = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
+          // Vue rasante : les pentes tournées vers l'arrière sont cachées par les vagues, seules les plus douces se voient.
+          vec2 seenSlope = slope * clamp(0.22 + V.y * 1.5, 0.0, 1.0);
+          N = normalize(vec3(-seenSlope.x, 1.0, -seenSlope.y));
+          float tip = dot(N, V);
+          float NdV = 0.5 * (tip + sqrt(tip * tip + 0.012)); // jamais nul, et sans palier : un palier ferait des aplats pâles
+          // Fresnel moyen d'une eau ridée (Bruneton) : reflet progressif, plus faible quand le vent la froisse.
+          float rough = clamp(0.13 + 0.11 * ruffle, 0.12, 0.34);
+          float level = pow(1.0 - max(V.y, 0.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
+          float fres = 0.02 + 0.98 * mix(pow(1.0 - NdV, 5.0), level, 0.55);
           // Au loin la houle non résolue empêche le miroir parfait.
           fres = min(fres, mix(0.78, 0.56, smoothstep(40.0, 600.0, dist)));
 
@@ -271,8 +298,13 @@ export class Water {
           float web = clamp(lace * 0.75 + lace2 * 0.55, 0.0, 1.0);
           float foam = smoothstep(1.0 - wake.r * 1.05, 1.42 - wake.r * 0.72, web + wake.r * 0.35);
           foam = max(foam * smoothstep(0.02, 0.12, wake.r), smoothstep(0.75, 1.0, wake.r) * 0.85);
-          float cap = smoothstep(0.62, 0.95, crest * 0.8 + d3.b * 0.4 + gust * 0.14 + uStrength * 0.36 - 0.34);
-          foam = max(foam, cap * smoothstep(0.35, 0.8, web) * smoothstep(0.25, 0.6, uStrength) * vFade);
+          // Premiers moutons vers 10 noeuds, plus nombreux dans les risées. Au loin, la mer blanchit à peine.
+          float chance = clamp((uStrength - 0.24) * 0.42 + gust * 0.16 * smoothstep(0.2, 0.5, uStrength), 0.0, 0.5);
+          if (chance > 0.0 && dist < 420.0) {
+            vec2 cap = whitecap(p, chance);
+            float torn = smoothstep(0.22 + cap.y * 0.45, 0.62 + cap.y * 0.4, web + cap.x * 0.3);
+            foam = max(foam, cap.x * torn * (1.0 - smoothstep(140.0, 420.0, dist)));
+          }
           if (off < 1.0) {
             // Vaguelettes qui viennent mourir sur le sable.
             // En mètres depuis la laisse : l'estran presque plat de basse mer garderait sinon une nappe d'écume démesurée.

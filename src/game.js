@@ -5,6 +5,7 @@ import { FreeSail, freeWaters } from './free.js';
 import { COURSES, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
 import { LiveWeather, conditionsToast, weatherToast } from './weather.js';
 import { lowestSoon, realCourse } from './conditions.js';
+import { daySun, isDark } from './sun.js';
 import { Showers } from './showers.js';
 import { tideShort } from './tide.js';
 import { Wind } from './wind.js';
@@ -171,14 +172,23 @@ export class Game {
 
   /** La nuit ne vaut qu'en navigation libre et en balade, avec le J/80 : lui seul porte des feux de route. */
   get isNight() {
-    return this.state !== 'menu' && this.mode === 'free' && this.store.selection.time === 'night' && this.store.boat.type === 'j80';
+    return this.state !== 'menu' && this.mode === 'free' && this.dark && this.store.boat.type === 'j80';
+  }
+
+  /** Nuit choisie, ou nuit réelle. Fixé au départ : la nuit ne tombe pas d'un coup en pleine sortie. */
+  readClock() {
+    const { time } = this.store.selection;
+    this.dark = time === 'night' || (time === 'now' && isDark());
   }
 
   setSky(def, weather) {
     this.showers.set(weather);
-    const key = `${weather ? `${weather.time}/${weather.dir}/${weather.cloud}/${weather.sky}/${weather.visibility}` : ''}${this.isNight ? '/nuit' : ''}`;
+    this.skyCheck = this.time;
+    this.skyWeather = weather;
+    const sun = this.state !== 'menu' && this.store.selection.time === 'now' ? daySun() : null;
+    const key = `${weather ? `${weather.time}/${weather.dir}/${weather.cloud}/${weather.sky}/${weather.visibility}` : ''}${this.isNight ? '/nuit' : sun ? `/${Math.round(sun.elevation * 2)}/${Math.round(sun.azimuth / 2)}` : ''}`;
     if (key === this.skyKey) return;
-    this.world.applySky(def, weather, this.isNight);
+    this.world.applySky(def, weather, this.isNight, sun);
     this.skyKey = key;
   }
 
@@ -275,6 +285,7 @@ export class Game {
     const free = mode === 'free';
     const { difficulty, autoTrim } = this.store.settings;
     const real = this.weather.data;
+    this.readClock();
     this.setCourse(course, wind, free, real);
     this.clearBoats();
     this.controls.release();
@@ -666,6 +677,8 @@ export class Game {
     const step = live ? dt : 0;
     // Une longue sortie suit l'évolution de la vraie météo.
     if (this.state === 'racing' && this.time - this.liveCheck > 660) this.refresh();
+    // Le soleil avance pendant la sortie.
+    if (this.state === 'racing' && this.time - this.skyCheck > 90) this.setSky(this.course.def, this.skyWeather);
     if (this.tide && this.state === 'racing' && this.time - this.tideCheck > (this.outing?.tide ? 0.4 : 20)) {
       this.setTide(this.tide, true);
       this.race.setTide?.();
@@ -791,7 +804,7 @@ export class Game {
     const away = this.setBack > 30 ? ' Mer basse, départ au large.' : '';
     if (this.outing) this.hud.toast(`Cap sur : ${this.outing.step.name}. ${this.outing.hint}`, 'info', 6, 1);
     else if (this.isLive && this.liveOn) this.hud.toast(weatherToast(this.liveOn) + away, 'info', 6, 1);
-    else if (this.store.selection.time === 'night' && !this.isNight) this.hud.toast('De nuit, seul le J/80 a des feux : vous partez de jour', 'info', 5, 1);
+    else if (this.dark && !this.isNight) this.hud.toast(this.store.selection.time === 'now' ? 'Il fait nuit, et seul le J/80 a des feux : vous partez au crépuscule' : 'De nuit, seul le J/80 a des feux : vous partez de jour', 'info', 5, 1);
     else this.hud.toast(`Naviguez où vous voulez.${away}`, 'info', 4, 1);
   }
 

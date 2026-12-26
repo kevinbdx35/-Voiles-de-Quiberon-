@@ -7,7 +7,7 @@ const VERSION = 2;
 
 const DEFAULTS = {
   settings: { quality: 'medium', difficulty: 'normal', guide: true, gusts: true, autoTrim: true, fullscreen: true, helm: 'slider', volumes: { master: 0.7, ambient: 0.6, effects: 0.8 } },
-  selection: { course: 'kerbourgnec', wind: 'medium', mode: 'race', time: 'day' },
+  selection: { course: 'kerbourgnec', wind: 'medium', mode: 'race', time: 'now' },
   boat: DEFAULT_BOAT,
   best: {},
   log: [], // carnet de bord, de la plus récente sortie à la plus ancienne

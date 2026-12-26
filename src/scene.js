@@ -93,8 +93,9 @@ export class World {
   }
 
   /** Ciel, lumière et couleur de l'eau, d'après le parcours ou la météo réelle. */
-  applySky(def, weather = null, night = false) {
-    this.sky.apply(def, weather, night);
+  /** @param sun position réelle {azimuth, elevation}, ou null pour la lumière du parcours */
+  applySky(def, weather = null, night = false, sun = null) {
+    this.sky.apply(def, weather, night, sun);
     this.glow = this.sky.preset.glow ?? 1;
     this.night.group.visible = night;
     this.gulls.mesh.visible = !night;
@@ -150,6 +151,7 @@ export class World {
       this.seamarks = place.marks;
       this.groundTide = place.setTide;
       this.gulls.setPerches(place.perches);
+      this.folk = place.folk;
     } else {
       const coast = createCoast(def, this.sky, seed);
       this.land.add(...coast);
@@ -158,6 +160,7 @@ export class World {
       this.seamarks = [];
       this.groundTide = null;
       this.gulls.setPerches([]);
+      this.folk = null;
     }
   }
 
@@ -259,6 +262,10 @@ export class World {
     this.sun.position.copy(this.sky.sunDir).multiplyScalar(40).add(this.sun.target.position);
     this.spray.update(dt);
     this.gulls.update(dt, focus, wind, this.waves.time);
+    if (this.folk) {
+      this.folk.mesh.visible = !this.night.group.visible; // la nuit, la plage est déserte
+      this.folk.update(dt, wind);
+    }
     for (const s of this.spectators) s.userData.update?.(this.waves, dt);
     for (const m of this.seamarks) m.userData.update?.(this.waves, dt);
     r.info.reset();

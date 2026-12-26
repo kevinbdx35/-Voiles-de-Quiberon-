@@ -20,6 +20,24 @@ const PRESETS = {
   },
 };
 
+const EVENING = {
+  zenith: '#27487c', mid: '#8a8fa8', horizon: '#f2b27c', sun: '#ff9f58',
+  sunPower: 2.3, ambient: 0.62, deep: '#08263a', scatter: '#175a66',
+};
+
+/** Lumière selon la hauteur réelle du soleil : dorée quand il descend, orangée au ras de l'eau. */
+function lowSun(p, elevation) {
+  const blend = (from, to, k) => {
+    const out = { ...from };
+    for (const key of Object.keys(EVENING)) {
+      out[key] = typeof from[key] === 'number' ? from[key] + (to[key] - from[key]) * k : `#${new THREE.Color(from[key]).lerp(new THREE.Color(to[key]), k).getHexString()}`;
+    }
+    return out;
+  };
+  const ease = (a, b) => { const t = Math.min(1, Math.max(0, (a - elevation) / (a - b))); return t * t * (3 - 2 * t); };
+  return blend(blend(p, PRESETS.golden, ease(24, 9) * 0.8), EVENING, ease(11, 3.5));
+}
+
 /** Ciel d'un parcours, voilé selon la couverture nuageuse réelle. */
 function overcast(p, { cloud, gray }) {
   const mix = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
@@ -159,8 +177,10 @@ export class Sky {
   }
 
   /** @param weather conditions réelles {cloud 0..100, gray 0..1, dir}, ou null pour le ciel du parcours */
-  apply(course, weather = null, night = false) {
-    let p = weather ? overcast(PRESETS[course.sky] || PRESETS.day, weather) : PRESETS[course.sky] || PRESETS.day;
+  apply(course, weather = null, night = false, sun = null) {
+    let p = PRESETS[course.sky] || PRESETS.day;
+    if (sun && !night) p = lowSun(p, sun.elevation);
+    if (weather) p = overcast(p, weather);
     if (night) p = moonlit(p, weather?.gray ?? 0);
     this.preset = p;
     const u = this.uniforms;
@@ -174,8 +194,8 @@ export class Sky {
     u.uCloudShade.value = 0.36 * (1 - (weather?.gray ?? 0)) * (night ? 0.4 : 1);
     this.visibility = weather?.visibility ?? CLEAR;
     this.setRain(0);
-    const az = (course.windFrom + course.sun.azimuth) * DEG;
-    const el = (night ? 27 : course.sun.elevation) * DEG;
+    const az = (sun && !night ? sun.azimuth : course.windFrom + course.sun.azimuth) * DEG;
+    const el = (night ? 27 : sun?.elevation ?? course.sun.elevation) * DEG;
     this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.driftDir = ((weather?.dir ?? course.windFrom) + 180) * DEG;
   }

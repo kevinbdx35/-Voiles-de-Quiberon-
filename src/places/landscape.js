@@ -4,6 +4,7 @@ import { Builder } from '../geometry.js';
 import { hazeMaterial } from '../haze.js';
 import { makeRng, lerp, smoothstep, clamp } from '../util.js';
 import { createSeamark } from '../seamarks.js';
+import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
 import { coast, elevation, shoreFor } from './kerbourgnec.js';
 
@@ -183,13 +184,14 @@ function school(b) {
     const [p, q] = [groundAt(x, 1) + 0.1, groundAt(x + 6, 1) + 0.1];
     b.add(box, '#aaa497', { pos: [x + 3, (p + q) / 2 - 0.12, 1], rot: [0, 0, Math.atan2(q - p, 6)], scale: [6.1, 0.3, 5] });
   }
-  // Mâts de pavillons.
+  // Mâts de pavillons ; le tissu flotte dans beach.js.
+  const poles = [];
   [[-10.5, ['#1f4e9a', '#f6f7f4', '#d0382b']], [10.5, ['#17202a', '#f6f7f4', '#17202a']]].forEach(([p, stripes]) => {
     const [x, z] = front(p, 5.6);
     b.rod([x, y, z], [x, y + 8, z], 0.06, '#e8ebea', 0.035);
-    stripes.forEach((color, k) => b.add(box, color, { pos: [x - 0.35 - k * 0.55, y + 7.2, z + 0.05 * k], scale: [0.55, 1.1, 0.03] }));
+    poles.push({ x, y: y + 7.3, z, stripes });
   });
-  return y;
+  return { y, poles };
 }
 
 function sign(y) {
@@ -253,24 +255,12 @@ function catamaran(b, x, z, sail) {
   cloth([[0.6, 0.8, 0], [1.8, 0.6, 0], [0.4, 5, 0]], '#c93a2c');
 }
 
-/** Bateaux et élèves sur le sable, remontés de `up` mètres quand la mer est haute. */
+/** Bateaux de l'école sur le sable, remontés de `up` mètres quand la mer est haute. */
 function beachLife(b, up) {
   const rng = makeRng(5);
   const hulls = ['#f5b81c', '#eef0ec', '#1c5fa8', '#d3352b', '#eef0ec', '#1fa3a3', '#ee6a24', '#eef0ec', '#1f7a55'];
   hulls.forEach((h, i) => beachedOptimist(b, 46 - up + (i % 2) * 3.4 + rng() * 0.6, -9 - i * 3.3, -Math.PI / 2 + (rng() - 0.5) * 0.24, h, i % 3 !== 2));
   for (let i = 0; i < 6; i++) catamaran(b, 45 - up + rng() * 2, 11 + i * 4.4, i % 3 !== 1);
-  const jackets = ['#ee6a24', '#f5b81c', '#d3352b', '#1c5fa8'];
-  const skins = ['#e2b48f', '#c98f68', '#8d5a3c'];
-  for (let i = 0; i < 15; i++) {
-    const kid = i < 10;
-    const x = kid ? 54 - up + rng() * 9 : 20 - up * 0.4 + rng() * 30;
-    const z = kid ? -7 + rng() * 11 : -60 + rng() * 120;
-    const y = groundAt(x, z);
-    const k = kid ? 0.78 : 1;
-    b.capsule([x, y + 0.95 * k, z], [x, y + 1.35 * k, z], 0.17 * k, kid ? jackets[i % 4] : ['#3b5d7a', '#e9e6dc', '#a44a3f'][i % 3]);
-    for (const s of [-0.09, 0.09]) b.rod([x, y, z + s], [x, y + 0.85 * k, z + s * 0.8], 0.075 * k, '#24303b', 0.085 * k, 6);
-    b.add(new THREE.SphereGeometry(0.13, 8, 6), skins[i % 3], { pos: [x, y + 1.68 * k, z] });
-  }
 }
 
 /** Bloc de granit : arêtes cassées, jamais deux fois la même forme. */
@@ -429,9 +419,10 @@ export function createKerbourgnec(def, sky) {
   const perches = rocks(reef).map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
   landmarks(town);
   const club = new Builder();
-  const y = school(club);
+  const { y, poles } = school(club);
+  const folk = new BeachLife(sky, poles);
   const life = new THREE.Mesh(new THREE.BufferGeometry(), solid);
-  const detail = [new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [folk.group, new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
   ground.add(terrain(shoreline), ...detail);
@@ -439,12 +430,14 @@ export function createKerbourgnec(def, sky) {
   for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
   let up = null;
+  let pathLevel = Infinity;
   const setTide = (level) => {
     ground.position.y = -level;
     for (const m of marks) if (m.userData.fixed) m.position.y = -level;
     // Le bas de la colonie, à 63 m, reste au sec.
     let dry = 63;
     while (dry > 36 && elevation(dry, 0) < level + 0.35) dry -= 1;
+    if (Math.abs(level - pathLevel) > 0.12) { folk.setTide(level, 63 - dry); pathLevel = level; }
     if (up === 63 - dry) return;
     up = 63 - dry;
     const b = new Builder();
@@ -453,5 +446,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks], detail, marks, perches, setTide, shore: depthMap(def.center) };
+  return { objects: [ground, far, ...marks], detail, marks, perches, folk, setTide, shore: depthMap(def.center) };
 }

@@ -2,6 +2,7 @@ import { el, escapeHtml, TOUCH_ONLY } from './dom.js';
 import { drawCoursePreview, drawOutingPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
 import { conditionsText, weatherDetail } from '../weather.js';
+import { isDark } from '../sun.js';
 import { canFill, needsIcon } from './fullscreen.js';
 import { COURSES, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
 import { SKINS } from '../sailor.js';
@@ -127,7 +128,7 @@ export class Menu {
           <div class="field"><span class="label">Vent</span>${segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, sel.wind)}
             <p class="note" data-live role="status"></p></div>
           <div class="field"><span class="label">Mode</span>${segmented('mode', { race: 'Course', trial: 'Contre-la-montre', free: 'Navigation libre' }, sel.mode)}</div>
-          <div class="field"><span class="label">Moment</span>${segmented('time', { day: 'Jour', night: 'Nuit' }, sel.time)}
+          <div class="field"><span class="label">Moment</span>${segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, sel.time)}
             <p class="note" data-night hidden></p></div>
         </div>
         <div class="row sticky">
@@ -145,11 +146,14 @@ export class Menu {
 
   showNight() {
     const { time, mode } = this.store.selection;
-    const boat = this.store.boat.type === 'j80' ? '' : "De nuit, il faut des feux : seul le J/80 en a. Avec votre bateau, vous partirez de jour.";
-    for (const [name, text] of [['courses', mode === 'free' ? boat : "La nuit ne vaut qu'en navigation libre. Ici, vous partirez de jour."], ['outings', boat]]) {
+    const dark = time === 'night' || (time === 'now' && isDark());
+    const light = time === 'now' ? 'au crépuscule' : 'de jour';
+    const lead = time === 'now' ? 'Il fait nuit à Quiberon. ' : '';
+    const boat = this.store.boat.type === 'j80' ? '' : `${lead}De nuit, il faut des feux : seul le J/80 en a. Avec votre bateau, vous partirez ${light}.`;
+    for (const [name, text] of [['courses', mode === 'free' ? boat : `${lead}La nuit ne vaut qu'en navigation libre. Ici, vous partirez ${light}.`], ['outings', boat]]) {
       const note = this.screens[name].querySelector('[data-night]');
       note.textContent = text;
-      note.hidden = time !== 'night' || !text;
+      note.hidden = !dark || !text;
     }
   }
 
@@ -199,7 +203,7 @@ export class Menu {
         </div>
         <div class="fields two">
           <div class="field"><span class="label">Vent</span>${segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, sel.wind)}</div>
-          <div class="field"><span class="label">Moment</span>${segmented('time', { day: 'Jour', night: 'Nuit' }, sel.time)}
+          <div class="field"><span class="label">Moment</span>${segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, sel.time)}
             <p class="note" data-night hidden></p></div>
           <div class="field"><span class="label">Bateau</span><p class="value" data-boat></p></div>
         </div>

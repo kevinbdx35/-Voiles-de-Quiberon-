@@ -98,10 +98,12 @@ export function createWaterTexture(size = 256) {
   return dataTexture(size, (i, d, o) => {
     const x = i % size;
     const y = (i / size) | 0;
-    const dx = (at(x + 1, y) - at(x - 1, y)) * 5.5;
-    const dy = (at(x, y + 1) - at(x, y - 1)) * 5.5;
-    d[o] = 128 + Math.max(-1, Math.min(1, dx)) * 127;
-    d[o + 1] = 128 + Math.max(-1, Math.min(1, dy)) * 127;
+    const dx = (at(x + 1, y) - at(x - 1, y)) * 5;
+    const dy = (at(x, y + 1) - at(x, y - 1)) * 5;
+    // Pente adoucie sans jamais l'écrêter : un plafond ferait des plaques planes, pâles sur l'eau.
+    const soft = 1 / Math.sqrt(1 + dx * dx + dy * dy);
+    d[o] = 128 + dx * soft * 127;
+    d[o + 1] = 128 + dy * soft * 127;
     d[o + 2] = h[i] * 255;
     const lace = Math.max(0, 1 - foamA[i] * 3.2) * 0.65 + Math.max(0, 1 - foamB[i] * 3) * 0.5;
     d[o + 3] = Math.min(1, lace) * 255;

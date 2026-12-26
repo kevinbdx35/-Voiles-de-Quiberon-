@@ -51,9 +51,11 @@ Trois sorties à objectifs partent devant l'école de Kerbourgnec, avec le batea
 
 Les deux dernières ont leur propre marée, accélérée : la descente se joue en quelques minutes, puis la mer reste étale. Chaque balade terminée ou perdue est notée au carnet (200 dernières), dans le navigateur, avec un record par bateau. Une balade abandonnée n'est pas notée.
 
-## Nuit
+## Heure et nuit
 
-Le réglage « Moment » propose une nuit de pleine lune, en navigation libre et en balade, avec le J/80 seulement : c'est le seul des quatre bateaux à porter des feux de route (feu rouge et vert à l'avant, visible sur 112,5° de chaque bord, et feu blanc à l'arrière, visible sur 135°). Leur emplacement suit le [cahier des charges de construction du J/80](https://www.rzvnaarden.nl/bestanden/j80standardbuildingspecifications.pdf), point 39 : feu avant fixé sur le pont, feu arrière sur le balcon arrière. Le document ne donne pas de cotes : la position au centimètre est interprétée. Les feux de La Teignouse, de Port-Haliguen, de Sud Banc Quiberon, de Basse Nouvelle et de NE Teignouse suivent les rythmes, couleurs, secteurs et portées relevés dans OpenSeaMap (`src/places/lights.data.js`). Les bouées dont la portée n'est pas renseignée reçoivent 4,5 milles. La durée de chaque éclat est interprétée, comme les fenêtres du village et les lumières lointaines. **Les balises proches n'ont pas de feu dans la réalité** : la touche L allume une lampe qui fait briller leur bande réfléchissante (supposée). **Ne pas utiliser pour naviguer.**
+« Heure réelle » place le soleil là où il est vraiment à Quiberon, dans tous les modes (`src/sun.js`, calcul d'almanach, sans réseau), avec une lumière dorée puis orangée quand il descend. S'il fait nuit, seul le J/80 part de nuit, en navigation libre ou en balade ; les autres sorties gardent la lumière du crépuscule.
+
+Le réglage « Moment » propose aussi une nuit de pleine lune, en navigation libre et en balade, avec le J/80 seulement : c'est le seul des quatre bateaux à porter des feux de route (feu rouge et vert à l'avant, visible sur 112,5° de chaque bord, et feu blanc à l'arrière, visible sur 135°). Leur emplacement suit le [cahier des charges de construction du J/80](https://www.rzvnaarden.nl/bestanden/j80standardbuildingspecifications.pdf), point 39 : feu avant fixé sur le pont, feu arrière sur le balcon arrière. Le document ne donne pas de cotes : la position au centimètre est interprétée. Les feux de La Teignouse, de Port-Haliguen, de Sud Banc Quiberon, de Basse Nouvelle et de NE Teignouse suivent les rythmes, couleurs, secteurs et portées relevés dans OpenSeaMap (`src/places/lights.data.js`). Les bouées dont la portée n'est pas renseignée reçoivent 4,5 milles. La durée de chaque éclat est interprétée, comme les fenêtres du village et les lumières lointaines. **Les balises proches n'ont pas de feu dans la réalité** : la touche L allume une lampe qui fait briller leur bande réfléchissante (supposée). **Ne pas utiliser pour naviguer.**
 
 ## Sillages
 
@@ -133,7 +135,7 @@ La force du vent reste au choix. Le quatrième choix, « Météo réelle », pre
 
 - Source : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, sans clé, usage non commercial). Ce sont des modèles de prévision, pas des mesures de capteurs.
 - Le navigateur du joueur contacte Open-Meteo directement, à l'ouverture du jeu puis au plus toutes les dix minutes, au moment d'un départ ou d'une longue sortie. Seule la position fixe du plan d'eau est transmise.
-- Vent borné entre 4 nœuds et des rafales d'environ 24 nœuds ; le jeu l'indique. Il fait toujours jour, et la pluie n'est rendue que par un ciel gris.
+- Vent borné entre 4 nœuds et des rafales d'environ 24 nœuds ; le jeu l'indique. La pluie n'est rendue que par un ciel gris.
 - Vagues : la hauteur annoncée vaut pour le large, le clapot du jeu en est déduit selon que le vent vient de terre ou du large.
 - Marée : hauteurs horaires d'Open-Meteo (modèle à 8 km), recalées sur leur moyenne de deux semaines. Heures et hauteurs approchées ; elles ne remplacent pas l'annuaire du SHOM. La plage, les roches, les fonds et la carte suivent le niveau en temps réel, et le départ recule vers le large à marée basse. Les courants de marée ne sont pas simulés.
 - Hors connexion : vent habituel du parcours, à mi-marée ; « Météo réelle » devient « Jolie brise ».
