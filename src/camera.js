@@ -64,7 +64,7 @@ export class CameraRig {
     if (id === 'chase') {
       // Sur écran vertical, reculer pour garder toute la voile dans le cadre.
       const portrait = clamp(1.25 / this.camera.aspect, 1, 1.75);
-      const k = boat.model.scale;
+      const k = boat.model.chase ?? boat.model.scale;
       const d = 6.6 * this.zoom * portrait * (1 + (k - 1) * 0.75);
       const h = (2.75 * (1 + (k - 1) * 0.4) + this.tilt * 6) * lerp(1, this.zoom, 0.7) * lerp(1, portrait, 0.6);
       // Léger décalage au vent : la voile ne cache pas la route.

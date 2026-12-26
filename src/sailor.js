@@ -4,10 +4,31 @@ import { Builder, stretchBetween } from './geometry.js';
 import { damp, clamp } from './util.js';
 
 export const SKINS = ['#f3cdb0', '#d9a27c', '#a86f4c', '#6b4430'];
-const SUIT = '#1d2a36';
-const ACCENT = '#3a4b5a';
+export const SUIT = '#1d2a36';
+export const ACCENT = '#3a4b5a';
 
-function torsoGeometry(jacket) {
+/** L'équipier se distingue du barreur par son gilet et son couvre-chef. */
+export const mateLook = (helm) => ({
+  skin: (Number(helm.skin) + 1) % 3,
+  headgear: helm.headgear === 'hair' ? 'cap' : 'hair',
+  jacket: helm.jacket === '#1c5fa8' ? '#d3352b' : '#1c5fa8',
+});
+
+export const ARM = 0.235; // bras et avant-bras (m, modèle enfant)
+const DIR = new THREE.Vector3();
+
+/** Bras ou jambe en deux segments : place le coude (ou le genou) et la main (ou le pied) au plus près de sa cible. */
+export function bendLimb(root, target, L1, L2, bend, joint, end) {
+  DIR.subVectors(target, root);
+  const d = Math.min(DIR.length(), L1 + L2 - 0.004);
+  DIR.normalize();
+  const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  bend.addScaledVector(DIR, -DIR.dot(bend)).normalize();
+  joint.copy(root).addScaledVector(DIR, L1 * cosA).addScaledVector(bend, L1 * Math.sqrt(1 - cosA * cosA));
+  end.copy(root).addScaledVector(DIR, d);
+}
+
+export function torsoGeometry(jacket) {
   const b = new Builder();
   // Buste, puis gilet matelassé en trois boudins.
   b.add(new THREE.CapsuleGeometry(0.095, 0.2, 3, 10), SUIT, { pos: [0, 0.18, 0], scale: [1.18, 1, 0.8] });
@@ -21,7 +42,7 @@ function torsoGeometry(jacket) {
   return b.build();
 }
 
-function headGeometry(skin, headgear) {
+export function headGeometry(skin, headgear) {
   const b = new Builder();
   const hair = ['#5a3b22', '#2b1d14', '#1a1411', '#120e0c'][SKINS.indexOf(skin)] || '#3a281a';
   b.add(new THREE.CylinderGeometry(0.04, 0.045, 0.07, 10), skin, { pos: [0, 0.02, 0] });
@@ -150,7 +171,7 @@ export class Sailor {
     });
     this.side = 1;
     this.lean = 0;
-    this.v = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+    this.v = [0, 1, 2, 3].map(() => new THREE.Vector3());
   }
 
   /**
@@ -189,22 +210,12 @@ export class Sailor {
     this.torso.updateMatrix();
 
     // Face au cockpit, la main arrière tient la barre, l'autre l'écoute.
-    const [shoulder, elbow, dir, bend, target] = this.v;
+    const [shoulder, elbow, bend, target] = this.v;
     for (const arm of this.arms) {
       const aft = arm.side * p < 0;
       const hand = target.copy(aft ? tiller : sheet).divideScalar(this.size);
       shoulder.set(arm.side * 0.135, 0.315, 0).applyMatrix4(this.torso.matrix).applyMatrix4(this.body.matrix);
-      dir.subVectors(hand, shoulder);
-      const reach = dir.length();
-      const L1 = 0.235;
-      const L2 = 0.235;
-      const d = Math.min(reach, L1 + L2 - 0.004);
-      dir.normalize();
-      const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
-      const h = L1 * Math.sqrt(1 - cosA * cosA);
-      bend.set(0, -1, 0.35 * (aft ? 1 : -1)).addScaledVector(dir, -dir.dot(bend)).normalize();
-      elbow.copy(shoulder).addScaledVector(dir, L1 * cosA).addScaledVector(bend, h);
-      arm.hand.position.copy(shoulder).addScaledVector(dir, d);
+      bendLimb(shoulder, hand, ARM, ARM, bend.set(0, -1, 0.35 * (aft ? 1 : -1)), elbow, arm.hand.position);
       stretchBetween(arm.upper, shoulder, elbow);
       stretchBetween(arm.lower, elbow, arm.hand.position);
     }

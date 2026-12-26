@@ -7,7 +7,7 @@ import { Simulation } from '../src/simulation.js';
 import { Wind } from '../src/wind.js';
 import { CLASSES } from '../src/classes.js';
 import { createRacer } from '../src/race.js';
-import { createBoatState, startRighting } from '../src/physics.js';
+import { CRUISE, createBoatState, startRighting } from '../src/physics.js';
 import { headingTowards, steerTo } from '../src/ai/navigation.js';
 
 export function sail(id, cls, knots, { tide = 0, idle = false, max = 3600, from = 98 } = {}) {
@@ -38,8 +38,10 @@ export function sail(id, cls, knots, { tide = 0, idle = false, max = 3600, from 
       if (outing.step.name.startsWith('Large de')) goal = outing.goal;
       if (outing.step.name === 'Pierres Noires') goal = { x: outing.goal.x, z: outing.goal.z - 40 };
     }
-    s.rudderInput = idle ? 0 : steerTo(s, headingTowards(s, goal, nav, { closeAngle: 0.8 }), 2.2);
+    s.rudderInput = idle ? 0 : steerTo(s, CLASSES[cls].paddle ? Math.atan2(goal.x - s.x, s.z - goal.z) : headingTowards(s, goal, nav, { closeAngle: 0.8 }), 2.2);
     s.sheetTarget = idle ? 1.4 : s.optimal;
+    // Par vent fort, il force tant qu'il a du souffle, puis récupère.
+    if (CLASSES[cls].paddle && knots > 14) s.paceWant = s.paceWant === 1 ? (s.breath < 0.15 ? CRUISE : 1) : s.breath > 0.5 ? 1 : CRUISE;
   } };
   const sim = new Simulation({ wind, race, pilots: [pilot] });
   race.start();
@@ -51,7 +53,7 @@ export function sail(id, cls, knots, { tide = 0, idle = false, max = 3600, from 
 }
 
 if (process.argv[1].endsWith('outings.mjs')) {
-  for (const id of Object.keys(OUTINGS)) for (const cls of ['optimist', 'fusion', 'topaz', 'j80']) {
+  for (const id of Object.keys(OUTINGS)) for (const cls of ['optimist', 'fusion', 'topaz', 'j80', 'paddle', 'kayak', 'kayak1']) {
     const { outing, race, events, grounded } = sail(id, cls, 12);
     console.log(id.padEnd(8), cls.padEnd(9), outing.done ? 'ok' : `ÉCHEC étape ${outing.index}`, `${Math.round(race.time)} s`, `${Math.round(race.distance)} m`, outing.limit ? `limite ${Math.round(outing.limit)}` : '', `fond ${grounded}`);
     assert.ok(outing.done, `${id} ${cls}`);
@@ -62,6 +64,12 @@ if (process.argv[1].endsWith('outings.mjs')) {
   for (const cls of ['optimist', 'fusion1', 'topaz1', 'j80']) for (const [k, from] of [[8, 98], [16.5, 98], [12, 270]]) {
     // Seul sur un Topaz par bonne brise, le pilote dessale sans cesse : ce n'est pas la marée qu'on teste.
     if (cls === 'topaz1' && k > 16) continue;
+    const { outing, race } = sail('ebb', cls, k, { from });
+    console.log('ebb', cls, k, from, outing.done ? 'ok' : 'ÉCHEC', Math.round(race.time), 'limite', Math.round(outing.limit));
+    assert.ok(outing.done, `ebb ${cls} ${k} nd`);
+  }
+  // À la pagaie, c'est le vent fort qui retarde.
+  for (const cls of ['paddle', 'kayak', 'kayak1']) for (const [k, from] of [[5, 98], [16.5, 98], [16.5, 270]]) {
     const { outing, race } = sail('ebb', cls, k, { from });
     console.log('ebb', cls, k, from, outing.done ? 'ok' : 'ÉCHEC', Math.round(race.time), 'limite', Math.round(outing.limit));
     assert.ok(outing.done, `ebb ${cls} ${k} nd`);
@@ -83,7 +91,7 @@ if (process.argv[1].endsWith('outings.mjs')) {
     const at = (x, z) => [x + shore.origin.x, z + shore.origin.z];
     assert.ok(shore.depth(...at(58, -763)) < 0 && shore.wall(...at(58, -763)), 'môle solide');
     assert.ok(shore.depth(...at(112, -851)) > 5 && !shore.wall(...at(112, -851)), 'eau libre au bout du môle');
-    for (const cls of ['optimist', 'j80']) {
+    for (const cls of ['optimist', 'j80', 'kayak']) {
       const wind = new Wind();
       wind.set(98, 14, COURSES[OUTING_COURSE].puff);
       const [x, z] = at(105, -785);

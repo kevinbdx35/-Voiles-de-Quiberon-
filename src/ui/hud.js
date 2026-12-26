@@ -1,4 +1,4 @@
-import { RIGHTING, el, icon, setText, escapeHtml } from './dom.js';
+import { EASE_KEY, RIGHTING, el, icon, setText, escapeHtml } from './dom.js';
 import { Minimap } from './minimap.js';
 import { clamp, formatMinutes, formatTime, toDegrees360, wrap, DEG } from '../util.js';
 import { KNOT } from '../config.js';
@@ -79,7 +79,7 @@ export class Hud {
                 <div><dt>Vent</dt><dd data-f="wind">0 nd</dd></div>
               </dl>
             </div>
-            <div class="trim" aria-label="Réglage de voile">
+            <div class="trim" data-f="trim">
               <div class="trim-track"><i class="trim-zone" data-f="zone"></i><i class="trim-now" data-f="sheet"></i></div>
               <span data-f="mode">Auto</span>
             </div>
@@ -135,7 +135,13 @@ export class Hud {
     setText(this.f.count, '');
     setText(this.f.total, `/${race.racers.length}`);
     setText(this.f.status, '');
-    const { spi } = CLASSES[player.state.cls];
+    const { spi, paddle } = CLASSES[player.state.cls];
+    this.paddle = paddle;
+    this.root.toggleAttribute('data-paddle', !!paddle);
+    this.f.trim.setAttribute('aria-label', paddle ? 'Souffle' : 'Réglage de voile');
+    for (const [name, sail, blade] of [['tack', 'Virement assisté', 'Demi-tour'], ['ease', 'Choquer, ralentir', 'Freiner, reculer'], ['power', 'Border, accélérer', 'Pagayer plus fort']]) {
+      this.root.querySelector(`.touch [data-act=${name}], .touch [data-hold=${name}]`).setAttribute('aria-label', paddle ? blade : sail);
+    }
     this.f.spi.hidden = !spi;
     this.f.spi.innerHTML = icon(spi?.code ? 'code' : 'spi');
     this.f.spi.setAttribute('aria-label', spi?.code ? 'Dérouler ou rouler le code 0' : 'Hisser ou affaler le spi');
@@ -175,7 +181,7 @@ export class Hud {
     const bearing = Math.atan2(target.x - s.x, -(target.z - s.z));
     f.arrow.style.transform = `rotate(${(wrap(bearing - s.heading) / DEG + 45).toFixed(1)}deg)`;
     const y = (a) => (1 - (clamp(a, SHEET_MIN, SHEET_MAX) - SHEET_MIN) / (SHEET_MAX - SHEET_MIN)) * 100;
-    f.sheet.style.transform = `translateY(${(y(s.sheet) * 0.96).toFixed(1)}%)`;
+    f.sheet.style.transform = `translateY(${(this.paddle ? (1 - s.breath) * 100 : y(s.sheet) * 0.96).toFixed(1)}%)`;
     f.zone.style.transform = `translateY(${(y(s.optimal) * 0.86).toFixed(1)}%)`;
     this.root.dataset.trim = Math.abs(s.sheet - s.optimal) < 0.12 ? 'good' : 'off';
     if (marker && guide) {
@@ -194,7 +200,7 @@ export class Hud {
     setText(f.heading, `${toDegrees360(s.heading)}°`);
     setText(f.angle, `${Math.round(Math.abs(s.twa) / DEG)}° ${s.twa >= 0 ? 'Tb' : 'Bb'}`);
     setText(f.wind, `${Math.round(s.tws / KNOT)} nd`);
-    setText(f.mode, auto ? 'Auto' : 'Manuel');
+    setText(f.mode, this.paddle ? 'Souffle' : auto ? 'Auto' : 'Manuel');
     setText(f.pos, String(player.position));
     f.spi.setAttribute('aria-pressed', String(s.spiWant));
 
@@ -213,7 +219,7 @@ export class Hud {
     setText(f.dist, String(Math.round(Math.hypot(goal.x - s.x, goal.z - s.z))));
     f.dist.parentElement.style.visibility = '';
     const water = this.player.water;
-    const allure = ALLURES.find(([max]) => deg < max)[1];
+    const allure = this.paddle ? (deg < 50 ? 'vent de face' : deg < 130 ? 'vent de travers' : 'vent dans le dos') : ALLURES.find(([max]) => deg < max)[1];
     if (outing && !outing.over) setText(f.hint, outing.hint);
     else setText(f.hint, `${allure[0].toUpperCase()}${allure.slice(1)}${water == null ? '' : `, fond ${fr(Math.max(0, water))}\u00a0m`}`);
     this.root.classList.remove('is-missed');
@@ -275,6 +281,7 @@ export class Hud {
     let kind = '';
     let next = null;
     if (s.held) text = 'Prêt au départ';
+    else if (this.paddle) [text, kind] = this.paddleStatus(s, wind);
     else if (s.capsized) [text, kind] = [s.righting ? 'Redressement en cours' : `Dessalé : ${RIGHTING} pour redresser`, 'warn'];
     else if (s.broach) [text, kind] = ['Départ au lof : choquez en grand', 'warn'];
     else if (s.dive > 0.35) [text, kind] = [s.spi ? 'Les étraves plongent : abattez et choquez' : 'Les étraves plongent : choquez', 'warn'];
@@ -305,6 +312,22 @@ export class Hud {
     }
   }
 
+  /** À la pagaie : l'équilibre, le souffle, puis le vent. */
+  paddleStatus(s, wind) {
+    const { stands } = this.paddle;
+    let next = null;
+    if (s.capsized) return [s.righting ? 'On remonte à bord' : `À l'eau : ${RIGHTING} pour remonter`, 'warn'];
+    if (s.grip < 0.75) return [stands ? `Équilibre : pliez les jambes (${EASE_KEY})` : `Équilibre : ralentissez (${EASE_KEY})`, 'warn'];
+    if (s.breath < 0.12) return ['À bout de souffle : relâchez', 'warn'];
+    if (s.brace > 0.5) return [s.u < -0.1 ? 'En arrière' : 'On freine', ''];
+    if (wind.patch(s.x, s.z) > 0.45) return ['Risée : tenez bon', ''];
+    if (this.gusts && (next = wind.incoming(s))) return [`Risée dans ${Math.ceil(next.eta)} s, ${sideText(next.bearing)}`, ''];
+    if (s.pace > 0.85) return ['Effort soutenu', 'good'];
+    if (s.tws > 4 && Math.abs(s.twa) > 2.3) return ['Le vent vous pousse', 'good'];
+    if (s.tws > 4 && Math.abs(s.twa) < 0.8) return ['Vent de face : ça freine', ''];
+    return ['', ''];
+  }
+
   drawDial(s) {
     const c = this.f.dial;
     const size = c.clientWidth;
@@ -317,11 +340,13 @@ export class Hud {
     g.translate(size / 2, size / 2);
     const R = size / 2 - 3;
     // Secteur interdit autour du lit du vent.
-    g.fillStyle = 'rgba(229,64,47,0.42)';
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.arc(0, 0, R, s.twa - Math.PI / 2 - 0.62, s.twa - Math.PI / 2 + 0.62);
-    g.fill();
+    if (!this.paddle) {
+      g.fillStyle = 'rgba(229,64,47,0.42)';
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, R, s.twa - Math.PI / 2 - 0.62, s.twa - Math.PI / 2 + 0.62);
+      g.fill();
+    }
     g.strokeStyle = 'rgba(243,245,241,0.35)';
     g.lineWidth = 1.5;
     g.beginPath();
@@ -337,6 +362,12 @@ export class Hud {
     // Coque vue de dessus et bôme.
     const L = R * 0.5;
     g.fillStyle = 'rgba(243,245,241,0.9)';
+    if (this.paddle) {
+      g.beginPath();
+      g.ellipse(0, 0, L * 0.26, L * 1.1, 0, 0, 7);
+      g.fill();
+      return this.drawWind(g, s, R);
+    }
     g.beginPath();
     g.moveTo(-L * 0.24, -L);
     g.lineTo(L * 0.24, -L);
@@ -350,7 +381,11 @@ export class Hud {
     g.moveTo(0, -L * 0.55);
     g.lineTo(Math.sin(s.boom) * L * 1.5, -L * 0.55 + Math.cos(s.boom) * L * 1.5);
     g.stroke();
-    // Vent apparent.
+    this.drawWind(g, s, R);
+  }
+
+  /** Vent apparent. */
+  drawWind(g, s, R) {
     g.rotate(s.awa);
     g.fillStyle = '#f7b90f';
     g.beginPath();

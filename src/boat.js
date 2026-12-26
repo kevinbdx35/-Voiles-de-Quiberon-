@@ -9,7 +9,7 @@ import { CLASSES } from './classes.js';
 import { birdyfishModel } from './birdyfish.js';
 import { j80Model } from './j80.js';
 import { Pennant, Sail } from './sail.js';
-import { Sailor } from './sailor.js';
+import { Sailor, mateLook } from './sailor.js';
 import { soakAll } from './wet.js';
 import { clamp, damp, dampAngle, lerp } from './util.js';
 
@@ -259,13 +259,6 @@ function sharedParts() {
   };
   return shared;
 }
-
-/** L'équipier se distingue du barreur par son gilet et son couvre-chef. */
-const mateLook = (helm) => ({
-  skin: (Number(helm.skin) + 1) % 3,
-  headgear: helm.headgear === 'hair' ? 'cap' : 'hair',
-  jacket: helm.jacket === '#1c5fa8' ? '#d3352b' : '#1c5fa8',
-});
 
 /** Les deux équipiers de rappel du J/80. */
 const railLook = (helm, i) => ({ skin: (Number(helm.skin) + 2 + i) % 4, headgear: i ? 'cap' : 'beanie', jacket: i ? '#f5b81c' : '#d3352b' });

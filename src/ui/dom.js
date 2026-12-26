@@ -22,6 +22,7 @@ export const TOUCH_ONLY = matchMedia('(hover: none) and (pointer: coarse)').matc
 export const SPI_KEY = TOUCH_ONLY ? 'le bouton spi' : 'G';
 export const CODE_KEY = TOUCH_ONLY ? 'le bouton voile' : 'G';
 export const LAMP_KEY = TOUCH_ONLY ? 'le bouton lampe' : 'L';
+export const POWER_KEY = TOUCH_ONLY ? 'flèche du haut' : 'Z';
 export const EASE_KEY = TOUCH_ONLY ? 'flèche du bas' : 'S';
 export const RIGHTING = TOUCH_ONLY ? 'la flèche de retour' : 'R';
 

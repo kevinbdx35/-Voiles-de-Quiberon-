@@ -39,6 +39,13 @@ const COMMANDS = [
     [['G'], 'Hisser ou affaler le spi, dérouler ou rouler le code 0 (sauf Optimist)'],
     [['L'], 'Allumer ou éteindre la lampe, la nuit'],
   ]],
+  ['Pagayer (paddle, kayak)', [
+    [['Z', '↑'], 'Pagayer plus fort, tant que le souffle tient'],
+    [['S', '↓'], 'Freiner, reculer, garder son équilibre'],
+    [['Espace'], 'Demi-tour sur place'],
+    [['E'], 'Pagayer tout seul, ou à la demande'],
+    [['R'], "Remonter à bord après une chute"],
+  ]],
   ['Observer', [
     [['C'], 'Changer de caméra'],
     [['M'], 'Agrandir la carte'],
@@ -274,11 +281,11 @@ export class Menu {
       <div class="panel">
         <h2>Mon bateau</h2>
         <div class="fields">
-          <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80', birdyfish: 'Birdyfish' }, b.type)}
-            <p class="note" data-for="fusion topaz j80 birdyfish">En navigation libre seulement. Les courses se font en Optimist.</p></div>
-          <div class="field" data-for="fusion topaz"><span class="label">Équipage</span>${segmented('crew', { 2: 'À deux', 1: 'En solo' }, String(b.crew))}</div>
+          <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80', birdyfish: 'Birdyfish', kayak: 'Kayak', paddle: 'Paddle' }, b.type)}
+            <p class="note" data-for="fusion topaz j80 birdyfish kayak paddle">En navigation libre et en balade. Les courses se font en Optimist.</p></div>
+          <div class="field" data-for="fusion topaz kayak"><span class="label" data-crew>Équipage</span>${segmented('crew', { 2: 'À deux', 1: 'En solo' }, String(b.crew))}</div>
           <div class="field"><span class="label">Couleur de coque</span>${swatches('hull', HULL_COLORS.map((c) => [c.name, c.hex]), b.hull)}</div>
-          <div class="pair"><div class="field"><label class="label" for="sail-number">Numéro de voile</label>
+          <div class="pair" data-for="optimist fusion topaz j80 birdyfish"><div class="field"><label class="label" for="sail-number">Numéro de voile</label>
             <input id="sail-number" type="text" inputmode="numeric" maxlength="5" autocomplete="off" value="${escapeHtml(b.number)}" /></div>
           <div class="field"><span class="label">Couleur du numéro</span>${swatches('numberColor', NUMBER_COLORS.map((c) => [c.name, c.hex]), b.numberColor)}</div></div>
           <div class="field" data-for="optimist"><span class="label">Voile</span>${segmented('sail', { sprit: 'Optimist, à livarde', triangle: 'Triangulaire' }, b.sail)}</div>
@@ -290,6 +297,9 @@ export class Menu {
       </div>
       <p class="drag-hint">Glissez pour tourner autour du bateau</p>`);
     const showType = () => {
+      const kayak = b.type === 'kayak';
+      n.querySelector('[data-crew]').textContent = kayak ? 'Places' : 'Équipage';
+      n.querySelectorAll('[data-seg=crew] [data-v]').forEach((x) => { x.textContent = x.dataset.v === '1' ? (kayak ? 'Une place' : 'En solo') : kayak ? 'Deux places' : 'À deux'; });
       const hull = b[`${b.type}Hull`] ?? b.hull;
       n.querySelectorAll('[data-for]').forEach((x) => { x.hidden = !x.dataset.for.split(' ').includes(b.type); });
       n.querySelectorAll('[data-seg=hull] [data-v]').forEach((x) => x.setAttribute('aria-checked', x.dataset.v === hull));

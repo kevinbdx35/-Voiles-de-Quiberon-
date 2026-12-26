@@ -12,13 +12,17 @@ const smooth = (v, a, b) => {
 /**
  * Signature de chaque bateau. width : demi-largeur à la poupe (m) ; spread : ouverture (m/s) ; life : durée (s) ;
  * spacing : pas du ruban (m) ; arms et core : écume des bras du V et du centre ; stern : vagues d'arrière ;
- * plane : vitesses de début et de plein planing (m/s) ; foil : demi-largeur de la trace de chaque foil (m) ; bow : écume poussée par l'étrave.
+ * plane : vitesses de début et de plein planing (m/s) ; foil : demi-largeur de la trace de chaque foil (m) ; bow : écume poussée par l'étrave ;
+ * foam : écume autour de la coque (1 par défaut).
  */
 export const WAKES = {
   optimist: { width: 0.5, spread: 0.46, life: 6, spacing: 0.5, arms: 1.1, core: 0.6, stern: 0, bow: 1.35 },
   fusion: { width: 0.56, spread: 0.34, life: 9, spacing: 0.7, arms: 0.9, core: 0.85, stern: 0, plane: [2.7, 3.7], bow: 1 },
   topaz: { width: 0.27, spread: 0.05, life: 9, spacing: 0.9, arms: 0.3, core: 1, stern: 0, bow: 0.7 },
   j80: { width: 0.95, spread: 0.36, life: 15, spacing: 1.1, arms: 1, core: 0.7, stern: 1, bow: 0.9 },
+  // Pagaie : presque pas d'écume, une ride qui s'ouvre et s'efface.
+  paddle: { width: 0.2, spread: 0.3, life: 5, spacing: 0.4, arms: 0.55, core: 0.3, stern: 0, bow: 0.45, foam: 0.45 },
+  kayak: { width: 0.18, spread: 0.34, life: 6, spacing: 0.45, arms: 0.65, core: 0.3, stern: 0, bow: 0.6, foam: 0.5 },
   birdyfish: { width: 0.75, spread: 0.3, life: 8, spacing: 1.3, arms: 0.9, core: 0.8, stern: 0, bow: 0.9, plane: [2.6, 3.4], foil: 0.16 },
 };
 

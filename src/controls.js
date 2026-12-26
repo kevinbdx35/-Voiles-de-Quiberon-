@@ -2,6 +2,7 @@
 import { clamp, wrap, approach } from './util.js';
 import { steerTo } from './ai/navigation.js';
 import { CLASSES } from './classes.js';
+import { CRUISE } from './physics.js';
 
 const KEYS = {
   z: 'power', w: 'power', arrowup: 'power',
@@ -143,6 +144,11 @@ export class Controls {
   /** Lance un virement assisté au près, ou un empannage assisté aux allures portantes. */
   startManeuver(s) {
     if (s.capsized || this.maneuver) return null;
+    if (CLASSES[s.cls].paddle) {
+      // Demi-tour sur place, du côté où l'on tourne déjà.
+      this.maneuver = { type: 'about', target: wrap(s.heading + Math.PI), way: Math.sign(s.r) || 1, time: 0, settle: 0 };
+      return 'about';
+    }
     const twa = Math.abs(s.twa);
     const upwind = twa < Math.PI * 0.55;
     const side = -s.windSide;
@@ -159,13 +165,14 @@ export class Controls {
     if (this.maneuver) {
       const m = this.maneuver;
       m.time += dt;
-      const target = wrap(s.windDir - m.side * m.angle);
+      const about = m.type === 'about';
+      const target = about ? m.target : wrap(s.windDir - m.side * m.angle);
       const err = wrap(target - s.heading);
       // Imposer le sens de rotation : par l'avant pour virer, par l'arrière pour empanner.
-      const through = m.type === 'tack' ? -m.side : m.side;
-      s.rudderInput = Math.abs(err) > 0.5 && s.windSide !== m.side ? through : steerTo(s, target, 2.6);
+      const through = about ? m.way : m.type === 'tack' ? -m.side : m.side;
+      s.rudderInput = Math.abs(err) > 0.5 && (about || s.windSide !== m.side) ? through : steerTo(s, target, 2.6);
       m.settle = Math.abs(err) < 0.09 ? m.settle + dt : 0;
-      if (m.settle > 0.35 || m.time > 9) this.maneuver = null;
+      if (m.settle > 0.35 || m.time > (about ? 14 : 9)) this.maneuver = null;
       this.steer = 0;
     } else {
       this.steer = approach(this.steer, want, (want ? 6 : 9) * dt);
@@ -174,6 +181,14 @@ export class Controls {
 
     const power = this.is('power');
     const ease = this.is('ease');
+    if (CLASSES[s.cls].paddle) {
+      // Assisté : on pagaie tranquillement sans rien toucher. Manuel : seulement quand on le demande.
+      const about = this.maneuver?.type === 'about';
+      s.paceWant = ease ? -0.5 : power ? 1 : about ? 0.15 : this.auto ? CRUISE : 0;
+      s.brace = approach(s.brace, ease ? 1 : 0, 2.5 * dt);
+      s.power = this.basePower;
+      return;
+    }
     s.hikeBoost = power ? 1 : 0;
     s.spiEase = approach(s.spiEase, ease ? 1 : 0, 2.5 * dt);
     if (this.auto) {

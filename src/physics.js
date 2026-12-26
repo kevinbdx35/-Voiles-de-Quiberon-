@@ -13,6 +13,9 @@ const CAPSIZE_ANGLE = 1.1;
 const GUNWALE = 0.68; // au-delà, le plat-bord passe sous l'eau et le bateau embarque
 const RIGHTING_TIME = 2.8;
 
+/** Allure tranquille à la pagaie, tenue sans se fatiguer. */
+export const CRUISE = 0.55;
+
 export function createBoatState(over = {}) {
   return {
     cls: 'optimist', // série du bateau, voir classes.js
@@ -37,6 +40,8 @@ export function createBoatState(over = {}) {
     broach: false, // quillard couché sous spi, qui part au lof malgré la barre
     flight: 0, stall: 0, // foils : 0 coque posée, 1 en vol ; temps restant de décrochage (s)
     dive: 0, pitchpole: false, // catamaran : étraves qui plongent 0 à 1, chavirage par l'avant
+    // Pagaie : allure voulue et tenue (-1 recule, 0.55 tranquille, 1 effort), avancement et nombre des coups, bord pagayé, souffle 0 à 1.
+    paceWant: CRUISE, pace: 0, stroke: 0, strokes: 0, blade: 1, breath: 1, brace: 0, sway: 0,
     ...over,
   };
 }
@@ -128,6 +133,7 @@ export function stepBoat(s, wind, dt, emit = null) {
   s.aws = Math.hypot(ax, ay);
   s.awa = Math.atan2(ay, ax);
 
+  if (C.paddle) return stepPaddle(s, C, dt, emit);
   if (s.capsized) return stepCapsized(s, dt);
 
   // Changement d'amure : virement (vent par l'avant) ou empannage (vent par l'arrière).
@@ -280,6 +286,92 @@ export function stepBoat(s, wind, dt, emit = null) {
   }
 }
 
+/** Planche ou kayak : le pagayeur fait tout, la poussée comme le virage. Le vent ne fait que le pousser. */
+function stepPaddle(s, C, dt, emit) {
+  const P = C.paddle;
+  if (Math.abs(s.awa) > 0.1 && Math.abs(s.awa) < 3.04) s.windSide = Math.sign(s.awa);
+  s.luff = 0;
+  s.sway += dt;
+  if (s.capsized) return stepOverboard(s, C, dt);
+
+  const helm = s.held ? 0 : clamp(s.rudderInput, -1, 1);
+  s.rudder = approach(s.rudder, helm * RUDDER_MAX, 3 * dt);
+  // Souffle : un effort soutenu tient une minute environ, puis il faut revenir à l'allure tranquille.
+  const limit = CRUISE + (1 - CRUISE) * ramp(0, 0.2, s.breath);
+  s.pace = approach(s.pace, s.held ? 0 : clamp(s.paceWant, -0.7, limit), 1.8 * dt);
+  const push = Math.max(0, Math.abs(s.pace) - CRUISE) / (1 - CRUISE);
+  s.breath = clamp(s.breath + (push > 0.05 ? -push / 60 : (1 - 0.6 * Math.abs(s.pace)) / 28) * dt, 0, 1);
+
+  // Coups de pagaie : la pale tire pendant la première moitié du cycle, ou alterne d'un bord à l'autre (pagaie double).
+  // Pour tourner, on pagaie du côté opposé au virage.
+  const work = Math.max(Math.abs(s.pace), Math.abs(helm) * 0.6);
+  if (work > 0.05) {
+    const rate = P.cadence[0] + (P.cadence[1] - P.cadence[0]) * clamp((work - CRUISE) / (1 - CRUISE), -0.6, 1);
+    const was = Math.floor(s.stroke);
+    s.stroke += rate * dt;
+    if (Math.floor(s.stroke) !== was) {
+      s.strokes++;
+      if (Math.abs(helm) > 0.25) s.blade = -Math.sign(helm) * (s.pace < -0.05 ? -1 : 1);
+      else if (s.strokes % P.switch === 0) s.blade = -s.blade;
+    }
+  }
+  const phase = s.stroke % 1;
+  const pull = phase < 0.6 ? Math.sin((phase / 0.6) * Math.PI) * 2.6 : 0; // moyenne 1 sur un cycle
+  const thrust = P.force * s.pace * pull * s.power * (1 - 0.35 * Math.abs(helm));
+
+  const over = Math.max(0, Math.abs(s.u) - C.hullSpeed);
+  const hull = (C.drag[0] * s.u + C.drag[1] * s.u * Math.abs(s.u)) + C.wave * over * over * Math.sign(s.u) + s.brace * 45 * s.u;
+  const wind = 0.5 * RHO_AIR * s.aws * P.windage * (1 - 0.3 * s.brace);
+  const fx = -wind * s.aws * Math.cos(s.awa);
+  const fy = -wind * s.aws * Math.sin(s.awa);
+  s.drive = thrust;
+  const lateral = (C.lateral[0] + C.lateral[1] * Math.abs(s.u)) * s.v;
+  s.u += ((thrust + fx - hull) / C.mass + s.r * s.v) * dt;
+  s.v += ((fy - lateral) / C.massLat - s.r * s.u) * dt;
+  // Chaque coup dévie un peu l'avant du côté opposé à la pale ; le suivant corrige.
+  const turn = (s.rudder / RUDDER_MAX) * (P.turn[0] + (P.turn[1] - P.turn[0]) * clamp(s.u / 1.5, 0, 1));
+  const yaw = turn - s.blade * thrust * 0.0006 * (1 - Math.abs(helm));
+  s.r += (yaw - s.r) * (1 - Math.exp(-C.yaw * dt));
+  if (s.held) s.u = s.v = s.r = 0;
+  s.heading = wrap(s.heading + s.r * dt);
+  integrate(s, dt);
+
+  // Équilibre : le clapot de travers et un virage lancé le font perdre ; ralentir et plier les jambes le rend.
+  const chop = clamp((s.tws - 3.5) / 5, 0, 1.6);
+  const beam = 0.3 + 0.7 * Math.abs(Math.sin(s.twa));
+  const load = P.sway * (0.62 * chop * beam + 1.7 * Math.abs(s.r) * Math.abs(s.u) * (0.5 + 0.5 * chop) + 0.12 * push) * (1 - 0.55 * s.brace);
+  s.grip = s.held ? 1 : clamp(s.grip - (load > 0.8 ? (load - 0.8) * 1.5 : -0.3) * dt, 0, 1);
+  const wobble = (0.018 + 0.05 * chop * beam * P.sway + 0.16 * (1 - s.grip) * (P.stands ? 1 : 1.3)) * (s.held ? 0.4 : 1);
+  const heel = wobble * (Math.sin(s.sway * 2.3) + 0.5 * Math.sin(s.sway * 3.7 + 1)) - s.r * s.u * 0.09;
+  s.heelRate = (heel - s.heel) * 4;
+  s.heel += s.heelRate * dt;
+  if (s.grip <= 0) {
+    s.capsized = true;
+    s.capsizeTime = 0;
+    s.heel = Math.sign(s.heel || 1) * Math.max(0.2, Math.abs(s.heel));
+    emit?.('capsize', s);
+  }
+}
+
+/** À l'eau : la planche reste à plat, tenue par le leash ; le kayak se retourne, il faut le remettre à l'endroit. */
+function stepOverboard(s, C, dt) {
+  s.capsizeTime += dt;
+  s.pace = s.brace = 0;
+  let target = C.paddle.stands ? 0 : Math.sign(s.heel || 1) * 3;
+  if (s.righting > 0) {
+    s.righting -= dt;
+    const k = 1 - s.righting / C.righting;
+    if (k > 0.25) target = 0; // retourné, puis on remonte dessus
+    if (s.righting <= 0) return rightBoat(s);
+  }
+  s.heel += (target - s.heel) * (1 - Math.exp(-3.4 * dt));
+  s.heelRate = 0;
+  s.u *= Math.exp(-1.6 * dt);
+  s.r *= Math.exp(-2 * dt);
+  s.v += (-Math.sin(s.awa) * 0.012 * s.aws - s.v) * (1 - Math.exp(-1.2 * dt)); // dérive lente sous le vent
+  integrate(s, dt);
+}
+
 function integrate(s, dt) {
   const sh = Math.sin(s.heading);
   const ch = Math.cos(s.heading);
@@ -322,8 +414,9 @@ export function startRighting(s) {
 
 /** Redresse le bateau, à l'arrêt, sur un cap où il peut repartir. */
 export function rightBoat(s) {
+  const { paddle, swamped } = CLASSES[s.cls];
   const side = s.windSide || 1;
-  s.swamp = s.capsized ? CLASSES[s.cls].swamped : 0; // le bateau se relève plein d'eau
+  s.swamp = s.capsized && !paddle ? swamped : 0; // le bateau se relève plein d'eau
   s.capsized = s.pitchpole = false;
   s.dive = s.flight = s.stall = 0;
   s.broach = false;
@@ -337,11 +430,11 @@ export function rightBoat(s) {
   s.heel = 0;
   s.heelRate = 0;
   s.hike = 0;
-  s.u = 0.3;
+  s.u = paddle ? 0 : 0.3;
   s.v = 0;
   s.r = 0;
   s.rudder = 0;
-  s.heading = wrap(s.windDir - side * 1.2);
+  if (!paddle) s.heading = wrap(s.windDir - side * 1.2); // à la pagaie, on repart d'où l'on veut
   s.sheet = s.sheetTarget = 0.7;
   s.boom = -side * 0.6;
   s.maneuver = null;

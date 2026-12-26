@@ -10,6 +10,8 @@ const VOICES = {
   fusion: { hiss: 820, water: 1, slap: 0.75, cloth: 270, rig: 0.5 },
   topaz: { hiss: 1500, water: 1.05, slap: 0.35, cloth: 250, rig: 1 },
   birdyfish: { hiss: 900, water: 1, slap: 0.7, cloth: 240, rig: 1 },
+  paddle: { hiss: 900, water: 0.45, slap: 0.3, cloth: 330, rig: 0 },
+  kayak: { hiss: 760, water: 0.55, slap: 0.45, cloth: 330, rig: 0 },
   j80: { hiss: 430, water: 1.15, slap: 0.6, cloth: 150, rig: 0.9 },
 };
 const NOISE = 7; // durée de la boucle de bruit (s)
@@ -224,6 +226,7 @@ export class AudioEngine {
       this.slap(force * between(0.4, 1), voice.hiss);
     }
 
+    this.strokes(s);
     this.spinnaker(s, dt, aws, muted);
 
     // Voile qui bat : un coup sourd et un claquement sec, plus graves sur une grande voile.
@@ -239,6 +242,24 @@ export class AudioEngine {
     if (this.due('sheet', dt, () => between(0.05, 0.08)) && pulled > 0.25) this.puff(between(2300, 3100), 0.022, 0.1 * clamp(pulled, 0.3, 1), { q: 6, to: this.ambient, pan: 0.15 });
     if (this.due('creak', dt, () => between(5, 14)) && w > 0.25 && !s.capsized) this.creak(voice.cloth, 0.05 + w * 0.05);
     if (coast && !night && this.due('gull', dt, () => between(12, 34))) this.gull();
+  }
+
+  /** Coup de pagaie : la pale entre dans l'eau, puis en ressort en égouttant. */
+  strokes(s) {
+    const phase = s.stroke % 1;
+    const stage = s.capsized || !s.strokes || Math.max(Math.abs(s.pace), Math.abs(s.rudderInput) * 0.6) < 0.15 ? 0 : phase < 0.1 ? 0 : phase < 0.55 ? 1 : 2;
+    if (stage === this.blade) return;
+    this.blade = stage;
+    const force = 0.5 + 0.5 * Math.abs(s.pace);
+    const pan = 0.35 * s.blade;
+    if (stage === 1) {
+      this.puff(between(520, 680), 0.16, 0.5 * force, { q: 0.7, attack: 0.03, end: 300, pan });
+      this.puff(between(1300, 1800), 0.1, 0.16 * force, { q: 0.6, attack: 0.02, pan });
+      this.tone(between(210, 280), 0.05, 0.09, { peak: 0.06 * force, end: between(380, 470), hold: 0, pan });
+    } else if (stage === 2) {
+      this.puff(between(1500, 2100), 0.2, 0.13 * force, { q: 0.6, attack: 0.05, end: 1100, pan });
+      for (let i = 0; i < 3; i++) this.tone(between(600, 1100), 0.12 + i * between(0.06, 0.12), 0.04, { peak: 0.018, end: between(1100, 1500), hold: 0, pan });
+    }
   }
 
   /** Manœuvre de spi : drisse tirée main sur main, toile qui bat tant qu'elle ne porte pas, puis qui se tend. */

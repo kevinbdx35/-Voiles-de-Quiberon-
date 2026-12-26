@@ -142,7 +142,67 @@ const birdyfish = {
   radius: 0.9,
 };
 
+/**
+ * Embarcations à pagaie, sans voile ni gouvernail (voir stepPaddle dans physics.js). Cotes courantes, réglages estimés.
+ * paddle.force : poussée d'un effort soutenu (N) ; cadence : coups par seconde, allure tranquille et effort soutenu ;
+ * turn : giration à l'arrêt et en route (rad/s) ; windage : prise au vent du pagayeur (m²) ; sway : sensibilité au clapot
+ * et aux virages ; switch : coups avant de changer de bord ; stands : debout, il tombe à l'eau sans que la planche se retourne.
+ */
+const paddle = {
+  name: 'Paddle',
+  length: 3.8,
+  mass: 95, // planche 12 kg, pagayeur 75 kg, eau entraînée
+  massLat: 130,
+  drag: [4, 8.5],
+  hullSpeed: 1.75,
+  wave: 60,
+  lateral: [55, 170], // un seul aileron
+  yaw: 2.6,
+  draft: 0.25, // l'aileron
+  circles: [-1.4, -0.5, 0.5, 1.4],
+  radius: 0.4,
+  righting: 3.2,
+  paddle: { force: 39, cadence: [0.62, 0.9], turn: [0.62, 0.5], windage: 0.42, sway: 1, switch: 5, stands: true },
+};
+
+const kayak = {
+  name: 'Kayak deux places',
+  length: 4.1,
+  mass: 200, // coque 32 kg, deux pagayeurs
+  massLat: 270,
+  drag: [5, 9],
+  hullSpeed: 2.1,
+  wave: 70,
+  lateral: [90, 230],
+  yaw: 2,
+  draft: 0.18,
+  circles: [-1.5, -0.5, 0.5, 1.5],
+  radius: 0.46,
+  righting: 5.5,
+  paddle: { force: 68, cadence: [0.95, 1.35], turn: [0.42, 0.34], windage: 0.5, sway: 0.42, switch: 1 },
+};
+
+const kayak1 = {
+  ...kayak,
+  name: 'Kayak une place',
+  length: 3.3,
+  mass: 112, // coque 23 kg, un pagayeur
+  massLat: 155,
+  drag: [4, 7.5],
+  hullSpeed: 1.9,
+  wave: 60,
+  lateral: [70, 190],
+  yaw: 2.4,
+  draft: 0.15,
+  circles: [-1.15, 0, 1.15],
+  righting: 4.2,
+  paddle: { ...kayak.paddle, force: 45, turn: [0.6, 0.46], windage: 0.3, sway: 0.52 },
+};
+
 export const CLASSES = {
+  paddle,
+  kayak,
+  kayak1,
   birdyfish,
   j80,
   optimist,

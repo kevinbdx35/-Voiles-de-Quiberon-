@@ -12,6 +12,7 @@ import { Wind } from './wind.js';
 import { Waves } from './waves.js';
 import { World } from './scene.js';
 import { Boat } from './boat.js';
+import { PaddleBoat, isPaddled } from './paddle.js';
 import { Buoy, RouteGuide } from './buoy.js';
 import { CameraRig, VIEWS } from './camera.js';
 import { Controls } from './controls.js';
@@ -26,7 +27,7 @@ import { PROFILES } from './ai/strategy.js';
 import { avoid, steerTo } from './ai/navigation.js';
 import { Hud } from './ui/hud.js';
 import { fillScreen, leaveScreen } from './ui/fullscreen.js';
-import { EASE_KEY, LAMP_KEY, RIGHTING, SPI_KEY, CODE_KEY, TOUCH_ONLY } from './ui/dom.js';
+import { EASE_KEY, LAMP_KEY, POWER_KEY, RIGHTING, SPI_KEY, CODE_KEY, TOUCH_ONLY } from './ui/dom.js';
 import { Menu } from './ui/menu.js';
 import { Results } from './ui/results.js';
 import { Report } from './ui/report.js';
@@ -55,6 +56,8 @@ class CruisePilot {
     if (s.capsized) startRighting(s);
   }
 }
+
+const PUDDLE = 2.4; // durée d'un remous de pagaie (s)
 
 export class Game {
   constructor(canvas, root) {
@@ -224,11 +227,12 @@ export class Game {
   clearBoats() {
     this.boats.forEach((b) => b.dispose());
     this.boats = [];
+    this.puddles = [];
     this.world.wake.clear();
   }
 
   addBoat(look, player) {
-    const boat = new Boat(look, { player });
+    const boat = isPaddled(look) ? new PaddleBoat(look) : new Boat(look, { player });
     this.world.actors.add(boat.group);
     this.world.dim(boat.group);
     boat.trail = this.world.wake.addTrail();
@@ -448,10 +452,11 @@ export class Game {
       this.menu.syncTrim();
       s.sheetTarget = s.sheet;
       this.tutorial?.flag('trim');
-      this.hud.toast(this.controls.auto ? 'Voile : réglage assisté' : 'Voile : réglage manuel (Z borde, S choque)', 'info', 2.4, 0);
+      if (CLASSES[s.cls].paddle) this.hud.toast(this.controls.auto ? 'Pagaie : allure tranquille sans rien toucher' : `Pagaie : seulement quand vous tenez ${POWER_KEY}`, 'info', 2.4, 0);
+      else this.hud.toast(this.controls.auto ? 'Voile : réglage assisté' : 'Voile : réglage manuel (Z borde, S choque)', 'info', 2.4, 0);
     } else if (name === 'tack') {
       const type = this.controls.startManeuver(s);
-      if (type) this.hud.toast(type === 'tack' ? 'Virement assisté' : 'Empannage assisté', 'info', 1.8, 0);
+      if (type) this.hud.toast(type === 'about' ? 'Demi-tour' : type === 'tack' ? 'Virement assisté' : 'Empannage assisté', 'info', 1.8, 0);
     } else if (name === 'spi') this.toggleSpi();
     else if (name === 'lamp') this.setLamp(!this.lampOn);
     else if (name === 'reset') this.rescue();
@@ -514,7 +519,9 @@ export class Game {
     else rightBoat(s);
     this.controls.maneuver = null;
     this.hud.toastUntil = 0; // remplace l'alerte de chavirage
-    this.hud.toast(was ? (CLASSES[s.cls].cat ? 'On tire sur le bout de redressement' : `Appui sur ${CLASSES[s.cls].foil ? 'le foil' : 'la dérive'}, le bateau se redresse`) : 'Bateau replacé', 'info', 1.8, 2);
+    const { paddle } = CLASSES[s.cls];
+    if (was && paddle) this.hud.toast(paddle.stands ? 'On remonte sur la planche' : 'On retourne le kayak, puis on remonte', 'info', 1.8, 2);
+    else this.hud.toast(was ? (CLASSES[s.cls].cat ? 'On tire sur le bout de redressement' : `Appui sur ${CLASSES[s.cls].foil ? 'le foil' : 'la dérive'}, le bateau se redresse`) : 'Bateau replacé', 'info', 1.8, 2);
   }
 
   pause(v) {
@@ -534,7 +541,12 @@ export class Game {
       const look = this.playerLook;
       this.player.look = look;
       this.player.state.cls = classOf(look);
-      this.boats[0].setLook(look);
+      const paddled = this.boats[0] instanceof PaddleBoat;
+      if (paddled === isPaddled(look)) this.boats[0].setLook(look);
+      else {
+        this.clearBoats();
+        this.addBoat(look, true);
+      }
     } else {
       const { course } = this.store.selection;
       const wind = this.windLevel;
@@ -571,7 +583,9 @@ export class Game {
       if (this.outing && !this.outing.over) this.outing.capsizes++;
       this.audio.play('splash');
       this.world.spray.burst(r.state.x, 0.4, r.state.z, 60, 2.6);
-      this.hud.toast(`${r.state.pitchpole ? 'Enfournement, les étraves ont plongé' : 'Dessalage'} ! Appuyez sur ${RIGHTING} pour redresser`, 'warn', 5, 4);
+      const { paddle } = CLASSES[r.state.cls];
+      if (paddle) this.hud.toast(`${paddle.stands ? "À l'eau" : 'Le kayak se retourne'} ! Appuyez sur ${RIGHTING} pour remonter`, 'warn', 5, 4);
+      else this.hud.toast(`${r.state.pitchpole ? 'Enfournement, les étraves ont plongé' : 'Dessalage'} ! Appuyez sur ${RIGHTING} pour redresser`, 'warn', 5, 4);
       return;
     }
     if (type === 'broach') {
@@ -639,6 +653,7 @@ export class Game {
         if (mine) this.audio.play('aground');
         if (mine && this.outing && !this.outing.over) this.outing.touches++;
         if (mine && this.course.shore?.wall?.(this.player.state.x, this.player.state.z)) this.hud.toast('Vous touchez le môle : écartez-vous', 'warn', 4, 3);
+        else if (mine && CLASSES[this.player.state.cls].paddle) this.hud.toast("Plus assez d'eau : regagnez le large", 'warn', 4, 3);
         else if (mine) this.hud.toast(CLASSES[this.player.state.cls].foil ? 'Les foils touchent le fond : gagnez le large' : `La ${CLASSES[this.player.state.cls].keel ? 'quille' : 'dérive'} touche le fond : gagnez le large`, 'warn', 4, 3);
         break;
       case 'finish':
@@ -809,7 +824,7 @@ export class Game {
     if (this.outing) this.hud.toast(`Cap sur : ${this.outing.step.name}. ${this.outing.hint}`, 'info', 6, 1);
     else if (this.isLive && this.liveOn) this.hud.toast(weatherToast(this.liveOn) + away, 'info', 6, 1);
     else if (this.dark && !this.isNight) this.hud.toast(this.store.selection.time === 'now' ? 'Il fait nuit, et seul le J/80 a des feux : vous partez au crépuscule' : 'De nuit, seul le J/80 a des feux : vous partez de jour', 'info', 5, 1);
-    else this.hud.toast(`Naviguez où vous voulez.${away}`, 'info', 4, 1);
+    else this.hud.toast(CLASSES[this.player.state.cls].paddle ? `${POWER_KEY} : pagayer plus fort. ${EASE_KEY} : freiner et vous stabiliser.${away}` : `Naviguez où vous voulez.${away}`, 'info', 5, 1);
   }
 
   updateVisuals(step, dt) {
@@ -824,7 +839,8 @@ export class Game {
       boat.group.visible = i === 0 || away > 2.8 || this.world.camera.position.y > 5;
       if (step) {
         this.world.wake.updateTrail(boat.trail, s, step, boat.model);
-        if (away < 45) this.world.spray.bow(s, boat.y, step, this.waves, boat.model.half, boat.model.hullX, boat.model.foilX && s.flight > 0.5 ? boat.model : null);
+        if (boat.dips) this.dip(boat, step);
+        else if (away < 45) this.world.spray.bow(s, boat.y, step, this.waves, boat.model.half, boat.model.hullX, boat.model.foilX && s.flight > 0.5 ? boat.model : null);
       }
       const speed = Math.hypot(s.u, s.v);
       const { hullX, wake, beam, half } = boat.model;
@@ -833,16 +849,28 @@ export class Game {
         const lifted = side && side === -Math.sign(s.heel) ? 1 - smooth(Math.abs(s.heel), 0.1, 0.24) : 1;
         contacts.push({
           x: s.x + Math.cos(s.heading) * side * (hullX ?? 0), z: s.z + Math.sin(s.heading) * side * (hullX ?? 0), heading: s.heading,
-          w: hullX ? 0.5 : 0.98 * (beam / 0.5), l: 1.75 * half, foam: clamp(0.32 + speed * 0.26, 0, 0.92) * lifted * (boat.model.foilX ? 1 - s.flight : 1), front: clamp(speed / 2, 0, 1) * wake.bow,
+          w: hullX ? 0.5 : 0.98 * (beam / 0.5), l: 1.75 * half, foam: clamp(0.32 + speed * 0.26, 0, 0.92) * (wake.foam ?? 1) * lifted * (boat.model.foilX ? 1 - s.flight : 1), front: clamp(speed / 2, 0, 1) * wake.bow,
         });
       }
     });
+    for (const p of this.puddles) contacts.push({ x: p.x, z: p.z, heading: 0, w: 0.2 + p.age * 0.14, l: 0.2 + p.age * 0.14, foam: 0.75 * (1 - p.age / PUDDLE), front: 0.45 });
     for (const b of this.buoys) {
       b.update(this.waves, this.wind.dir, this.wind.speed, this.time, dt);
       contacts.push({ x: b.info.x, z: b.info.z, heading: 0, w: 1.05, l: 1.05, foam: 0.5, front: 0.3 });
     }
     this.world.wake.setContacts(contacts);
     this.guide.update(this.waves, this.time);
+  }
+
+  /** Coups de pagaie : quelques gouttes, et un remous qui reste derrière. */
+  dip(boat, dt) {
+    for (const p of this.puddles) p.age += dt;
+    this.puddles = this.puddles.filter((p) => p.age < PUDDLE).slice(-10);
+    for (const { x, z, out } of boat.dips) {
+      this.world.spray.burst(x, this.waves.height(x, z) + 0.05, z, out ? 2 : 3, 0.55);
+      if (out) this.puddles.push({ x, z, age: 0 });
+    }
+    boat.dips.length = 0;
   }
 
   updateCamera(dt) {

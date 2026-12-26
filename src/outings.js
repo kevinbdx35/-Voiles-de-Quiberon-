@@ -51,7 +51,7 @@ export const OUTINGS = {
 };
 
 // Temps pour virer la bouée F et rentrer, par 12 nœuds de vent (s).
-const EBB_TIME = { optimist: 480, fusion: 400, topaz: 440, j80: 360, birdyfish: 300 };
+const EBB_TIME = { paddle: 640, kayak: 490, optimist: 480, fusion: 400, topaz: 440, j80: 360, birdyfish: 300 };
 
 /** Marée d'une balade : une descente de six heures jouée en quelques minutes, puis l'étale. */
 class FastTide {
@@ -106,7 +106,9 @@ export class Outing {
   setWind(knots) {
     if (this.id !== 'ebb') return;
     const { cls } = this.race.racers[0].state;
-    this.limit = EBB_TIME[cls.replace('1', '')] * (knots > 14 ? 1.3 : clamp(12 / Math.max(knots, 1), 1, 2.2));
+    // À la pagaie, c'est le vent fort qui ralentit, pas le petit temps.
+    const pace = CLASSES[cls].paddle ? clamp(1 + (knots - 12) * 0.08, 0.8, 1.9) : knots > 14 ? 1.3 : clamp(12 / Math.max(knots, 1), 1, 2.2);
+    this.limit = EBB_TIME[cls.replace('1', '')] * pace;
     this.tide.duration = 1;
     this.tide.duration = this.limit / this.tide.when(-EBB_MARGIN);
   }

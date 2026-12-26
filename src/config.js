@@ -150,7 +150,9 @@ export const NUMBER_COLORS = [
 ];
 
 export const DEFAULT_BOAT = {
-  type: 'optimist', // les autres bateaux se prennent en navigation libre
+  type: 'optimist', // les autres se prennent en navigation libre et en balade
+  paddleHull: '#1fa3a3',
+  kayakHull: '#ee6a24',
   j80Hull: '#eef0ec',
   birdyfishHull: '#eef0ec',
   topazHull: '#eef0ec',
