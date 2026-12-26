@@ -93,7 +93,7 @@ export class Menu {
   buildHome() {
     const n = this.add('home', `
       <div class="home-in">
-        <h1>Voiles de<br><em>Quiberon</em></h1>
+        <h1>Voiles de <br><em>Quiberon</em></h1>
         <nav aria-label="Menu principal">
           <button type="button" class="btn primary" data-a="race">Nouvelle course</button>
           <button type="button" class="btn" data-a="free">Navigation libre</button>
