@@ -1,5 +1,7 @@
 # Voiles de Quiberon
 
+**[Jouer en ligne](https://kevinbdx35.github.io/-Voiles-de-Quiberon-/)**
+
 Jeu de voile en 3D dans le navigateur : régates contre cinq adversaires IA, balades et navigation libre en baie de Quiberon. Three.js, Vite et JavaScript, sans moteur physique externe.
 
 ```bash
