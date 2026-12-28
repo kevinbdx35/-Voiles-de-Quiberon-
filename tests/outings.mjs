@@ -80,6 +80,23 @@ if (process.argv[1].endsWith('outings.mjs')) {
   assert.equal(late.events.filter((e) => e === 'outingFailed').length, 1);
   const { shore } = late.race.course;
   assert.ok(Math.abs(shore.depth(late.race.home.x, late.race.home.z) - CLASSES.optimist.draft) < 0.25, "l'arrivée manque d'eau à la limite");
+  // La marée réelle du départ ne déplace pas l'arrivée : même point qu'à mi-marée, et le pilote rentre à temps.
+  for (const cls of ['optimist', 'j80', 'kayak']) {
+    const home = sail('ebb', cls, 12).race.homeFixed;
+    for (const tide of [-2.4, -1, 1, 2.4]) {
+      const { outing, race } = sail('ebb', cls, 12, { tide });
+      console.log('ebb', cls, `marée ${tide}`, outing.done ? 'ok' : 'ÉCHEC', Math.round(race.time), 'arrivée', Math.round(race.homeFixed));
+      assert.equal(race.homeFixed, home, `arrivée fixe, ${cls}, départ à ${tide} m`);
+      assert.ok(outing.done, `ebb ${cls}, départ à ${tide} m`);
+    }
+  }
+  // Le traînard trouve la même limite, que la mer soit basse ou haute au départ.
+  for (const tide of [-2, 2]) {
+    const slow = sail('ebb', 'optimist', 12, { idle: true, tide });
+    assert.ok(slow.outing.failed && !slow.outing.done, `traînard, départ à ${tide} m`);
+    const sh = slow.race.course.shore;
+    assert.ok(Math.abs(sh.depth(slow.race.home.x, slow.race.home.z) - CLASSES.optimist.draft) < 0.25, `l'arrivée manque d'eau à la limite, départ à ${tide} m`);
+  }
   // À basse mer de vive-eau, le J/80 peut encore valider les balises.
   assert.ok(sail('beacons', 'j80', 12, { tide: -2.7 }).outing.done, 'tour à marée très basse');
   assert.ok(sail('orange', 'j80', 12, { tide: -2.7 }).outing.done, "Port d'Orange à marée très basse");

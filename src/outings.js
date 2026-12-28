@@ -95,8 +95,9 @@ export class Outing {
     if (id === 'ebb') {
       this.tide = new FastTide(race, 1.4, -2.4, 1);
       this.setWind(knots);
-      // L'arrivée est un point fixe, que la mer finit par quitter.
-      race.homeFixed = shore.offshore(30 - cx, -cz, this.draft + EBB_MARGIN - shore.tide);
+      // L'arrivée est un point fixe, que la mer finit par quitter : son fond se compte depuis la mi-marée,
+      // quelle que soit la marée du moment (`depth` la contient, on l'annule).
+      race.homeFixed = shore.offshore(30 - cx, -cz, this.draft + EBB_MARGIN + shore.tide);
     }
     if (id === 'reef') this.tide = new FastTide(race, 0.3, -2, 300);
     this.steps = this.build();

@@ -251,6 +251,7 @@ export class Game {
   toMenu() {
     this.state = 'menu';
     this.outing = null;
+    this.reportWait = 0; // un bilan en attente ne doit pas s'ouvrir au menu
     this.report.hide();
     this.paused = false;
     this.controls.enabled = false;
@@ -407,6 +408,7 @@ export class Game {
 
   showReport() {
     this.reportWait = 0;
+    if (!this.outing) return; // plus de balade en cours : pas de bilan
     this.paused = true;
     this.controls.release();
     this.controls.enabled = false;
