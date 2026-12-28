@@ -5,7 +5,7 @@ import { conditionsText, weatherDetail } from '../weather.js';
 import { isDark } from '../sun.js';
 import { version } from '../../package.json';
 import { canFill, needsIcon } from './fullscreen.js';
-import { COURSES, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
+import { COURSES, EVENTS, eventOf, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
 import { SKINS } from '../sailor.js';
 import { formatMinutes, formatTime } from '../util.js';
 import { OUTINGS, OUTING_COURSE, incidents } from '../outings.js';
@@ -24,6 +24,14 @@ const swatches = (name, list, value) => `
   <div class="swatches" role="radiogroup" data-seg="${name}">
     ${list.map(([label, hex, v = hex]) => `<button type="button" role="radio" aria-checked="${String(v) === String(value)}" data-v="${v}" title="${label}" aria-label="${label}" style="--c:${hex}"></button>`).join('')}
   </div>`;
+
+// Vent, moment et bateau se règlent dans les trois écrans de départ : une seule valeur, montrée partout.
+const windSeg = (value) => segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, value);
+const timeSeg = (value) => segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, value);
+const BOAT_FIELD = `
+  <div class="field"><span class="label">Bateau</span>
+    <div class="pick"><p class="value" data-boat></p><button type="button" class="btn small" data-go="customize">Changer de bateau</button></div></div>`;
+const CREDIT = `<p class="credit">Kerbourgnec : rivage, maisons et balisage © contributeurs OpenStreetMap et OpenSeaMap, relief et fonds © <a href="https://doi.org/10.17183/L3D_BZH_2018_2021" target="_blank" rel="noreferrer">Shom - IGN, 2024</a>. Météo réelle : <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> (CC BY 4.0). Ne pas utiliser pour naviguer.</p>`;
 
 const COMMANDS = [
   ['Naviguer', [
@@ -61,9 +69,11 @@ export class Menu {
     this.store = store;
     this.api = api;
     this.stack = [];
+    this.from = []; // bouton qui a ouvert chaque écran : le focus y revient au retour
     this.root = root;
     this.screens = {};
     this.buildHome();
+    this.buildSail();
     this.buildCourses();
     this.buildOutings();
     this.buildLogbook();
@@ -105,27 +115,58 @@ export class Menu {
       <div class="home-in">
         <h1>Voiles de <br><em>Quiberon</em></h1>
         <nav aria-label="Menu principal">
-          <button type="button" class="btn primary" data-a="race">Nouvelle course</button>
-          <button type="button" class="btn" data-a="free">Navigation libre</button>
-          <button type="button" class="btn" data-go="outings">Balades</button>
-          <button type="button" class="btn" data-a="training">Entraînement</button>
-          <button type="button" class="btn" data-go="courses">Choix du parcours</button>
-          <button type="button" class="btn" data-go="customize">Personnaliser mon bateau</button>
-          <button type="button" class="btn" data-go="options">Options</button>
-          <button type="button" class="btn" data-go="commands">Commandes</button>
+          <div class="home-main">
+            <button type="button" class="btn primary" data-go="sail">Naviguer</button>
+            <button type="button" class="btn" data-go="outings">Balades</button>
+            <button type="button" class="btn" data-go="courses">Régater</button>
+          </div>
+          <div class="home-more">
+            <button type="button" class="btn small" data-go="customize">Mon bateau <span class="sub" data-boat></span></button>
+            <button type="button" class="btn small" data-go="options">Réglages</button>
+          </div>
         </nav>
       </div>
       <p class="version">Version ${version}</p>`);
-    n.querySelector('[data-a=race]').addEventListener('click', () => this.api.start('race'));
-    n.querySelector('[data-a=free]').addEventListener('click', () => this.api.start('free'));
-    n.querySelector('[data-a=training]').addEventListener('click', () => this.api.start('training'));
+  }
+
+  /** Navigation libre : le plan d'eau, le bateau, le vent et le moment, puis le départ. */
+  buildSail() {
+    const sel = this.store.selection;
+    const n = this.add('sail', `
+      <div class="panel wide">
+        <h2>Naviguer</h2>
+        <p class="lede">Navigation libre : ni bouées, ni chrono, ni pénalités.</p>
+        <div class="fields two">
+          <div class="field"><span class="label">Plan d'eau</span>${segmented('course', Object.fromEntries(Object.values(COURSES).map((c) => [c.id, c.name])), sel.course)}</div>
+          ${BOAT_FIELD}
+          <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
+            <p class="note" data-live role="status"></p></div>
+          <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
+            <p class="note" data-night hidden></p></div>
+        </div>
+        <div class="row sticky">
+          <button type="button" class="btn primary" data-a="go">Larguer les amarres</button>
+          <button type="button" class="btn" data-back>Retour</button>
+          <p class="recap" data-recap></p>
+        </div>
+        ${CREDIT}
+      </div>`);
+    this.bindSeg(n, 'course', (v) => { sel.course = v; this.api.preview('course'); this.showLive(); });
+    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); this.showLive(); this.showRecap(); });
+    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
+    n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start('free'));
+  }
+
+  /** Épreuve choisie dans « Régater ». Une ancienne sauvegarde peut encore dire « free ». */
+  get event() {
+    return eventOf(this.store.selection.mode);
   }
 
   buildCourses() {
     const sel = this.store.selection;
     const n = this.add('courses', `
       <div class="panel wide">
-        <h2>Choix du parcours</h2>
+        <h2>Régater</h2>
         <div class="course-list" role="radiogroup" data-seg="course">
           ${Object.values(COURSES).map((c) => `
             <button type="button" class="course" role="radio" aria-checked="${c.id === sel.course}" data-v="${c.id}">
@@ -134,32 +175,49 @@ export class Menu {
             </button>`).join('')}
         </div>
         <div class="fields two">
-          <div class="field"><span class="label">Vent</span>${segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, sel.wind)}
+          <div class="field"><span class="label">Épreuve</span>${segmented('mode', EVENTS, this.event)}
+</div>
+          <div class="field"><span class="label">Bateau</span><p class="value">Optimist</p>
+            <p class="note" data-fleet></p></div>
+          <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
             <p class="note" data-live role="status"></p></div>
-          <div class="field"><span class="label">Mode</span>${segmented('mode', { race: 'Course', trial: 'Contre-la-montre', free: 'Navigation libre' }, sel.mode)}</div>
-          <div class="field"><span class="label">Moment</span>${segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, sel.time)}
+          <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
             <p class="note" data-night hidden></p></div>
         </div>
         <div class="row sticky">
           <button type="button" class="btn primary" data-a="go">Prendre le départ</button>
           <button type="button" class="btn" data-back>Retour</button>
+          <p class="recap" data-recap></p>
         </div>
-        <p class="credit">Kerbourgnec : rivage, maisons et balisage © contributeurs OpenStreetMap et OpenSeaMap, relief et fonds © <a href="https://doi.org/10.17183/L3D_BZH_2018_2021" target="_blank" rel="noreferrer">Shom - IGN, 2024</a>. Météo réelle : <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> (CC BY 4.0). Ne pas utiliser pour naviguer.</p>
+        ${CREDIT}
       </div>`);
     this.bindSeg(n, 'course', (v) => { sel.course = v; this.api.preview('course'); this.showLive(); });
-    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.showBests(); this.api.preview('wind'); this.showLive(); });
-    this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showLive(); this.showNight(); });
-    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); });
-    n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start(sel.mode));
+    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.showBests(); this.api.preview('wind'); this.showLive(); this.showRecap(); });
+    this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showRecap(); });
+    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
+    n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start(this.event));
+  }
+
+  /** Rappel des choix à côté du bouton de départ : sur un téléphone couché, les réglages sont plus bas. */
+  showRecap() {
+    const { wind, time } = this.store.selection;
+    const chosen = [wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label, { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }[time]];
+    this.screens.sail.querySelector('[data-recap]').textContent = chosen.filter(Boolean).join(', ');
+    this.screens.courses.querySelector('[data-recap]').textContent = [EVENTS[this.event], ...chosen].filter(Boolean).join(', ');
+    // Les épreuves se courent en Optimist : on le dit d'autant plus que le joueur a choisi un autre bateau.
+    const own = CLASSES[this.boatClass].name;
+    this.screens.courses.querySelector('[data-fleet]').textContent = this.boatClass === 'optimist'
+      ? "Course, contre-la-montre et entraînement se font en Optimist."
+      : `Les épreuves se font en Optimist. Votre ${own} reste pour « Naviguer » et « Balades ».`;
   }
 
   showNight() {
-    const { time, mode } = this.store.selection;
+    const { time } = this.store.selection;
     const dark = time === 'night' || (time === 'now' && isDark());
     const light = time === 'now' ? 'au crépuscule' : 'de jour';
     const lead = time === 'now' ? 'Il fait nuit à Quiberon. ' : '';
     const boat = this.store.boat.type === 'j80' ? '' : `${lead}De nuit, il faut des feux : seul le J/80 en a. Avec votre bateau, vous partirez ${light}.`;
-    for (const [name, text] of [['courses', mode === 'free' ? boat : `${lead}La nuit ne vaut qu'en navigation libre. Ici, vous partirez ${light}.`], ['outings', boat]]) {
+    for (const [name, text] of [['sail', boat], ['courses', `${lead}La nuit ne vaut qu'en navigation libre et en balade. Ici, vous partirez ${light}.`], ['outings', boat]]) {
       const note = this.screens[name].querySelector('[data-night]');
       note.textContent = text;
       note.hidden = !dark || !text;
@@ -168,26 +226,29 @@ export class Menu {
 
   /** Annonce le vent et la marée du moment, et où leur force réelle s'applique. */
   async showLive() {
-    const note = this.screens.courses.querySelector('[data-live]');
-    const { wind, mode, course } = this.store.selection;
+    const screen = this.current;
+    const note = this.screens[screen]?.querySelector('[data-live]');
+    if (!note) return;
+    const free = screen === 'sail';
+    const { wind, course } = this.store.selection;
     const sea = !!COURSES[course].place;
     const live = wind === LIVE_WIND;
     const usual = WIND_LEVELS[LIVE_FALLBACK].label;
     note.textContent = 'Lecture de la météo...';
     const w = await this.api.weather();
     const now = this.store.selection;
-    if (now.wind !== wind || now.mode !== mode || now.course !== course) return;
+    if (this.current !== screen || now.wind !== wind || now.course !== course) return;
     if (!w) note.textContent = 'Météo injoignable : vent et marée habituels du parcours.';
-    else if (live && mode === 'free' && sea) note.textContent = weatherDetail(w);
+    else if (live && free && sea) note.textContent = weatherDetail(w);
     else note.textContent = `${conditionsText(w, sea)}${live ? ` La force réelle ne vaut qu'en navigation libre à Kerbourgnec ou dans la baie : ici, « ${usual} ».` : ''}`;
   }
 
   showBests() {
-    const { mode } = this.store.selection;
+    const mode = this.event;
     const wind = WIND_LEVELS[this.store.selection.wind] ? this.store.selection.wind : LIVE_FALLBACK;
     this.screens.courses.querySelectorAll('[data-best]').forEach((b) => {
       const t = this.store.getBest(mode, b.dataset.best, wind);
-      b.textContent = mode === 'free' ? '' : t ? `Record : ${formatTime(t)}` : 'Pas encore de record';
+      b.textContent = mode === 'training' ? '' : t ? `Record : ${formatTime(t)}` : 'Pas encore de record';
     });
   }
 
@@ -211,10 +272,10 @@ export class Menu {
             </button>`).join('')}
         </div>
         <div class="fields two">
-          <div class="field"><span class="label">Vent</span>${segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, sel.wind)}</div>
-          <div class="field"><span class="label">Moment</span>${segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, sel.time)}
+          <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}</div>
+          <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
             <p class="note" data-night hidden></p></div>
-          <div class="field"><span class="label">Bateau</span><p class="value" data-boat></p></div>
+          ${BOAT_FIELD}
         </div>
         <div class="row sticky">
           <button type="button" class="btn primary" data-a="go">Partir</button>
@@ -234,7 +295,6 @@ export class Menu {
 
   showOutings() {
     const n = this.screens.outings;
-    n.querySelector('[data-boat]').textContent = CLASSES[this.boatClass].name;
     n.querySelectorAll('[data-done]').forEach((b) => {
       const t = this.store.getBest('outing', b.dataset.done, this.boatClass);
       const done = this.store.log.some((e) => e.outing === b.dataset.done && e.done);
@@ -329,7 +389,7 @@ export class Menu {
         <input id="vol-${k}" type="range" min="0" max="1" step="0.05" value="${s.volumes[k]}" data-vol="${k}" /></div>`;
     const n = this.add('options', `
       <div class="panel">
-        <h2>Options</h2>
+        <h2>Réglages</h2>
         <div class="fields">
           ${slider('master', 'Volume général')}
           ${slider('ambient', 'Vent et vagues')}
@@ -343,7 +403,10 @@ export class Menu {
           ${canFill ? `<div class="field"><span class="label">Plein écran</span>${segmented('fullscreen', { true: 'Oui', false: 'Non' }, String(s.fullscreen))}</div>` : ''}
           ${needsIcon ? `<div class="field"><span class="label">Plein écran</span><p class="note">Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». Ouvrez ensuite le jeu avec son icône.</p></div>` : ''}
         </div>
-        <div class="row"><button type="button" class="btn primary" data-back>Terminé</button></div>
+        <div class="row">
+          <button type="button" class="btn primary" data-back>Terminé</button>
+          <button type="button" class="btn" data-go="commands">Commandes</button>
+        </div>
       </div>`);
     n.querySelectorAll('[data-vol]').forEach((i) => {
       const paint = () => i.style.setProperty('--p', `${i.value * 100}%`);
@@ -388,7 +451,7 @@ export class Menu {
         <nav>
           <button type="button" class="btn primary" data-a="resume">Reprendre</button>
           <button type="button" class="btn" data-a="restart">Recommencer</button>
-          <button type="button" class="btn" data-go="options">Options</button>
+          <button type="button" class="btn" data-go="options">Réglages</button>
           <button type="button" class="btn" data-go="commands">Commandes</button>
           <button type="button" class="btn" data-a="quit">Retour au menu</button>
         </nav>
@@ -407,38 +470,47 @@ export class Menu {
       n.inert = !on;
       n.setAttribute('aria-hidden', !on);
     }
-    // Le vent et le moment se règlent dans deux écrans : ils montrent la même valeur.
-    for (const k of ['wind', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
+    // Le plan d'eau, le vent et le moment se règlent dans plusieurs écrans : ils montrent la même valeur.
+    for (const k of ['course', 'wind', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
+    for (const b of this.root.querySelectorAll('[data-boat]')) b.textContent = CLASSES[this.boatClass].name;
     this.showNight();
+    this.showRecap();
     if (this.current === 'outings') this.showOutings();
     if (this.current === 'logbook') this.showLogbook();
-    if (this.current === 'courses') { this.showBests(); this.drawPreviews(); this.showLive(); }
+    if (this.current === 'courses') { this.showBests(); this.drawPreviews(); }
+    this.showLive();
     this.api.screen(this.current);
   }
 
   open(name) {
     this.stack.push(name);
+    this.from[this.stack.length - 1] = document.activeElement;
     this.sync();
     this.screens[name].querySelector('.btn.primary')?.focus({ preventScroll: true });
   }
 
   back() {
     if (this.stack.length < 2) return false;
+    const opener = this.from[this.stack.length - 1];
     this.stack.pop();
     this.sync();
+    // Le focus revient sur le bouton qui avait ouvert l'écran, s'il est encore à l'écran.
+    if (opener && this.screens[this.current]?.contains(opener)) opener.focus({ preventScroll: true });
     return true;
   }
 
   close() {
     this.stack = [];
+    this.from = [];
     this.sync();
   }
 
   onKey(e) {
-    if (!this.current || !['ArrowDown', 'ArrowUp'].includes(e.key) || e.target.matches('input')) return;
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!this.current || !step || e.target.matches('input')) return;
     const items = [...this.screens[this.current].querySelectorAll('button')];
     const i = items.indexOf(document.activeElement);
-    const next = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+    const next = items[(i + step + items.length) % items.length];
     next?.focus();
     e.preventDefault();
   }

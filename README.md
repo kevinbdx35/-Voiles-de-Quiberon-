@@ -24,9 +24,9 @@ npm run dev      # http://localhost:5173
 | R | Redresser ou replacer le bateau |
 | Échap | Pause |
 
-Sur téléphone, la barre est progressive : posez le pouce sur la piste en bas à gauche et glissez. Un petit écart corrige le cap, un grand donne toute la barre. Les flèches restent disponibles dans Options.
+Sur téléphone, la barre est progressive : posez le pouce sur la piste en bas à gauche et glissez. Un petit écart corrige le cap, un grand donne toute la barre. Les flèches restent disponibles dans Réglages.
 
-Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit. Pour monter, tirez des bords à environ 45° du vent. Les taches sombres sur l'eau sont de vraies risées : elles descendent le vent, avec 3 nœuds de plus environ en brise moyenne. Un message annonce celles qui arrivent sur votre route (réglable dans Options).
+Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit. Pour monter, tirez des bords à environ 45° du vent. Les taches sombres sur l'eau sont de vraies risées : elles descendent le vent, avec 3 nœuds de plus environ en brise moyenne. Un message annonce celles qui arrivent sur votre route (réglable dans Réglages).
 
 ## Simulation
 
@@ -76,7 +76,7 @@ Modèles, textures et sons sont générés par le code. Police Archivo (OFL), ic
 
 ## Fusion Plus
 
-Deuxième bateau, à choisir dans « Personnaliser mon bateau », en solo ou à deux, pour la navigation libre. Les courses et l'entraînement se font en Optimist.
+Deuxième bateau, à choisir dans « Mon bateau », en solo ou à deux, pour la navigation libre. Les courses et l'entraînement se font en Optimist.
 
 - Longueur, largeur, poids et surfaces de voile (5,25 m² et 1,75 m²) : fiche du constructeur.
 - Stabilité, rappel, résistance, mât, dérive et safran : estimés, d'après photos et par comparaison avec l'Optimist.
@@ -85,7 +85,7 @@ Deuxième bateau, à choisir dans « Personnaliser mon bateau », en solo ou à 
 
 ## Topaz 16
 
-Catamaran de sport, à choisir dans « Personnaliser mon bateau », en solo ou à deux, pour la navigation libre. C'est la version 16 CX, avec gennaker.
+Catamaran de sport, à choisir dans « Mon bateau », en solo ou à deux, pour la navigation libre. C'est la version 16 CX, avec gennaker.
 
 - Longueur, largeur, grand-voile (11,58 m²) et foc (2,67 m²) : [fiche World Sailing](https://www.sailing.org/tools/documents/TopazCat16Brochure2018-[9794].pdf). Poids armé (140 kg) et gennaker (11,18 m²) : fiches de vente, qui ne donnent pas toutes les mêmes chiffres.
 - Coques, mât, voiles et couleurs : d'après les deux photos de cette fiche, sans les reprendre. Mât, safrans, stabilité et résistance : estimés.
@@ -94,7 +94,7 @@ Catamaran de sport, à choisir dans « Personnaliser mon bateau », en solo ou �
 
 ## Birdyfish
 
-Dériveur à foils à deux, à choisir dans « Personnaliser mon bateau », pour la navigation libre. Il vole.
+Dériveur à foils à deux, à choisir dans « Mon bateau », pour la navigation libre. Il vole.
 
 - Longueur (4,70 m), largeurs (1,88 m, 4,20 m foils descendus), poids armé (145 kg), tirant d'eau (1 m), mât, foc (4,3 m²) et code 0 (11 m²) : [site du constructeur](https://www.birdyfish.com/birdyfish/). Pour la grand-voile, la page annonce 9 m² et le tableau comparatif 9,7 m² : le jeu prend 9,7 m².
 - Vol réglé sur les chiffres du constructeur : décollage par 8 nœuds de vent au travers (sous code 0) à 8 nœuds de vitesse, 15 à 20 nœuds en vol, 27 au plus. Traînée des foils, stabilité et rappel : estimés.
@@ -105,7 +105,7 @@ Dériveur à foils à deux, à choisir dans « Personnaliser mon bateau », pour
 
 ## J/80
 
-Quillard de 8 m, à choisir dans « Personnaliser mon bateau », pour la navigation libre. Toujours mené à quatre.
+Quillard de 8 m, à choisir dans « Mon bateau », pour la navigation libre. Toujours mené à quatre.
 
 - Dimensions, poids, lest (675 kg), voilure (21 m² et 14 m²), plan de pont et plan de voilure : [manuel J Europe](https://yachting.web.cern.ch/documentation/keelboats/files/j80/J80_Owner_Guide_Europe.pdf). Spi de 65 m² : fiches de vente.
 - Vitesses : résistance réglée sur le diagramme du [guide J/Boats](https://yachting.web.cern.ch/documentation/keelboats/files/j80/J80_User_Guide.pdf). `node tests/j80.mjs` mesure l'écart. Stabilité, inertie et départ au lof : estimés.
@@ -115,7 +115,7 @@ Quillard de 8 m, à choisir dans « Personnaliser mon bateau », pour la navigat
 
 ## Paddle et kayak
 
-À choisir dans « Personnaliser mon bateau », pour la navigation libre et les balades seulement : un paddle de randonnée, et un kayak ouvert à une ou deux places. Ni voile ni gouvernail : le vent ne fait que freiner, pousser ou faire dériver.
+À choisir dans « Mon bateau », pour la navigation libre et les balades seulement : un paddle de randonnée, et un kayak ouvert à une ou deux places. Ni voile ni gouvernail : le vent ne fait que freiner, pousser ou faire dériver.
 
 - Sans rien toucher, on pagaie tranquillement. `Z` pagaie plus fort, tant que le souffle tient (la jauge, à droite du cadran). `S` freine, recule et stabilise. `Q` et `D` tournent, même à l'arrêt, en pagayant du côté opposé. Espace fait demi-tour sur place. `E` passe à la pagaie à la demande.
 - Vitesses sans vent, allure tranquille puis effort : environ 2,6 et 3,6 nœuds en paddle, 3 et 4,1 en kayak seul, 3,3 et 4,5 à deux. Face à 12 nœuds de vent, le paddle tombe vers 1,6 nœud.

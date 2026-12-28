@@ -16,6 +16,11 @@ export const WIND_LEVELS = {
   strong: { label: 'Bonne brise', knots: 16.5 },
 };
 
+/** Épreuves de « Régater ». La navigation libre a sa propre entrée au menu. */
+export const EVENTS = { race: 'Course', trial: 'Contre-la-montre', training: 'Entraînement' };
+/** Épreuve à proposer pour un mode sauvegardé : un ancien profil peut dire « free », ou n'importe quoi. */
+export const eventOf = (mode) => (Object.hasOwn(EVENTS, mode) ? mode : 'race');
+
 /** Vent « Météo réelle » : navigation libre à Kerbourgnec. Partout ailleurs, `LIVE_FALLBACK` s'applique. */
 export const LIVE_WIND = 'live';
 export const LIVE_FALLBACK = 'medium';
