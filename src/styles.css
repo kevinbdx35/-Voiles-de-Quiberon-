@@ -622,6 +622,15 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .regatta .credit { margin-top: 8px; }
 }
 
+/* Ordinateur : le bouton de départ collé descend jusqu'au bord, sans bande où l'on verrait défiler les réglages. */
+@media (min-height: 561px) and (min-width: 701px) {
+  .regatta .row.sticky { bottom: calc(-1 * var(--safe-b)); padding-bottom: max(8px, var(--safe-b)); }
+}
+/* Écran étroit : les quatre vents sur deux lignes. */
+@media (max-width: 599px), (max-width: 700px) and (min-height: 561px) {
+  .regatta .seg[data-seg="wind"] button { padding-inline: 12px; }
+}
+
 /* Balades et carnet de bord */
 .hud[data-mode="free"][data-outing] .pips { display: flex; }
 .value { margin: 0; font-weight: 650; }
