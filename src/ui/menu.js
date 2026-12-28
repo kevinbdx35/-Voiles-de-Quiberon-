@@ -176,8 +176,8 @@ export class Menu {
   buildCourses() {
     const sel = this.store.selection;
     const n = this.add('courses', `
-      <div class="panel regatta">
-        <div class="regatta-list">
+      <div class="panel setup">
+        <div class="setup-list">
           <header class="head">
             <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
             <h2>Régater</h2>
@@ -191,7 +191,7 @@ export class Menu {
               </button>`).join('')}
           </div>
         </div>
-        <div class="regatta-set">
+        <div class="setup-set">
           <div class="fields">
             <div class="field"><span class="label">Épreuve</span>${segmented('mode', EVENTS, this.event)}</div>
             <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
@@ -203,7 +203,7 @@ export class Menu {
             <p class="recap" data-recap hidden></p>
             <button type="button" class="btn primary" data-a="go">Prendre le départ</button>
           </div>
-          <p class="note fleet">Toutes les épreuves se font en Optimist.</p>
+          <p class="note setup-note">Toutes les épreuves se font en Optimist.</p>
           ${CREDIT}
         </div>
       </div>`);
@@ -215,11 +215,7 @@ export class Menu {
       this.drawPreviews();
       n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
     });
-    // Le rappel des choix ne sert que si l'épreuve, le vent ou le moment sont hors de l'écran, derrière le bouton de départ compris.
-    if ('IntersectionObserver' in window) {
-      const recap = n.querySelector('[data-recap]');
-      new IntersectionObserver(([e]) => { recap.hidden = e.intersectionRatio > 0.98; }, { root: n, rootMargin: '0px 0px -76px 0px', threshold: [0, 0.5, 0.98, 1] }).observe(n.querySelector('.fields'));
-    }
+    this.watchRecap(n);
     this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.showBests(); this.api.preview('wind'); this.showLive(); this.showRecap(); });
     this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showRecap(); });
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
@@ -236,12 +232,20 @@ export class Menu {
     this.screens.home.querySelector('[data-sail-brief]').textContent = say(name.replace(/^École de /, ''));
   }
 
+  /** Le rappel des choix ne sert que si un réglage est hors de l'écran, derrière le bouton de départ compris. */
+  watchRecap(n) {
+    if (!('IntersectionObserver' in window)) return;
+    const recap = n.querySelector('[data-recap]');
+    new IntersectionObserver(([e]) => { recap.hidden = e.intersectionRatio > 0.98; }, { root: n, rootMargin: '0px 0px -76px 0px', threshold: [0, 0.5, 0.98, 1] }).observe(n.querySelector('.fields'));
+  }
+
   /** Rappel des choix à côté du bouton de départ : sur un téléphone couché, les réglages sont plus bas. */
   showRecap() {
     const { wind, time } = this.store.selection;
     const chosen = [wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label, { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }[time]];
     this.screens.sail.querySelector('[data-recap]').textContent = chosen.filter(Boolean).join(', ');
     this.screens.courses.querySelector('[data-recap]').textContent = [EVENTS[this.event], ...chosen].filter(Boolean).join(', ');
+    this.screens.outings.querySelector('[data-recap]').textContent = [CLASSES[this.boatClass].name, ...chosen].filter(Boolean).join(', ');
   }
 
   showNight() {
@@ -296,31 +300,47 @@ export class Menu {
     const list = Object.values(OUTINGS);
     let chosen = list[0].id;
     const n = this.add('outings', `
-      <div class="panel wide solid">
-        <h2>Balades</h2>
-        <p class="lede">Devant l'école de Kerbourgnec, avec le bateau de votre choix.</p>
-        <div class="course-list" role="radiogroup" data-seg="outing">
-          ${list.map((o) => `
-            <button type="button" class="course" role="radio" aria-checked="${o.id === chosen}" data-v="${o.id}">
-              <canvas data-outing="${o.id}"></canvas>
-              <span class="course-text"><b>${o.title}</b><span>${o.summary}</span><small data-done="${o.id}"></small></span>
-            </button>`).join('')}
+      <div class="panel setup">
+        <div class="setup-list">
+          <header class="head">
+            <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+            <h2>Balades</h2>
+            <button type="button" class="btn small head-link" data-go="logbook">Carnet de bord</button>
+          </header>
+          <div class="fold-list" role="radiogroup" aria-label="Sorties" data-seg="outing">
+            ${list.map((o) => `
+              <button type="button" class="fold" role="radio" aria-checked="${o.id === chosen}" data-v="${o.id}">
+                <span class="fold-plan"><canvas data-outing="${o.id}"></canvas></span>
+                <span class="fold-text"><b>${o.title}</b><span class="fold-sum">${o.summary}</span><small class="fold-best" data-done="${o.id}"></small></span>
+                <span class="fold-time" data-time="${o.id}"></span>
+              </button>`).join('')}
+          </div>
         </div>
-        <div class="fields two">
-          <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}</div>
-          <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
-            <p class="note" data-night hidden></p></div>
-          ${BOAT_FIELD}
-        </div>
-        <div class="row sticky">
-          <button type="button" class="btn primary" data-a="go">Partir</button>
-          <button type="button" class="btn" data-go="logbook">Carnet de bord</button>
-          <button type="button" class="btn" data-back>Retour</button>
+        <div class="setup-set">
+          <div class="fields">
+            <div class="field"><span class="label">Bateau</span>
+              <button type="button" class="line" data-go="customize"><b data-boat></b><span class="full">Changer de bateau</span><span class="brief">Changer</span>${icon('caret')}</button></div>
+            <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}</div>
+            <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
+              <p class="note" data-night hidden></p></div>
+          </div>
+          <div class="row sticky">
+            <p class="recap" data-recap hidden></p>
+            <button type="button" class="btn primary" data-a="go">Partir</button>
+          </div>
+          <p class="note setup-note">Départ devant l'école de Kerbourgnec.</p>
+          ${CREDIT}
         </div>
       </div>`);
-    this.bindSeg(n, 'outing', (v) => { chosen = v; });
-    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); });
-    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); });
+    // La sortie choisie s'ouvre, les autres se replient : son plan se dessine alors, et elle reste à l'écran.
+    this.bindSeg(n, 'outing', (v) => {
+      chosen = v;
+      this.drawOutings();
+      n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
+    });
+    this.watchRecap(n);
+    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); this.showRecap(); });
+    this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start('free', chosen));
   }
 
@@ -334,6 +354,8 @@ export class Menu {
       const t = this.store.getBest('outing', b.dataset.done, this.boatClass);
       const done = this.store.log.some((e) => e.outing === b.dataset.done && e.done);
       b.textContent = t ? `Record : ${formatMinutes(t)}` : done ? 'Réussie avec un autre bateau' : 'Pas encore réussie';
+      // Repliée, une sortie ne montre que son temps avec le bateau choisi, s'il existe.
+      n.querySelector(`[data-time="${b.dataset.done}"]`).textContent = t ? formatMinutes(t) : '';
     });
     this.drawOutings();
   }

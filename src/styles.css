@@ -509,8 +509,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .screen, .screen.open { transform: none; }
   .home.open .btn, .boot-bar i { animation: none; }
   .card, .home-more .btn.small { transition: background-color 160ms ease, border-color 160ms ease; }
-  .back { transition: background-color 160ms ease; }
-  .back:active { transform: none; }
+  .back, .line { transition: background-color 160ms ease, border-color 160ms ease; }
+  .back:active, .line:active { transform: none; }
   .card:active, .home-more .btn.small:active { transform: none; }
   .toast p { transform: none; }
   .board li { transition: none; }
@@ -556,7 +556,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .fold[aria-checked="false"]:hover { background: rgb(243 245 241 / 0.07); border-color: rgb(243 245 241 / 0.36); }
 }
 
-/* En-tête d'écran : flèche de retour, puis le titre. */
+/* En-tête d'écran : flèche de retour, titre, et parfois un accès à droite. */
 .head { display: flex; align-items: center; gap: 6px; margin: 0 0 14px -12px; }
 .head h2 { margin: 0; font-size: 34px; }
 .back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; transition: transform 140ms var(--ease-out), background-color 160ms ease; }
@@ -564,47 +564,67 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 .back .icon svg { width: 20px; height: 20px; }
 .back:active { transform: scale(0.94); }
 @media (hover: hover) and (pointer: fine) { .back:hover { background: rgb(243 245 241 / 0.1); } }
+.head-link { flex: none; margin-left: auto; }
+/* Ligne de choix : la valeur à gauche, l'action et son chevron à droite. */
+.line {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 10px 0 14px; text-align: left; font-size: 15px; font-weight: 650; white-space: nowrap;
+  border: 1px solid var(--ink-line); border-radius: var(--radius); background: transparent; transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+}
+.line b { margin-right: auto; font-weight: 700; color: var(--accent); }
+.line .icon svg { width: 16px; height: 16px; }
+.line .brief { display: none; }
+.line:active { transform: scale(0.99); }
+@media (hover: hover) and (pointer: fine) { .line:hover { background: rgb(243 245 241 / 0.07); border-color: rgb(243 245 241 / 0.36); } }
+/* Colonne étroite : « Changer » suffit, pour qu'un nom long (« Kayak deux places ») tienne sur la ligne. */
+@media (max-width: 359px), (max-height: 560px) and (min-width: 600px) and (max-width: 759px) {
+  .line .full { display: none; }
+  .line .brief { display: inline; }
+}
+@media (max-width: 359px) {
+  .head h2 { font-size: 23px; }
+  .head-link { padding-inline: 10px; font-size: 14px; }
+}
 
-/* « Régater » : parcours, puis épreuve, vent et moment, puis le départ. */
-.regatta { width: min(600px, 100%); padding: 26px 32px 22px; background: var(--ink); }
-.regatta-list, .regatta-set { display: contents; }
-.regatta .fields { gap: 12px; margin-top: 16px; }
-.regatta .field { gap: 6px; }
-.regatta .label { font-size: 13px; }
-.regatta .seg { flex-wrap: nowrap; }
-.regatta .seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 8px; text-align: center; line-height: 1.15; }
-.regatta .seg[data-seg="wind"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.regatta .seg[data-seg="time"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.regatta .row.sticky { display: grid; gap: 6px; margin-top: 14px; padding: 10px 0 8px; background: var(--ink); box-shadow: none; }
-.regatta .row.sticky .btn { min-height: 54px; text-align: center; font-size: 18px; font-weight: 800; font-stretch: 112%; }
-.regatta .recap { display: block; margin: 0; text-align: center; font-size: 13px; }
-.regatta .fleet { text-align: center; }
-.regatta .credit { margin-top: 12px; }
+/* Écran de départ (« Régater », « Balades ») : la liste, puis les réglages, puis le départ. */
+.setup { width: min(600px, 100%); padding: 26px 32px 22px; background: var(--ink); }
+.setup-list, .setup-set { display: contents; }
+.setup .fields { gap: 12px; margin-top: 16px; }
+.setup .field { gap: 6px; }
+.setup .label { font-size: 13px; }
+.setup .seg { flex-wrap: nowrap; }
+.setup .seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 8px; text-align: center; line-height: 1.15; }
+.setup .seg[data-seg="wind"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.setup .seg[data-seg="time"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.setup .row.sticky { display: grid; gap: 6px; margin-top: 14px; padding: 10px 0 8px; background: var(--ink); box-shadow: none; }
+.setup .row.sticky .btn { min-height: 54px; text-align: center; font-size: 18px; font-weight: 800; font-stretch: 112%; }
+.setup .recap { display: block; margin: 0; text-align: center; font-size: 13px; }
+.setup .setup-note { text-align: center; }
+.setup .credit { margin-top: 12px; }
 /* Écran bas et large : les parcours à gauche, les réglages et le départ à droite. */
 @media (max-height: 560px) and (min-width: 600px) {
-  .screen.courses { align-items: stretch; padding: 0; }
-  .regatta {
+  .screen.courses, .screen.outings { align-items: stretch; padding: 0; }
+  .setup {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 26px; width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none;
     padding: max(10px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l);
   }
-  .regatta-list { display: block; min-width: 0; }
-  .regatta-set { display: flex; flex-direction: column; min-width: 0; }
+  .setup-list { display: block; min-width: 0; }
+  .setup-set { display: flex; flex-direction: column; min-width: 0; }
   .head { margin-bottom: 4px; }
   .head h2 { font-size: 24px; }
   .fold-plan { width: 104px; min-height: 96px; }
   .fold[aria-checked="true"] b { font-size: 17px; }
   .fold-sum, .fold-best { font-size: 13px; }
-  .regatta .fields { gap: 8px; margin-top: 0; }
-  .regatta .field { gap: 4px; }
-  .regatta .seg button { font-size: 14px; padding-inline: 4px; }
-  .regatta .row.sticky { margin-top: 8px; padding: 8px 0 6px; }
-  .regatta .row.sticky .btn { min-height: 48px; }
-  .regatta .credit { margin-top: 8px; }
+  .setup .fields { gap: 8px; margin-top: 0; }
+  .setup .field { gap: 4px; }
+  .setup .seg button { font-size: 14px; padding-inline: 4px; }
+  .setup .row.sticky { margin-top: 8px; padding: 8px 0 6px; }
+  .setup .row.sticky .btn { min-height: 48px; }
+  .setup .credit { margin-top: 8px; }
 }
 /* Écran étroit : une colonne, sur tout l'écran. Serré pour que tout tienne jusqu'au départ sur un téléphone debout. */
 @media (max-width: 599px), (max-width: 700px) and (min-height: 561px) {
-  .screen.courses { align-items: stretch; padding: 0; }
-  .regatta { width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none; padding: max(8px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l); }
+  .screen.courses, .screen.outings { align-items: stretch; padding: 0; }
+  .setup { width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none; padding: max(8px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l); }
   .head { margin-bottom: 4px; }
   .head h2 { font-size: 26px; }
   .fold-list { gap: 5px; }
@@ -612,23 +632,23 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .fold[aria-checked="true"] .fold-text { padding-block: 8px; gap: 2px; }
   .fold[aria-checked="true"] b { font-size: 18px; }
   .fold-sum, .fold-best { font-size: 13px; line-height: 1.3; }
-  .regatta .fields { gap: 7px; margin-top: 9px; }
-  .regatta .field { gap: 4px; }
-  .regatta .label { font-size: 12.5px; }
-  .regatta .note { font-size: 12.5px; line-height: 1.3; }
-  .regatta .seg button { font-size: 14px; padding-inline: 4px; }
-  .regatta .row.sticky { margin-top: 4px; padding: 7px 0 6px; }
-  .regatta .row.sticky .btn { min-height: 48px; }
-  .regatta .credit { margin-top: 8px; }
+  .setup .fields { gap: 7px; margin-top: 9px; }
+  .setup .field { gap: 4px; }
+  .setup .label { font-size: 12.5px; }
+  .setup .note { font-size: 12.5px; line-height: 1.3; }
+  .setup .seg button { font-size: 14px; padding-inline: 4px; }
+  .setup .row.sticky { margin-top: 4px; padding: 7px 0 6px; }
+  .setup .row.sticky .btn { min-height: 48px; }
+  .setup .credit { margin-top: 8px; }
 }
 
 /* Ordinateur : le bouton de départ collé descend jusqu'au bord, sans bande où l'on verrait défiler les réglages. */
 @media (min-height: 561px) and (min-width: 701px) {
-  .regatta .row.sticky { bottom: calc(-1 * var(--safe-b)); padding-bottom: max(8px, var(--safe-b)); }
+  .setup .row.sticky { bottom: calc(-1 * var(--safe-b)); padding-bottom: max(8px, var(--safe-b)); }
 }
 /* Écran étroit : les quatre vents sur deux lignes. */
 @media (max-width: 599px), (max-width: 700px) and (min-height: 561px) {
-  .regatta .seg[data-seg="wind"] button { padding-inline: 12px; }
+  .setup .seg[data-seg="wind"] button { padding-inline: 12px; }
 }
 
 /* Balades et carnet de bord */
