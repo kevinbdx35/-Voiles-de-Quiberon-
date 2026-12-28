@@ -580,10 +580,6 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .line .full { display: none; }
   .line .brief { display: inline; }
 }
-@media (max-width: 359px) {
-  .head h2 { font-size: 23px; }
-  .head-link { padding-inline: 10px; font-size: 14px; }
-}
 
 /* Écran de départ (« Régater », « Balades ») : la liste, puis les réglages, puis le départ. */
 .setup { width: min(600px, 100%); padding: 26px 32px 22px; background: var(--ink); }
@@ -649,6 +645,13 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 /* Écran étroit : les quatre vents sur deux lignes. */
 @media (max-width: 599px), (max-width: 700px) and (min-height: 561px) {
   .setup .seg[data-seg="wind"] button { padding-inline: 12px; }
+}
+
+/* Écran ou colonne étroits : l'en-tête de « Balades » se resserre pour que « Carnet de bord » reste dans la largeur de la liste. */
+@media (max-width: 359px), (max-height: 560px) and (min-width: 600px) and (max-width: 659px) {
+  .screen.outings .head { gap: 2px; }
+  .screen.outings .head h2 { font-size: 22px; }
+  .screen.outings .head-link { padding-inline: 8px; font-size: 13.5px; }
 }
 
 /* Balades et carnet de bord */
