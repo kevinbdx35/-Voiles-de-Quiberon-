@@ -105,7 +105,7 @@ h1 br { display: none; }
 .card .icon:last-child { display: none; }
 .card-text { display: grid; gap: 4px; min-width: 0; }
 .card b { font-size: 27px; font-weight: 800; font-stretch: 116%; letter-spacing: -0.02em; line-height: 1.05; }
-.card-sub { font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--mute); }
+.card-sub { font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--mute); text-wrap: balance; }
 .card.primary { border-color: var(--accent); background: var(--accent); }
 .card.primary .icon, .card.primary .card-sub { color: var(--ink); }
 .card.primary .card-sub { font-weight: 600; }
