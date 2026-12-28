@@ -319,7 +319,8 @@ function drawWind(g, angle) {
 export function drawCoursePreview(canvas, course) {
   const { g, w, h } = fitCanvas(canvas);
   if (!w) return;
-  const P = projector(course, w, h, 10, true);
+  // Cadré sur le parcours seul : en petit, le tracé reste lisible. La plage n'apparaît que si elle est dans le cadre.
+  const P = projector(course, w, h, 12);
   drawLand(g, course, P);
   drawRoute(g, course, P, 0, 0.85);
   drawBuoys(g, course, P, null);

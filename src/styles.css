@@ -509,6 +509,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .screen, .screen.open { transform: none; }
   .home.open .btn, .boot-bar i { animation: none; }
   .card, .home-more .btn.small { transition: background-color 160ms ease, border-color 160ms ease; }
+  .back { transition: background-color 160ms ease; }
+  .back:active { transform: none; }
   .card:active, .home-more .btn.small:active { transform: none; }
   .toast p { transform: none; }
   .board li { transition: none; }
@@ -528,6 +530,96 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 @media (min-width: 900px) {
   .course-list { grid-template-columns: 1fr 1fr; }
   .course-list .course:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
+
+/* Liste repliée : le choix est ouvert avec son plan, les autres tiennent sur une ligne. Sert aux parcours ; prête pour les balades. */
+.fold-list { display: grid; gap: 6px; }
+.fold {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px; text-align: left;
+  border: 1px solid var(--ink-line); border-radius: var(--radius); background: transparent; transition: background-color 160ms ease, border-color 160ms ease;
+}
+.fold-plan { display: none; position: relative; align-self: stretch; width: 190px; min-height: 122px; overflow: hidden; border-radius: 3px 0 0 3px; background: #17456a; }
+.fold-plan canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fold-text { display: grid; gap: 3px; min-width: 0; }
+.fold-text b { font-size: 17px; font-weight: 750; line-height: 1.15; }
+.fold-sum, .fold-best { display: none; font-size: 14.5px; line-height: 1.35; color: var(--mute); }
+.fold-time { font-size: 14px; font-weight: 650; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fold-time:empty { display: none; }
+.fold[aria-checked="true"] { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 0 12px 0 0; border-color: var(--accent); background: rgb(247 185 15 / 0.1); }
+.fold[aria-checked="true"] .fold-plan { display: block; }
+.fold[aria-checked="true"] .fold-text { padding-block: 10px; }
+.fold[aria-checked="true"] b { font-size: 20px; font-weight: 800; font-stretch: 112%; }
+.fold[aria-checked="true"] .fold-sum { display: block; }
+.fold[aria-checked="true"] .fold-best { display: block; font-weight: 650; color: var(--sail); }
+.fold[aria-checked="true"] .fold-best:empty, .fold[aria-checked="true"] .fold-time { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .fold[aria-checked="false"]:hover { background: rgb(243 245 241 / 0.07); border-color: rgb(243 245 241 / 0.36); }
+}
+
+/* En-tête d'écran : flèche de retour, puis le titre. */
+.head { display: flex; align-items: center; gap: 6px; margin: 0 0 14px -12px; }
+.head h2 { margin: 0; font-size: 34px; }
+.back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; transition: transform 140ms var(--ease-out), background-color 160ms ease; }
+.back .icon { transform: scaleX(-1); }
+.back .icon svg { width: 20px; height: 20px; }
+.back:active { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .back:hover { background: rgb(243 245 241 / 0.1); } }
+
+/* « Régater » : parcours, puis épreuve, vent et moment, puis le départ. */
+.regatta { width: min(600px, 100%); padding: 26px 32px 22px; background: var(--ink); }
+.regatta-list, .regatta-set { display: contents; }
+.regatta .fields { gap: 12px; margin-top: 16px; }
+.regatta .field { gap: 6px; }
+.regatta .label { font-size: 13px; }
+.regatta .seg { flex-wrap: nowrap; }
+.regatta .seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 8px; text-align: center; line-height: 1.15; }
+.regatta .seg[data-seg="wind"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.regatta .seg[data-seg="time"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.regatta .row.sticky { display: grid; gap: 6px; margin-top: 14px; padding: 10px 0 8px; background: var(--ink); box-shadow: none; }
+.regatta .row.sticky .btn { min-height: 54px; text-align: center; font-size: 18px; font-weight: 800; font-stretch: 112%; }
+.regatta .recap { display: block; margin: 0; text-align: center; font-size: 13px; }
+.regatta .fleet { text-align: center; }
+.regatta .credit { margin-top: 12px; }
+/* Écran bas et large : les parcours à gauche, les réglages et le départ à droite. */
+@media (max-height: 560px) and (min-width: 600px) {
+  .screen.courses { align-items: stretch; padding: 0; }
+  .regatta {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 26px; width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none;
+    padding: max(10px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l);
+  }
+  .regatta-list { display: block; min-width: 0; }
+  .regatta-set { display: flex; flex-direction: column; min-width: 0; }
+  .head { margin-bottom: 4px; }
+  .head h2 { font-size: 24px; }
+  .fold-plan { width: 104px; min-height: 96px; }
+  .fold[aria-checked="true"] b { font-size: 17px; }
+  .fold-sum, .fold-best { font-size: 13px; }
+  .regatta .fields { gap: 8px; margin-top: 0; }
+  .regatta .field { gap: 4px; }
+  .regatta .seg button { font-size: 14px; padding-inline: 4px; }
+  .regatta .row.sticky { margin-top: 8px; padding: 8px 0 6px; }
+  .regatta .row.sticky .btn { min-height: 48px; }
+  .regatta .credit { margin-top: 8px; }
+}
+/* Écran étroit : une colonne, sur tout l'écran. Serré pour que tout tienne jusqu'au départ sur un téléphone debout. */
+@media (max-width: 599px), (max-width: 700px) and (min-height: 561px) {
+  .screen.courses { align-items: stretch; padding: 0; }
+  .regatta { width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none; padding: max(8px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l); }
+  .head { margin-bottom: 4px; }
+  .head h2 { font-size: 26px; }
+  .fold-list { gap: 5px; }
+  .fold-plan { width: 112px; min-height: 104px; }
+  .fold[aria-checked="true"] .fold-text { padding-block: 8px; gap: 2px; }
+  .fold[aria-checked="true"] b { font-size: 18px; }
+  .fold-sum, .fold-best { font-size: 13px; line-height: 1.3; }
+  .regatta .fields { gap: 7px; margin-top: 9px; }
+  .regatta .field { gap: 4px; }
+  .regatta .label { font-size: 12.5px; }
+  .regatta .note { font-size: 12.5px; line-height: 1.3; }
+  .regatta .seg button { font-size: 14px; padding-inline: 4px; }
+  .regatta .row.sticky { margin-top: 4px; padding: 7px 0 6px; }
+  .regatta .row.sticky .btn { min-height: 48px; }
+  .regatta .credit { margin-top: 8px; }
 }
 
 /* Balades et carnet de bord */

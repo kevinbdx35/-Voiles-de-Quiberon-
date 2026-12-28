@@ -176,33 +176,50 @@ export class Menu {
   buildCourses() {
     const sel = this.store.selection;
     const n = this.add('courses', `
-      <div class="panel wide">
-        <h2>Régater</h2>
-        <div class="course-list" role="radiogroup" data-seg="course">
-          ${Object.values(COURSES).map((c) => `
-            <button type="button" class="course" role="radio" aria-checked="${c.id === sel.course}" data-v="${c.id}">
-              <canvas data-course="${c.id}"></canvas>
-              <span class="course-text"><b>${c.name}</b><span>${c.summary}</span><small data-best="${c.id}"></small></span>
-            </button>`).join('')}
+      <div class="panel regatta">
+        <div class="regatta-list">
+          <header class="head">
+            <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+            <h2>Régater</h2>
+          </header>
+          <div class="fold-list" role="radiogroup" aria-label="Parcours" data-seg="course">
+            ${Object.values(COURSES).map((c) => `
+              <button type="button" class="fold" role="radio" aria-checked="${c.id === sel.course}" data-v="${c.id}">
+                <span class="fold-plan"><canvas data-course="${c.id}"></canvas></span>
+                <span class="fold-text"><b>${c.name}</b><span class="fold-sum">${c.summary}</span><small class="fold-best" data-best="${c.id}"></small></span>
+                <span class="fold-time" data-time="${c.id}"></span>
+              </button>`).join('')}
+          </div>
         </div>
-        <div class="fields two">
-          <div class="field"><span class="label">Épreuve</span>${segmented('mode', EVENTS, this.event)}
-</div>
-          <div class="field"><span class="label">Bateau</span><p class="value">Optimist</p>
-            <p class="note" data-fleet></p></div>
-          <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
-            <p class="note" data-live role="status"></p></div>
-          <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
-            <p class="note" data-night hidden></p></div>
+        <div class="regatta-set">
+          <div class="fields">
+            <div class="field"><span class="label">Épreuve</span>${segmented('mode', EVENTS, this.event)}</div>
+            <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
+              <p class="note" data-live role="status"></p></div>
+            <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
+              <p class="note" data-night hidden></p></div>
+          </div>
+          <div class="row sticky">
+            <p class="recap" data-recap hidden></p>
+            <button type="button" class="btn primary" data-a="go">Prendre le départ</button>
+          </div>
+          <p class="note fleet">Toutes les épreuves se font en Optimist.</p>
+          ${CREDIT}
         </div>
-        <div class="row sticky">
-          <button type="button" class="btn primary" data-a="go">Prendre le départ</button>
-          <button type="button" class="btn" data-back>Retour</button>
-          <p class="recap" data-recap></p>
-        </div>
-        ${CREDIT}
       </div>`);
-    this.bindSeg(n, 'course', (v) => { sel.course = v; this.api.preview('course'); this.showLive(); });
+    // Le parcours choisi s'ouvre, les autres se replient : son plan se dessine alors, et il reste à l'écran.
+    this.bindSeg(n, 'course', (v) => {
+      sel.course = v;
+      this.api.preview('course');
+      this.showLive();
+      this.drawPreviews();
+      n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
+    });
+    // Le rappel des choix ne sert que si l'épreuve, le vent ou le moment sont hors de l'écran, derrière le bouton de départ compris.
+    if ('IntersectionObserver' in window) {
+      const recap = n.querySelector('[data-recap]');
+      new IntersectionObserver(([e]) => { recap.hidden = e.intersectionRatio > 0.98; }, { root: n, rootMargin: '0px 0px -76px 0px', threshold: [0, 0.5, 0.98, 1] }).observe(n.querySelector('.fields'));
+    }
     this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.showBests(); this.api.preview('wind'); this.showLive(); this.showRecap(); });
     this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showRecap(); });
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
@@ -225,11 +242,6 @@ export class Menu {
     const chosen = [wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label, { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }[time]];
     this.screens.sail.querySelector('[data-recap]').textContent = chosen.filter(Boolean).join(', ');
     this.screens.courses.querySelector('[data-recap]').textContent = [EVENTS[this.event], ...chosen].filter(Boolean).join(', ');
-    // Les épreuves se courent en Optimist : on le dit d'autant plus que le joueur a choisi un autre bateau.
-    const own = CLASSES[this.boatClass].name;
-    this.screens.courses.querySelector('[data-fleet]').textContent = this.boatClass === 'optimist'
-      ? "Course, contre-la-montre et entraînement se font en Optimist."
-      : `Les épreuves se font en Optimist. Votre ${own} reste pour « Naviguer » et « Balades ».`;
   }
 
   showNight() {
@@ -270,6 +282,8 @@ export class Menu {
     this.screens.courses.querySelectorAll('[data-best]').forEach((b) => {
       const t = this.store.getBest(mode, b.dataset.best, wind);
       b.textContent = mode === 'training' ? '' : t ? `Record : ${formatTime(t)}` : 'Pas encore de record';
+      // Replié, un parcours ne montre que son temps, s'il en a un.
+      this.screens.courses.querySelector(`[data-time="${b.dataset.best}"]`).textContent = mode !== 'training' && t ? formatTime(t) : '';
     });
   }
 
