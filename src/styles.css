@@ -342,6 +342,10 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .time-sub { position: absolute; right: 0; top: 46px; white-space: nowrap; }
   .time-tide { position: absolute; right: 0; top: 68px; white-space: nowrap; }
 }
+@media (max-height: 560px) and (max-width: 560px) {
+  .home nav { padding-bottom: 24px; }
+  h1 { white-space: normal; } /* écran étroit : le titre passe à la ligne au lieu de pousser les boutons */
+}
 
 /* --- Téléphone couché : les pouces en bas, les instruments entre les deux, la mer dégagée --- */
 @media (max-height: 560px) and (hover: none) and (pointer: coarse) {
