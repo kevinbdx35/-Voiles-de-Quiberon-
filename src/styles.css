@@ -77,23 +77,47 @@ button { cursor: pointer; touch-action: manipulation; }
 .screen.pause, .screen.pause.open { transition: none; transform: none; }
 .screen.pause, .screen.results { background: rgb(13 27 41 / 0.42); }
 
-/* Accueil : le titre en haut, trois entrées et deux accès secondaires en bas ; le milieu reste au paysage. */
+/* Accueil : le titre en haut, trois cartouches et deux accès secondaires en bas ; le milieu reste au paysage. */
 .home { align-items: stretch; }
 .home::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgb(13 27 41 / 0.5), transparent 24%, transparent 60%, rgb(13 27 41 / 0.68));
+  background: linear-gradient(180deg, rgb(13 27 41 / 0.78), rgb(13 27 41 / 0.34) 15%, transparent 34%, transparent 62%, rgb(13 27 41 / 0.5));
 }
 .home-in { display: grid; align-content: space-between; gap: 16px; width: 100%; padding-block: clamp(4px, 2.4vh, 22px); }
 h1 {
-  font-size: clamp(28px, min(3.6vw, 8vh), 56px); font-weight: 850; font-stretch: 122%;
+  font-size: 50px; font-weight: 850; font-stretch: 122%; white-space: nowrap;
   line-height: 0.92; letter-spacing: -0.035em; text-transform: uppercase; margin-left: -0.05em;
+  text-shadow: 0 1px 14px rgb(13 27 41 / 0.45);
 }
 h1 em { font-style: normal; color: var(--accent); }
 h1 br { display: none; }
-.home nav { display: grid; gap: 8px; width: min(540px, 100%); }
-.home-main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.home-main .btn { min-height: 56px; padding-inline: 8px; text-align: center; }
+.home nav { display: grid; gap: 8px; width: min(700px, 100%); }
+.home-main { display: grid; grid-template-columns: 1.55fr 1fr 1fr; gap: 8px; }
 .home-more { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Cartouche : l'icône en haut, le nom et sa précision en bas. */
+.card {
+  display: grid; align-content: space-between; justify-items: start; gap: 12px; min-width: 0; min-height: 148px; padding: 20px 22px;
+  border-color: transparent; background: rgb(13 27 41 / 0.9); white-space: normal;
+}
+.card:active { transform: scale(0.98); }
+.card .icon { color: var(--accent); }
+.card .icon svg { width: 32px; height: 32px; }
+.card .icon:last-child { display: none; }
+.card-text { display: grid; gap: 4px; min-width: 0; }
+.card b { font-size: 27px; font-weight: 800; font-stretch: 116%; letter-spacing: -0.02em; line-height: 1.05; }
+.card-sub { font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--mute); }
+.card.primary { border-color: var(--accent); background: var(--accent); }
+.card.primary .icon, .card.primary .card-sub { color: var(--ink); }
+.card.primary .card-sub { font-weight: 600; }
+.card.primary:focus-visible { outline-color: var(--sail); }
+.card .full { display: none; }
+.home-more .btn.small { display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding-inline: 16px; border-color: transparent; background: rgb(13 27 41 / 0.9); }
+.home-more .btn.small .sub { margin-left: 2px; font-weight: 700; color: var(--accent); }
+.home-more .icon svg { width: 20px; height: 20px; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover, .home-more .btn.small:hover { background: #1b3247; border-color: rgb(243 245 241 / 0.28); }
+  .card.primary:hover { background: #ffcb3d; border-color: #ffcb3d; }
+}
 .btn.small { min-height: 44px; padding: 8px 14px; font-size: 15px; }
 .btn .sub { margin-left: 8px; font-weight: 500; color: var(--mute); }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -103,7 +127,7 @@ h1 br { display: none; }
 .home.open .btn { animation: rise 360ms var(--ease-out) backwards; }
 .home.open .btn:nth-child(2) { animation-delay: 40ms; }
 .home.open .btn:nth-child(3) { animation-delay: 80ms; }
-.home.open .home-more .btn { animation-delay: 120ms; }
+.home.open .home-more .btn.small { animation-delay: 120ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 .panel {
@@ -319,9 +343,14 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 /* --- Écrans bas (paysage mobile) --- */
 @media (max-height: 560px) {
   .home-in { padding-block: 0; }
-  .home nav { gap: 6px; width: min(480px, 100%); }
-  .home-main .btn { min-height: 48px; }
-  h1 { font-size: clamp(24px, 4vw, 34px); white-space: nowrap; }
+  .home nav { gap: 6px; width: min(462px, 100%); }
+  .home-main { gap: 6px; }
+  .card { min-height: 98px; padding: 12px 14px; gap: 8px; }
+  .card .icon svg { width: 23px; height: 23px; }
+  .card b { font-size: 19px; }
+  .card-sub { font-size: 13px; }
+  .home-more .btn.small { min-height: 44px; }
+  h1 { font-size: 28px; }
   .recap { display: block; }
   .drag-hint { bottom: auto; top: var(--safe-t); max-width: 130px; text-align: right; }
   .board { display: none; }
@@ -342,9 +371,43 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .time-sub { position: absolute; right: 0; top: 46px; white-space: nowrap; }
   .time-tide { position: absolute; right: 0; top: 68px; white-space: nowrap; }
 }
+/* Accueil en hauteur : « Naviguer » sur toute la largeur, puis deux cartouches, puis les accès secondaires.
+   Vaut pour le téléphone debout et pour tout écran étroit, même bas. */
+@media (max-width: 560px), (max-width: 700px) and (min-height: 561px) {
+  .home nav { gap: 8px; width: 100%; padding-bottom: 24px; }
+  .home-main { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { min-height: 104px; padding: 14px 16px; gap: 8px; }
+  .card .icon svg { width: 24px; height: 24px; }
+  .card b { font-size: 20px; }
+  .card-sub { font-size: 13.5px; }
+  .card.primary { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; align-content: center; align-items: center; gap: 14px; min-height: 84px; }
+  .card.primary .icon svg { width: 34px; height: 34px; }
+  .card.primary .icon:last-child { display: inline-flex; }
+  .card.primary .icon:last-child svg { width: 20px; height: 20px; }
+  .card.primary b { font-size: 23px; }
+  .card .full { display: inline; }
+  .card .brief { display: none; }
+  .home-more { display: grid; grid-template-columns: 1fr 48px; }
+  .home-more .btn.small { min-height: 48px; }
+  /* Un nom long (« Kayak deux places ») passe sous « Mon bateau » plutôt que d'élargir la rangée. */
+  .home-more .mine { justify-content: space-between; flex-wrap: wrap; gap: 0 10px; min-width: 0; padding-block: 4px; line-height: 1.2; }
+  .home-more .gear { justify-content: center; padding: 0; }
+  .gear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  h1 { font-size: 24px; white-space: normal; }
+  h1 br { display: inline; }
+}
+/* Étroit et bas : même disposition, hauteurs réduites. */
 @media (max-height: 560px) and (max-width: 560px) {
-  .home nav { padding-bottom: 24px; }
-  h1 { white-space: normal; } /* écran étroit : le titre passe à la ligne au lieu de pousser les boutons */
+  .home nav { gap: 6px; }
+  .home-main { gap: 6px; }
+  .card { min-height: 76px; padding: 10px 14px; gap: 6px; }
+  .card .icon svg { width: 20px; height: 20px; }
+  .card b { font-size: 18px; }
+  .card.primary { min-height: 64px; }
+  .card.primary .icon svg { width: 28px; height: 28px; }
+  .card.primary b { font-size: 20px; }
+  .home-more .btn.small { min-height: 44px; }
+  .home-more { grid-template-columns: 1fr 44px; }
 }
 
 /* --- Téléphone couché : les pouces en bas, les instruments entre les deux, la mer dégagée --- */
@@ -398,13 +461,10 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 @media (max-width: 700px) and (min-height: 561px) {
   :root { --safe-l: max(14px, env(safe-area-inset-left)); --safe-r: max(14px, env(safe-area-inset-right)); --safe-t: max(12px, env(safe-area-inset-top)); --safe-b: max(14px, env(safe-area-inset-bottom)); }
   .screen { padding-left: var(--safe-l); }
-  .home nav { width: 100%; padding-bottom: 24px; }
-  .home-main .btn { padding-inline: 4px; }
   .recap { display: block; order: -1; flex-basis: 100%; margin: 0; text-align: left; }
   /* Petits téléphones : les deux boutons de départ tiennent sur une ligne. */
   @media (max-width: 360px) { .row.sticky { gap: 8px; } .row.sticky .btn { padding-inline: 11px; } }
-  h1 { font-size: clamp(28px, 9.5vw, 46px); padding-top: 6px; }
-  h1 br { display: inline; }
+  h1 { padding-top: 6px; }
   .screen.customize { align-items: flex-end; overflow: hidden; }
   .customize .panel { max-height: 54dvh; overflow-y: auto; margin: 0; padding: 18px; }
   .drag-hint { bottom: auto; top: var(--safe-t); right: 0; left: 0; width: fit-content; margin-inline: auto; }
@@ -448,6 +508,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 @media (prefers-reduced-motion: reduce) {
   .screen, .screen.open { transform: none; }
   .home.open .btn, .boot-bar i { animation: none; }
+  .card, .home-more .btn.small { transition: background-color 160ms ease, border-color 160ms ease; }
+  .card:active, .home-more .btn.small:active { transform: none; }
   .toast p { transform: none; }
   .board li { transition: none; }
 }

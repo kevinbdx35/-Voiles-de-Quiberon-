@@ -1,4 +1,4 @@
-import { el, escapeHtml, TOUCH_ONLY } from './dom.js';
+import { el, escapeHtml, icon, TOUCH_ONLY } from './dom.js';
 import { drawCoursePreview, drawOutingPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
 import { conditionsText, weatherDetail } from '../weather.js';
@@ -32,6 +32,14 @@ const BOAT_FIELD = `
   <div class="field"><span class="label">Bateau</span>
     <div class="pick"><p class="value" data-boat></p><button type="button" class="btn small" data-go="customize">Changer de bateau</button></div></div>`;
 const CREDIT = `<p class="credit">Kerbourgnec : rivage, maisons et balisage © contributeurs OpenStreetMap et OpenSeaMap, relief et fonds © <a href="https://doi.org/10.17183/L3D_BZH_2018_2021" target="_blank" rel="noreferrer">Shom - IGN, 2024</a>. Météo réelle : <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> (CC BY 4.0). Ne pas utiliser pour naviguer.</p>`;
+
+// « Quatre sorties », « Cinq parcours » : le nombre s'écrit en lettres tant qu'il est petit.
+const NUMBERS = ['Aucun', 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix'];
+const counted = (list, one, many, feminine = false) => {
+  const n = Object.keys(list).length;
+  const word = n === 0 && feminine ? 'Aucune' : n === 1 && feminine ? 'Une' : NUMBERS[n] ?? String(n);
+  return `${word} ${n > 1 ? many : one}`;
+};
 
 const COMMANDS = [
   ['Naviguer', [
@@ -116,13 +124,16 @@ export class Menu {
         <h1>Voiles de <br><em>Quiberon</em></h1>
         <nav aria-label="Menu principal">
           <div class="home-main">
-            <button type="button" class="btn primary" data-go="sail">Naviguer</button>
-            <button type="button" class="btn" data-go="outings">Balades</button>
-            <button type="button" class="btn" data-go="courses">Régater</button>
+            <button type="button" class="btn card primary" data-go="sail">${icon('boat')}
+              <span class="card-text"><b>Naviguer</b><span class="card-sub"><span class="full" data-sail></span><span class="brief" data-sail-brief></span></span></span>${icon('caret')}</button>
+            <button type="button" class="btn card" data-go="outings">${icon('map')}
+              <span class="card-text"><b>Balades</b><span class="card-sub">${counted(OUTINGS, 'sortie', 'sorties', true)}</span></span></button>
+            <button type="button" class="btn card" data-go="courses">${icon('flag')}
+              <span class="card-text"><b>Régater</b><span class="card-sub">${counted(COURSES, 'parcours', 'parcours')}</span></span></button>
           </div>
           <div class="home-more">
-            <button type="button" class="btn small" data-go="customize">Mon bateau <span class="sub" data-boat></span></button>
-            <button type="button" class="btn small" data-go="options">Réglages</button>
+            <button type="button" class="btn small mine" data-go="customize">Mon bateau <span class="sub" data-boat></span></button>
+            <button type="button" class="btn small gear" data-go="options" aria-label="Réglages">${icon('gear')}<span class="gear-label">Réglages</span></button>
           </div>
         </nav>
       </div>
@@ -196,6 +207,16 @@ export class Menu {
     this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showRecap(); });
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start(this.event));
+  }
+
+  /** « Naviguer » annonce le plan d'eau et le vent choisis ; le nom court sert quand la place manque. */
+  showHome() {
+    const { course, wind } = this.store.selection;
+    const name = COURSES[course]?.name ?? '';
+    const force = (wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label ?? '').toLowerCase();
+    const say = (place) => [place, force].filter(Boolean).join(', ');
+    this.screens.home.querySelector('[data-sail]').textContent = say(name);
+    this.screens.home.querySelector('[data-sail-brief]').textContent = say(name.replace(/^École de /, ''));
   }
 
   /** Rappel des choix à côté du bouton de départ : sur un téléphone couché, les réglages sont plus bas. */
@@ -475,6 +496,7 @@ export class Menu {
     for (const b of this.root.querySelectorAll('[data-boat]')) b.textContent = CLASSES[this.boatClass].name;
     this.showNight();
     this.showRecap();
+    this.showHome();
     if (this.current === 'outings') this.showOutings();
     if (this.current === 'logbook') this.showLogbook();
     if (this.current === 'courses') { this.showBests(); this.drawPreviews(); }
