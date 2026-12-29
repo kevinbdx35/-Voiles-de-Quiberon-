@@ -1,7 +1,7 @@
-// Digues et épis de Port-Haliguen, d'après les coupes du relevé à 1 m (Litto3D, 2018-2019). Rien ici ne change les fonds.
+// Digues, quais et épis de Port-Haliguen, d'après les coupes du relevé à 1 m (Litto3D, 2018-2019). Rien ici ne change les fonds.
 import * as THREE from 'three';
 import { Builder, cap, loft } from '../geometry.js';
-import { PORT_GRID, SPURS, WORKS } from './haliguen.data.js';
+import { PORT_GRID, QUAYS, SPURS, WORKS } from './haliguen.data.js';
 import { elevation } from './kerbourgnec.js';
 
 const HEM = 0.5; // ourlet enfoui au pied des ouvrages : largeur (m)
@@ -11,7 +11,7 @@ const PLAIN = '#a9a8a3'; // épis : teinte neutre, leur parement n'est pas connu
 /** Points d'un ouvrage, coupe par coupe, du bout vers la terre. */
 export const surface = ({ across, sections }) => sections.map(([x, z, nx, nz, ...h]) => across.map((o, i) => [x + nx * o, h[i] / 100, z + nz * o]));
 
-/** Digue : les coupes reliées entre elles, et un ourlet qui plonge sous le relief voisin. */
+/** Digue ou quai : les coupes reliées entre elles, et un ourlet qui plonge sous le relief voisin. */
 export function breakwater(work) {
   const out = (p, q) => {
     const n = Math.hypot(p[0] - q[0], p[2] - q[2]);
@@ -45,14 +45,14 @@ export function deflector({ path, top, wide }) {
 }
 
 /**
- * Sommets du relief à 5 m recouverts par une digue, avec la hauteur à ne pas dépasser.
+ * Sommets du relief à 5 m recouverts par un ouvrage, avec la hauteur à ne pas dépasser.
  * Le relief dessiné y est abaissé pour ne pas percer l'ouvrage ; elevation() reste intacte.
  */
 export function covered() {
   const [x0, z0, step, nx] = PORT_GRID;
   const under = new Map();
-  for (const work of WORKS) {
-    const rows = surface(work).slice(0, -3); // à la racine, le relief reste entier et ferme le raccord
+  for (const work of [...WORKS, ...QUAYS]) {
+    const rows = surface(work).slice(0, WORKS.includes(work) ? -3 : undefined); // à la racine d'une digue, le relief reste entier et ferme le raccord
     const edge = [...rows.map((r) => r[0]), ...rows.at(-1), ...rows.map((r) => r.at(-1)).reverse(), ...[...rows[0]].reverse()];
     const inside = (x, z) => {
       let r = false;
@@ -63,15 +63,17 @@ export function covered() {
       return r;
     };
     const known = new Map();
-    for (let i = 1; i < rows.length; i++) for (let j = 1; j < work.across.length; j++) {
-      const quad = [rows[i][j], rows[i - 1][j], rows[i][j - 1], rows[i - 1][j - 1]];
-      const [xs, ys, zs] = [0, 1, 2].map((k) => quad.map((p) => p[k]));
-      const low = Math.min(...ys) - 0.3;
-      for (let b = Math.ceil((Math.min(...zs) - z0) / step) - 1; b <= (Math.max(...zs) - z0) / step + 1; b++) {
-        for (let a = Math.ceil((Math.min(...xs) - x0) / step) - 1; a <= (Math.max(...xs) - x0) / step + 1; a++) {
-          const k = b * nx + a;
-          if (!known.has(k)) known.set(k, inside(x0 + a * step, z0 + b * step));
-          if (known.get(k)) under.set(k, Math.min(low, under.get(k) ?? Infinity));
+    // Le long des coupes, tous les mètres et demi : les quatre coins de la maille passent sous l'ouvrage.
+    for (let i = 1; i < rows.length; i++) for (let j = 0; j < work.across.length; j++) {
+      const [p, q] = [rows[i - 1][j], rows[i][j]];
+      const n = Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 1.5);
+      for (let t = 0; t <= n; t++) {
+        const [x, y, z] = p.map((v, k) => v + ((q[k] - v) * t) / n);
+        const [a, b] = [Math.floor((x - x0) / step), Math.floor((z - z0) / step)];
+        for (const [c, d] of [[a, b], [a + 1, b], [a, b + 1], [a + 1, b + 1]]) {
+          const k = d * nx + c;
+          if (!known.has(k)) known.set(k, inside(x0 + c * step, z0 + d * step));
+          if (known.get(k)) under.set(k, Math.min(y - 0.3, under.get(k) ?? Infinity));
         }
       }
     }
@@ -79,7 +81,7 @@ export function covered() {
   return under;
 }
 
-/** Un objet par digue, pour écarter celles qui sont hors champ, et un seul pour les deux épis. */
+/** Un objet par digue, pour écarter celles qui sont hors champ, un pour tous les quais et un pour les deux épis. */
 export function portHaliguen(stone, plain) {
   const walls = new Builder();
   for (const d of deflectors()) for (const g of deflector(d)) walls.add(g, PLAIN);
@@ -88,7 +90,10 @@ export function portHaliguen(stone, plain) {
     m.name = work.name;
     return m;
   });
-  meshes.push(new THREE.Mesh(walls.build(), plain));
+  const quays = new Builder();
+  for (const quay of QUAYS) quays.add(breakwater(quay), STONE);
+  meshes.push(new THREE.Mesh(quays.build(), stone), new THREE.Mesh(walls.build(), plain));
+  meshes.at(-2).name = 'quais';
   meshes.at(-1).name = 'épis';
   return meshes;
 }

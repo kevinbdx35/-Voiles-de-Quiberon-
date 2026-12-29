@@ -45,7 +45,7 @@ function terrain(material) {
 
 const lattice = ([x0, z0, step, nx, nz]) => [Array.from({ length: nx }, (_, i) => x0 + i * step), Array.from({ length: nz }, (_, j) => z0 + j * step)];
 
-/** Côte jusqu'à Port-Haliguen, aux mailles du relevé : 20 m, puis 5 m dans le port. Sans les quais ni le bourg. */
+/** Côte jusqu'à Port-Haliguen, aux mailles du relevé : 20 m, puis 5 m dans le port. Sans le bourg. */
 function extension(material) {
   const [px, pz] = lattice(PORT_GRID);
   const inPort = (x, z) => x > px[0] && x < px.at(-1) && z > pz[0] && z < pz.at(-1);

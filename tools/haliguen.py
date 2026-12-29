@@ -136,19 +136,27 @@ def height(x, z):
     return cell(1, round(X), round(Y))
 
 
-def recentre(a, b, reach, wall):
-    """Recale un tronçon tracé à la main sur la crête relevée, tous les 2 m, puis droite des moindres carrés. `wall` : suit le muret, sinon le milieu de la crête."""
+def recentre(a, b, reach, wall, edge=False):
+    """Recale un tronçon tracé à la main sur la crête relevée, tous les 2 m, puis droite des moindres carrés. `wall` : suit le muret, `edge` : le bord du quai, la terre à gauche ; sinon le milieu de la crête."""
     n = math.dist(a, b)
     ux, uz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
     pts = []
-    for t in range(8, int(n) - 7, 2):
+    margin = 2 if edge else 8
+    for t in range(margin, int(n) - margin + 1, 1 if edge else 2):
         row = {o: h for o in range(-reach, reach + 1) if (h := height(a[0] + ux * t - uz * o, a[1] + uz * t + ux * o)) is not None}
         if not row or max(row.values()) < 2.9: continue
+        if edge:  # dernière maille haute avant la chute vers l'eau
+            deck = [o for o in range(-reach, reach) if row.get(o, -9) > 2.4 and row.get(o + 1, 9) <= 2.4]
+            if deck: pts.append((t, min(deck, key=abs)))
+            continue
         left = right = max(row, key=row.get)
         while not wall and row.get(left - 1, -9) > 2.9: left -= 1
         while not wall and row.get(right + 1, -9) > 2.9: right += 1
         pts.append((t, (left + right) / 2))
-    for _ in range(4):  # les élargissements ponctuels sont écartés
+    if edge and len(pts) < 6:  # trop court pour une droite : simple décalage
+        mt, mo, k = 0, mid([o for _, o in pts]) if pts else 0, 0
+        pts = []
+    for _ in range(4 if pts else 0):  # les élargissements ponctuels sont écartés
         mt, mo = sum(t for t, _ in pts) / len(pts), sum(o for _, o in pts) / len(pts)
         k = sum((t - mt) * (o - mo) for t, o in pts) / sum((t - mt) ** 2 for t, _ in pts)
         gap = lambda p: abs(p[1] - mo - k * (p[0] - mt))
@@ -163,10 +171,16 @@ def crossing(p, q, r, s):
     return p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])
 
 
-def profiles(name, path, reach, sides, head, tail=0, wall=False, skip=lambda x, z, h: False):
+def corner(u, v):
+    """Rencontre de deux tronçons ; presque alignés, le milieu de leurs bouts."""
+    bend = math.sin(math.atan2(v[1][1] - v[0][1], v[1][0] - v[0][0]) - math.atan2(u[1][1] - u[0][1], u[1][0] - u[0][0]))
+    return crossing(*u, *v) if abs(bend) > 0.25 else ((u[1][0] + v[0][0]) / 2, (u[1][1] + v[0][1]) / 2)
+
+
+def profiles(name, path, reach, sides, head, tail=0, wall=False, edge=False, quay=False, skip=lambda x, z, h: False):
     """Coupes en travers. `sides` : demi-largeurs à gauche et à droite ; `head`, `tail` : longueurs relevées au-delà du bout et de la racine."""
-    legs = [recentre(a, b, reach, wall) for a, b in zip(path, path[1:])]
-    axis = [legs[0][0]] + [crossing(*u, *v) for u, v in zip(legs, legs[1:])] + [legs[-1][1]]
+    legs = [recentre(a, b, reach, wall, edge) for a, b in zip(path, path[1:])]
+    axis = [legs[0][0]] + [corner(u, v) if edge else crossing(*u, *v) for u, v in zip(legs, legs[1:])] + [legs[-1][1]]
     across = [o for o in range(-sides[0], sides[1] + 1) if abs(o) <= 8 or o % 2 == 0]
     stations = []
     for k, (a, b) in enumerate(zip(axis, axis[1:])):
@@ -186,12 +200,12 @@ def profiles(name, path, reach, sides, head, tail=0, wall=False, skip=lambda x, 
             scale = 2 / (m[0] ** 2 + m[1] ** 2)
             stations.append((a, (m[0] * scale, m[1] * scale), u, 1))
         else:
-            stations += [((a[0] + u[0] * t, a[1] + u[1] * t), (-u[1], u[0]), u, 0) for t in range(-head, 13, 2)]
-            lo = 18
+            stations += [((a[0] + u[0] * t, a[1] + u[1] * t), (-u[1], u[0]), u, 0) for t in range(-head, 1 if edge else 13, 2)]
+            lo = 2 if edge else 18
         count = max(1, round((hi - lo) / 8))
-        stations += [((a[0] + u[0] * t, a[1] + u[1] * t), (-u[1], u[0]), u, 3) for t in (lo + (hi - lo) * i / count for i in range(count + 1))]
+        if hi - lo > 1: stations += [((a[0] + u[0] * t, a[1] + u[1] * t), (-u[1], u[0]), u, 3) for t in (lo + (hi - lo) * i / count for i in range(count + 1))]
         if k + 2 == len(axis): stations += [((b[0] + u[0] * t, b[1] + u[1] * t), (-u[1], u[0]), u, 1) for t in range(2, tail + 1, 2)]
-    sections = []
+    sections, holes = [], []
     for (x, z), (nx, nz), (ux, uz), window in stations:
         row = []
         for o in across:
@@ -203,6 +217,7 @@ def profiles(name, path, reach, sides, head, tail=0, wall=False, skip=lambda x, 
                 if near: v.append(max(near))
             row.append(mid(v) if v else None)
         known = [i for i, v in enumerate(row) if v is not None]
+        holes += [len(sections) * len(across) + i for i, v in enumerate(row) if v is None]
         for i, v in enumerate(row):
             if v is None:  # sans mesure : entre les deux points mesurés voisins
                 l, r = max((j for j in known if j < i), default=None), min((j for j in known if j > i), default=None)
@@ -217,7 +232,7 @@ def profiles(name, path, reach, sides, head, tail=0, wall=False, skip=lambda x, 
         for i, s in enumerate(sections):
             near = [v for v in top[max(0, i - 2):i + 3] if v > 330]
             if top[i] > 330: s[c] = mid(near)
-    return {'name': name, 'across': across, 'sections': sections}
+    return {'name': name, 'across': across, 'sections': sections, **({'holes': holes} if edge or quay else {})}
 
 
 # Épis : murs minces, visibles dans le relevé à 1 m sauf les 14 derniers mètres à l'ouest, déduits du feu. [mur relevé, début et fin]
@@ -245,6 +260,21 @@ works = [
     profiles('ancien brise-lames', [(2068, 2825), (2166, 2955)], 8, (28, 18), 14, tail=44, wall=True),
     profiles('jetée centrale', [(2047, 2876), (2012, 3009), (2001, 3036)], 8, (12, 8), 6, tail=16),
 ]
+# Quais : le trait de côte d'OpenStreetMap donne le tracé, le relevé à 1 m recale le bord et donne les hauteurs. La terre est à gauche.
+# Cale et darse au sud, plages et enrochements naturels : laissés au relief, leurs bords n'y sont pas nets.
+quays = [
+    profiles('môle est', [(2205, 3004), (2138, 3162)], 8, (20, 20), 4, tail=4, wall=True, quay=True),
+    profiles('môle du vieux port', [(1936, 3060), (1889, 3088)], 6, (12, 12), 6, tail=16, quay=True),
+    profiles("musoir du bassin à flot", [(1949, 3035), (1984, 3052)], 6, (16, 8), 6, tail=4, quay=True),
+    profiles('éperon du bassin à flot', [(1901, 3005), (1884, 2990)], 6, (12, 12), 6, tail=14, quay=True),
+    profiles('bassin à flot', [(1889, 3084), (1867, 3065), (1821, 3067), (1819, 3002), (1886, 2998)], 4, (12, 8), 0, edge=True),
+    profiles('terre-plein ouest', [(1882, 2983), (1863, 2975), (1814, 2923), (1784, 2903), (1747, 2880), (1752, 2854), (1741, 2841), (1677, 2773)], 4, (12, 8), 0, edge=True),
+    profiles('vieux port', [(1964, 3047), (1972, 3054), (1980, 3066), (1985, 3076), (1990, 3098), (1988, 3115), (1989, 3140), (1982, 3161), (1974, 3180), (1965, 3193), (1947, 3212),
+                            (1928, 3235), (1905, 3211), (1905, 3144), (1889, 3112), (1885, 3094)], 4, (12, 8), 0, edge=True),
+    profiles('terre-plein sud', [(2134, 3150), (2047, 3095), (2051, 3088), (2030, 3074)], 4, (12, 8), 0, edge=True),
+    profiles('retour de la cale', [(2030, 3074), (2032, 3093)], 4, (12, 8), 0, edge=True),
+    profiles('mur de la plage', [(2084, 3172), (2105, 3167), (2137, 3165)], 4, (12, 3), 0, edge=True),
+]
 spurs = []
 for name, (a, b) in WALLS.items():
     top, wide = spur(a, b)
@@ -264,6 +294,7 @@ for note, name, v in (
     ('[x0, z0, pas, nx, nz]', 'PORT_GRID', PORT), ('', 'PORT', port_h), ('', 'APPROACH_GRID', APPROACH), ('', 'APPROACH', app_h),
     ('Points absents du relevé, comblés par leurs voisins : à ne pas présenter comme des sondes.', 'PORT_HOLES', port_holes), ('', 'APPROACH_HOLES', app_holes),
     ("Digues : coupes du relevé à 1 m. Une coupe : [x, z, direction en travers, puis altitudes en cm aux distances `across` de l'axe].", 'WORKS', works),
+    ("Quais, même format. `holes` : points sans mesure (coupe x nombre de points + rang), interpolés entre leurs voisins.", 'QUAYS', quays),
     ("Épis, approximatifs. `top` (cm) et `wide` (m) : apparents dans le relevé à 1 m. measured: false = absent du relevé, prolongé jusqu'au feu.", 'SPURS', spurs)):
     if note: print('// ' + note)
     print(f'export const {name} = {json.dumps(v, ensure_ascii=False, separators=(",", ":"))};')
