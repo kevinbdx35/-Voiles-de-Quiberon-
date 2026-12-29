@@ -179,6 +179,13 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20p
 input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: var(--radius); background: var(--sail); }
 
 .keys { display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px 36px; }
+.facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 36px; margin-top: 24px; }
+.facts p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--mute); }
+.about h2 { margin-bottom: 12px; }
+.about p { margin: 0; text-wrap: pretty; }
+.about .promise { margin-bottom: 4px; font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--accent); }
+.about .facts p + p { margin-top: 8px; }
+.about a { color: var(--sail); text-underline-offset: 3px; white-space: nowrap; }
 .keys dl { display: grid; gap: 10px; }
 .keys dl > div { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: baseline; }
 .keys dt { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -369,7 +376,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .card.primary .icon:last-child { display: inline-flex; }
   .card.primary .icon:last-child svg { width: 20px; height: 20px; }
   .card.primary b { font-size: 23px; }
-  .home-more { display: grid; grid-template-columns: 1fr 48px; }
+  .home-more { display: grid; grid-template-columns: 1fr 48px 48px; }
   .home-more .btn.small { min-height: 48px; }
   /* Un nom long (« Kayak deux places ») passe sous « Mon bateau » plutôt que d'élargir la rangée. */
   .home-more .mine { justify-content: space-between; flex-wrap: wrap; gap: 0 10px; min-width: 0; padding-block: 4px; line-height: 1.2; }
@@ -377,6 +384,12 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .gear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   h1 { font-size: 24px; white-space: normal; }
   h1 br { display: inline; }
+}
+/* Téléphone couché : les deux accès de droite se réduisent à leur icône, pour tenir sur une ligne. */
+@media (max-height: 560px) and (min-width: 561px) {
+  .home-more { flex-wrap: nowrap; }
+  .home-more .gear { justify-content: center; width: 48px; padding: 0; }
+  .gear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* Étroit et bas : même disposition, hauteurs réduites. */
 @media (max-height: 560px) and (max-width: 560px) {
@@ -389,7 +402,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .card.primary .icon svg { width: 28px; height: 28px; }
   .card.primary b { font-size: 20px; }
   .home-more .btn.small { min-height: 44px; }
-  .home-more { grid-template-columns: 1fr 44px; }
+  .home-more { grid-template-columns: 1fr 44px 44px; }
 }
 
 /* --- Téléphone couché : les pouces en bas, les instruments entre les deux, la mer dégagée --- */
@@ -447,7 +460,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .screen.customize { align-items: flex-end; overflow: hidden; }
   .customize .panel { max-height: 54dvh; overflow-y: auto; margin: 0; padding: 18px; }
   .drag-hint { bottom: auto; top: var(--safe-t); right: 0; left: 0; width: fit-content; margin-inline: auto; }
-  .keys { grid-template-columns: 1fr; }
+  .keys, .facts { grid-template-columns: 1fr; }
   .results th:nth-child(3), .results td:nth-child(3), .results td small { display: none; }
   th { padding: 0 5px 8px; font-size: 13px; }
   td { padding: 9px 5px; font-size: 14.5px; }

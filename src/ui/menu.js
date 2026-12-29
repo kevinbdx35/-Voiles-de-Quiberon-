@@ -89,6 +89,7 @@ export class Menu {
     this.buildCustomize();
     this.buildOptions();
     this.buildCommands();
+    this.buildAbout();
     this.buildPause();
     root.addEventListener('click', (e) => { if (e.target.closest('button')) api.click(); });
     window.addEventListener('keydown', (e) => this.onKey(e));
@@ -136,6 +137,7 @@ export class Menu {
           <div class="home-more">
             <button type="button" class="btn small mine" data-go="customize">Mon bateau <span class="sub" data-boat></span></button>
             <button type="button" class="btn small gear" data-go="options" aria-label="Réglages">${icon('gear')}<span class="gear-label">Réglages</span></button>
+            <button type="button" class="btn small gear" data-go="about" aria-label="À propos">${icon('info')}<span class="gear-label">À propos</span></button>
           </div>
         </nav>
       </div>
@@ -528,6 +530,33 @@ export class Menu {
         </div>
         <p class="tip">Un voilier ne remonte pas face au vent : visez 45° d'un côté, puis de l'autre. Sur écran tactile, les mêmes commandes apparaissent en bas de l'écran.</p>
         <div class="row"><button type="button" class="btn primary" data-back>Retour</button></div>
+      </div>`);
+  }
+
+  /** Mentions obligatoires et crédits. Tout changement de source ou d'hébergeur doit passer aussi par LICENSE. */
+  buildAbout() {
+    const link = (url, text) => `<a href="${url}" target="_blank" rel="noreferrer">${text}</a>`;
+    this.add('about', `
+      <div class="panel wide solid">
+        <h2>À propos</h2>
+        <p class="promise">Ce jeu est gratuit, et il le restera toujours.</p>
+        <p>Voiles de Quiberon se joue sans compte, sans achat et sans publicité.</p>
+        <div class="facts">
+          <div><h3>Pas pour naviguer</h3>
+            <p>Les cartes, les profondeurs, la marée et la météo du jeu sont approximatives. Ne vous en servez jamais en mer.</p></div>
+          <div><h3>Vos données</h3>
+            <p>Vos réglages et votre carnet de bord restent dans ce navigateur. Le jeu ne dépose pas de cookie et ne mesure pas votre visite. L'hébergeur et le service météo reçoivent l'adresse IP de votre appareil, comme pour tout site.</p></div>
+          <div><h3>Cartes et météo</h3>
+            <p>Rivages, maisons, ports et balisage&nbsp;: ©&nbsp;${link('https://www.openstreetmap.org/copyright', 'contributeurs OpenStreetMap')} et OpenSeaMap (ODbL). Relief et fonds&nbsp;: ©&nbsp;${link('https://doi.org/10.17183/L3D_BZH_2018_2021', 'Shom - IGN, 2024')}. Rochers et pontons&nbsp;: BD ORTHO et BD TOPO ©&nbsp;IGN (Licence Ouverte 2.0). Météo et marée&nbsp;: ${link('https://open-meteo.com/', 'Open-Meteo')} (CC&nbsp;BY&nbsp;4.0).</p></div>
+          <div><h3>Sons et outils</h3>
+            <p>Sons du spi et du winch&nbsp;: Joseph Sardin, ${link('https://bigsoundbank.com/', 'BigSoundBank')} (CC0). Moteur 3D three.js et icônes Phosphor (MIT), police Archivo (OFL).</p></div>
+          <div><h3>Droits</h3>
+            <p>©&nbsp;2026 kevinbdx35, tous droits réservés. Les éléments de tiers gardent leur propre licence. ${link('./licences.txt', 'Lire toutes les licences')}</p></div>
+          <div><h3>Éditeur et hébergeur</h3>
+            <p>Édité à titre non professionnel par kevinbdx35. ${link('https://github.com/kevinbdx35/-Voiles-de-Quiberon-/issues', 'Écrire un message public')}</p>
+            <p>Hébergé par GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p></div>
+        </div>
+        <div class="row sticky"><button type="button" class="btn primary" data-back>Retour</button></div>
       </div>`);
   }
 

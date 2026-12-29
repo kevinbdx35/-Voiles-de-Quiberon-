@@ -15,9 +15,10 @@ import wind from '@phosphor-icons/core/assets/bold/wind-bold.svg?raw';
 import map from '@phosphor-icons/core/assets/bold/map-trifold-bold.svg?raw';
 import flag from '@phosphor-icons/core/assets/bold/flag-checkered-bold.svg?raw';
 import gear from '@phosphor-icons/core/assets/bold/gear-six-bold.svg?raw';
+import info from '@phosphor-icons/core/assets/bold/info-bold.svg?raw';
 import caret from '@phosphor-icons/core/assets/bold/caret-right-bold.svg?raw';
 
-const ICONS = { pause, camera, left, right, up, down, tack, reset, nav, check, wind, spi, code, lamp, boat: code, map, flag, gear, caret };
+const ICONS = { pause, camera, left, right, up, down, tack, reset, nav, check, wind, spi, code, lamp, boat: code, map, flag, gear, info, caret };
 
 export const icon = (name) => `<span class="icon" aria-hidden="true">${ICONS[name]}</span>`;
 
