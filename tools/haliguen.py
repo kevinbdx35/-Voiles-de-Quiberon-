@@ -72,6 +72,56 @@ def relief(grid, step, radius):
     return [round(v * 100) for v in h], holes
 
 
+# Pieux des pontons, vus par le lidar terrestre (source 58 de Litto3D) : liste fermée, maille la plus haute de chacun, et ponton de pontoons.data.js.
+# Chacun a été vérifié sur la photo aérienne de juillet 2024 ; relevés de 2020 pour le ponton de la Baie, absent en 2016.
+PILES = [
+    (2056.0, 3008.3, 'porigo-a'), (2070.9, 2955.0, 'porigo-a'), (2078.0, 2930.3, 'porigo-a'), (2048.2, 3037.1, 'porigo-a'), (2064.7, 2978.5, 'porigo-a'), (2042.0, 3060.6, 'porigo-a'),
+    (2066.3, 2921.2, 'porigo-a-bar'), (2090.9, 2928.3, 'porigo-a-bar'),
+    (2100.3, 2997.9, 'porigo-b'), (2073.7, 3081.3, 'porigo-b'), (2107.5, 2975.2, 'porigo-b'), (2080.9, 3057.6, 'porigo-b'), (2090.5, 3026.7, 'porigo-b'),
+    (2095.8, 2966.1, 'porigo-b-bar'), (2120.5, 2974.2, 'porigo-b-bar'),
+    (2104.2, 3113.0, 'porigo-c'), (2113.2, 3087.2, 'porigo-c'), (2139.3, 3009.9, 'porigo-c'), (2132.0, 3032.6, 'porigo-c'), (2122.2, 3061.4, 'porigo-c'),
+    (2072.8, 2849.4, 'porigo-bay'), (2107.2, 2892.9, 'porigo-bay'), (2125.0, 2915.6, 'porigo-bay'), (2090.5, 2871.1, 'porigo-bay'),
+    (2013.1, 3023.7, 'porigo-mole-east'),
+]
+
+
+def spike(x, z):
+    """Mailles de 1 m soulevées par un pieu : d'un seul tenant depuis sa tête, au-dessus de -0,6 m ou de 0,4 m plus hautes que le fond médian à la ronde."""
+    def high(i, j):
+        v = cell(1, i, j)
+        if v is None or v > -0.6 or v <= -3.6: return v is not None and v > -0.6
+        near = sorted(h for a in range(-10, 11, 2) for b in range(-10, 11, 2) if (h := cell(1, i + a, j + b)) is not None)
+        return v > near[len(near) // 2] + 0.4
+
+    X, Y = lambert(x, z)
+    todo = [(round(X), round(Y))]
+    found = set(todo)
+    while todo:
+        i, j = todo.pop()
+        for c in [(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]:
+            if c not in found and high(*c):
+                found.add(c)
+                todo.append(c)
+        if len(found) > 40: sys.exit(f'le pic ({x}, {z}) touche un ouvrage : à revoir')
+    return found
+
+
+def repair(grid, h):
+    """Efface les pieux du relief : la règle de relief(), sans leurs mailles ni celles qui les touchent. Rend [point, altitude d'origine] ; la nouvelle est interpolée."""
+    x0, z0, pas, nx, nz = grid
+    piles = set().union(*(spike(x, z) for x, z, _ in PILES))
+    beside = {(i + a, j + b) for i, j in piles for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    repaired = []
+    for k in range(nx * nz):
+        X, Y = lambert(x0 + k % nx * pas, z0 + k // nx * pas)
+        near = [(round(X) + a, round(Y) + b) for a in range(-2, 3) for b in range(-2, 3)]
+        if piles.isdisjoint(near): continue
+        v = sorted(c for q in near if q not in beside and (c := cell(1, *q)) is not None)
+        repaired.append([k, h[k]])
+        h[k] = round((v[len(v) // 2] if v[len(v) // 2] > -0.6 else v[-1]) * 100)
+    return repaired
+
+
 def seg(p, a, b):
     dx, dz = b[0] - a[0], b[1] - a[1]
     n = dx * dx + dz * dz
@@ -282,6 +332,8 @@ for name, (a, b) in WALLS.items():
     if name == 'épi ouest': spurs.append({'name': name, 'line': [*b, *west], 'top': top, 'wide': wide, 'measured': False})
 
 port_h, port_holes = relief(PORT, 1, 2)
+port_repaired = repair(PORT, port_h)
+piles = [[x, z, round(height(x, z) * 100), on] for x, z, on in PILES]
 app_h, app_holes = relief(APPROACH, 5, 10)
 
 print('// Généré par tools/haliguen.py. © contributeurs OpenStreetMap / OpenSeaMap (ODbL), relief et fonds Shom - IGN 2024 (Litto3D).')
@@ -293,9 +345,11 @@ for note, name, v in (
     ('', 'MARKS', marks), ('[x, z, nature, sommet relevé à moins de 12 m]', 'DANGERS', dangers),
     ('[x0, z0, pas, nx, nz]', 'PORT_GRID', PORT), ('', 'PORT', port_h), ('', 'APPROACH_GRID', APPROACH), ('', 'APPROACH', app_h),
     ('Points absents du relevé, comblés par leurs voisins : à ne pas présenter comme des sondes.', 'PORT_HOLES', port_holes), ('', 'APPROACH_HOLES', app_holes),
+    ("Points de PORT soulevés par un pieu : [rang, altitude d'origine du relevé]. La valeur de PORT y est interpolée d'après les mailles voisines, sans être une sonde.", 'PORT_REPAIRED', port_repaired),
+    ("Pieux des pontons du Porigo : [x, z, plus haute maille relevée, qui peut être sous la tête, identifiant dans pontoons.data.js]. Position à 1 m près. Absents du relief.", 'PILES', piles),
     ("Digues : coupes du relevé à 1 m. Une coupe : [x, z, direction en travers, puis altitudes en cm aux distances `across` de l'axe].", 'WORKS', works),
     ("Quais, même format. `holes` : points sans mesure (coupe x nombre de points + rang), interpolés entre leurs voisins.", 'QUAYS', quays),
     ("Épis, approximatifs. `top` (cm) et `wide` (m) : apparents dans le relevé à 1 m. measured: false = absent du relevé, prolongé jusqu'au feu.", 'SPURS', spurs)):
     if note: print('// ' + note)
     print(f'export const {name} = {json.dumps(v, ensure_ascii=False, separators=(",", ":"))};')
-sys.stderr.write(f'{len(coast)} points de côte, {len(piers)} ouvrages, {len(pontoons)} pontons, trous {len(port_holes)}/{len(port_h)} et {len(app_holes)}/{len(app_h)}\n{marks}\n{dangers}\n{deflectors}\n{spurs}\n')
+sys.stderr.write(f'{len(coast)} points de côte, {len(piers)} ouvrages, {len(pontoons)} pontons, trous {len(port_holes)}/{len(port_h)}, {len(port_repaired)} points réparés et {len(app_holes)}/{len(app_h)}\n{marks}\n{dangers}\n{deflectors}\n{spurs}\n')
