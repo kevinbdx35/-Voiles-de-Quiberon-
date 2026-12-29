@@ -162,3 +162,7 @@ La pluie, les averses et la brume suivent la même source, en navigation libre e
 - **Pluie** : quantité du dernier quart d'heure (mm/h). Elle se voit, s'entend et raccourcit la vue.
 - **Averses et orages** : ils passent en grains, annoncés à l'écran. Le vent monte alors vers la rafale réelle. Le moment exact de chaque grain est tiré au sort, le service ne le donne pas.
 - **Brume** : la visibilité annoncée, avec un minimum de 200 m pour le jeu.
+
+## Licence
+
+© 2026 kevinbdx35, tous droits réservés : on peut jouer librement en ligne, mais pas copier, modifier ni republier le jeu sans accord écrit. Les données géographiques, les sons, la police, les icônes et les bibliothèques gardent leur propre licence. Détail dans [LICENSE](LICENSE). Le site publie aussi `public/licences.txt`, avec le texte complet des licences de tiers ; `tests/licences.mjs` échoue s'il n'est plus à jour.

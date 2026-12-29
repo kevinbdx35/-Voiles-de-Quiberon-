@@ -1,0 +1,41 @@
+Voiles de Quiberon
+Copyright (c) 2026 kevinbdx35. Tous droits réservés.
+
+Vous pouvez jouer gratuitement au jeu à son adresse officielle :
+https://kevinbdx35.github.io/-Voiles-de-Quiberon-/
+
+Sans l'accord écrit préalable du titulaire des droits, il est interdit de copier, modifier, redistribuer, republier
+ou vendre tout ou partie du jeu, de son code et de ses créations originales. Restent possibles les usages que la loi
+autorise, et ceux que les conditions d'utilisation de GitHub accordent à ses utilisateurs pour un dépôt public
+(le consulter et le dupliquer sur GitHub).
+
+Le jeu est fourni en l'état, sans garantie d'aucune sorte. Dans les limites permises par la loi, le titulaire des
+droits n'est pas responsable des dommages liés à son utilisation. Les cartes, profondeurs, marées et prévisions
+météo sont approximatives : NE PAS UTILISER POUR NAVIGUER.
+
+--------------------------------------------------------------------------------
+Éléments de tiers
+--------------------------------------------------------------------------------
+
+Les éléments suivants ne sont pas couverts par la réserve ci-dessus. Ils gardent leur propre licence, et rien ici ne
+restreint les droits qu'elle accorde.
+
+Données géographiques (src/places/*.data.js)
+- (c) contributeurs OpenStreetMap, dont OpenSeaMap. Open Database License 1.0 (ODbL).
+  Les bases de données qui en sont dérivées restent disponibles sous ODbL.
+  https://www.openstreetmap.org/copyright - https://opendatacommons.org/licenses/odbl/1-0/
+- Litto3D Bretagne 2018-2021, Shom - IGN, 2024. Licence Ouverte 2.0.
+  https://doi.org/10.17183/L3D_BZH_2018_2021
+- BD ORTHO et BD TOPO, (c) IGN. Licence Ouverte 2.0.
+  https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Météo et marée
+- Open-Meteo, https://open-meteo.com/. Données sous CC BY 4.0 ; service gratuit réservé à un usage non commercial.
+
+Sons (public/sounds)
+- Joseph SARDIN, https://bigsoundbank.com/. CC0 (domaine public).
+
+Bibliothèques, police et icônes
+- three.js : licence MIT. Il contient earcut, de Mapbox : licence ISC.
+- Phosphor Icons : licence MIT.
+- Archivo : SIL Open Font License 1.1.
