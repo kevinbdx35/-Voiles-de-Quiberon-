@@ -157,7 +157,7 @@ export class Game {
     const { shore } = this.course;
     this.tide = tide;
     this.tideCheck = this.time;
-    this.hud.tide = tide ? tide.label?.() ?? tideShort(tide.next()) : '';
+    this.hud.tide = tide && shore ? tide.label?.() ?? tideShort(tide.next()) : '';
     if (!shore) return;
     shore.tide = tide ? tide.at() : 0;
     this.world.setTide(shore, underway);
