@@ -108,6 +108,8 @@ const TRIPS = [
   ['j80', { tide: -3.15, from: 180 }], ['j80', { tide: 2.74, from: 0 }], ['birdyfish', { tide: -3.15, from: 270 }],
   ['optimist', { tide: 2.74, from: 180 }], ['topaz', { tide: -2.4, from: 0 }], ['fusion', { tide: 2.4, from: 270 }],
   ['kayak1', { tide: -3.15, from: 0 }], ['paddle', { tide: 2.74, from: 270 }],
+  // Vent fort de face après la pointe : les bords tirés au près passent large de Pierres Noires.
+  ['birdyfish', { from: 180, knots: 16.5 }], ['j80', { from: 180, knots: 20 }],
 ];
 for (const [cls, options] of TRIPS) cross(cls, options);
 

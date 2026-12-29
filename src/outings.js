@@ -194,7 +194,7 @@ export class Outing {
       { name: "Port d'Orange", hint: 'Passez à moins de 50 m du bout du môle', say: "Port d'Orange, c'est fait. Cap au sud, en passant au large des roches", spot: () => head, check: (s) => this.near(s, head, this.reach(head, 50, 700)) },
       offing((s) => s.z > rocks.z + 60),
       via('Large de la pointe', 'Des roches débordent : passez au large', cape, 90, (s) => s.z > cape.z + 60),
-      this.mark('Pierres Noires', 'Passez au nord de la bouée', 'north'),
+      this.mark('Pierres Noires', 'Passez au nord de la bouée', 'north', 110), // plus large qu'au « Tour des balises » : au près par vent fort, les bords passent loin
       via('Large de Port-Haliguen', 'Des roches bordent la côte : gardez le large', east, 150, (s) => s.z > east.z + 100),
       via('Entrée du port', 'Feu rouge à gauche, feu vert à droite', approach, 45, (s) => this.near(s, home, 110)),
       { name: 'Avant-port', hint: 'Entrez entre les deux feux, sans toucher les digues', spot: () => home, check: (s) => this.near(s, home, 22) },
