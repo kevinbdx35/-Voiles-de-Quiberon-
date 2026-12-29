@@ -140,7 +140,7 @@ export const WATERS = {
   bay: {
     id: 'bay',
     name: 'Baie de Quiberon',
-    summary: "La vraie côte et ses balises, de Port d'Orange à Pierres Noires, avec la vraie marée.",
+    summary: "La vraie côte et ses balises, de Port d'Orange à Port-Haliguen, avec la vraie marée.",
     course: 'kerbourgnec',
   },
   open: {

@@ -41,6 +41,12 @@ export class FreeSail extends Race {
     return this.outing && !this.outing.far ? null : this.annex;
   }
 
+  /** Plus grande distance au centre du plan d'eau que l'on peut atteindre (m). */
+  get reach() {
+    const { extra } = this;
+    return extra ? Math.max(this.radius, Math.hypot(extra.x, extra.z) + extra.radius) : this.radius;
+  }
+
   /** On reste dans l'un ou l'autre des deux plans d'eau, qui se recouvrent ; dehors, le plus proche rappelle le bateau. */
   beyond(s) {
     const main = super.beyond(s);

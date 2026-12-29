@@ -333,17 +333,23 @@ export function drawCoursePreview(canvas, course) {
 }
 
 /** Aperçu d'un plan d'eau : nord en haut, départ, balises de danger et limite. `sail` : la navigation libre sur ce lieu. */
-export function drawWaterPreview(canvas, { course, home, radius }) {
+export function drawWaterPreview(canvas, sail) {
+  const { course, home, radius, extra } = sail;
   const { g, w, h } = fitCanvas(canvas);
   if (!w) return;
   const { shore } = course;
   const beacons = (shore?.marks ?? []).filter((m) => m.kind !== 'buoy_special_purpose');
+  // Deux plans d'eau : le cadre prend toute leur hauteur, du nord du premier au sud du second.
+  const [north, south] = extra ? [Math.min(-radius, extra.z - extra.radius), Math.max(radius, extra.z + extra.radius)] : [-radius, radius];
+  const [west, east] = extra ? [Math.min(-radius, extra.x - extra.radius), Math.max(radius, extra.x + extra.radius)] : [-radius, radius];
   // Sur la vraie côte, la limite remplit la hauteur : le cadre s'arrête avant le bord nord et sud du relevé.
-  const k = shore ? h / (radius * 2.03) : Math.min(w, h) / (radius * 2.12);
-  // Carte trop étroite pour toute la limite : elle se cale sur la côte et les balises.
-  const xs = [home, ...beacons].map((p) => p.x);
-  const cx = shore && w < radius * 2 * k ? (Math.min(...xs) - 300 + Math.max(...xs)) / 2 : 0;
-  const P = (x, z) => [w / 2 + (x - cx) * k, h / 2 + z * k];
+  const k = shore ? h / ((south - north) * 1.015) : Math.min(w, h) / (radius * 2.12);
+  // Carte trop étroite pour toute la limite : elle se cale sur la côte, les balises et le second plan d'eau.
+  const xs = [home, ...beacons, ...(extra ? [extra] : [])].map((p) => p.x);
+  const cx = shore && w < (east - west) * k ? (Math.min(...xs) - 300 + Math.max(...xs)) / 2 : (west + east) / 2;
+  const cz = (north + south) / 2;
+  const P = (x, z) => [w / 2 + (x - cx) * k, h / 2 + (z - cz) * k];
+  P.k = k;
   g.fillStyle = `rgb(${TINTS[TINTS.length - 1][1]})`;
   g.fillRect(0, 0, w, h);
   drawLand(g, course, P);
@@ -351,7 +357,7 @@ export function drawWaterPreview(canvas, { course, home, radius }) {
   g.lineWidth = 1.5;
   g.setLineDash([4, 4]);
   g.beginPath();
-  g.arc(...P(0, 0), radius * k, 0, Math.PI * 2);
+  drawLimit(g, sail, P);
   g.stroke();
   g.setLineDash([]);
   g.fillStyle = RED;

@@ -72,6 +72,12 @@ const COMMANDS = [
   ]],
 ];
 
+/** Étendue d'un plan d'eau, lue sur la navigation libre elle-même. */
+function reachOf({ radius, reach }) {
+  if (reach > radius) return `Jusqu'à ${(reach / 1000).toFixed(1).replace('.', ',').replace(',0', '')}\u00a0km du départ`;
+  return `${radius.toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0m autour du départ`;
+}
+
 export class Menu {
   /** @param api actions du jeu : start, preview, setting, resume, restart, quit, click */
   constructor(root, store, api) {
@@ -160,7 +166,7 @@ export class Menu {
             ${Object.values(WATERS).map((w) => `
               <button type="button" class="fold" role="radio" aria-checked="${w.id === sel.water}" data-v="${w.id}">
                 <span class="fold-plan"><canvas data-water="${w.id}"></canvas></span>
-                <span class="fold-text"><b>${w.name}</b><span class="fold-sum">${w.summary}</span><small class="fold-best">${this.waters[w.id].radius.toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0m autour du départ</small></span>
+                <span class="fold-text"><b>${w.name}</b><span class="fold-sum">${w.summary}</span><small class="fold-best">${reachOf(this.waters[w.id])}</small></span>
               </button>`).join('')}
           </div>
         </div>

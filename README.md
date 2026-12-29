@@ -41,7 +41,7 @@ Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit
 
 Ni bouées, ni chrono limite, ni pénalités, et deux plans d'eau au choix (`WATERS` dans `src/config.js`), indépendants du parcours choisi dans « Régater » :
 
-- **Baie de Quiberon** : la vraie côte et ses balises, de Port d'Orange à la bouée Pierres Noires, avec la vraie marée. 1 650 m de rayon, départ devant la plage de Kerbourgnec.
+- **Baie de Quiberon** : la vraie côte et ses balises, de Port d'Orange à Port-Haliguen, avec la vraie marée. Deux cercles qui se recouvrent : 1 650 m autour du départ, devant la plage de Kerbourgnec, et 1 350 m autour d'un point au nord-est de Port-Haliguen (`beyond` dans `src/config.js`). On peut ainsi s'éloigner jusqu'à 4 km et entrer dans le port, dont les digues, les quais et les pontons arrêtent les bateaux.
 - **Pleine eau** : de l'eau libre devant une côte imaginaire, sans roche ni marée. 650 m de rayon.
 
 La touche M agrandit la carte. La carte suit le bateau avec sa trace, et une flèche indique le retour (l'école de voile dans la Baie de Quiberon, le point de départ en Pleine eau).
