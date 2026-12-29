@@ -106,19 +106,47 @@ def spike(x, z):
     return found
 
 
-def repair(grid, h):
-    """Efface les pieux du relief : la règle de relief(), sans leurs mailles ni celles qui les touchent. Rend [point, altitude d'origine] ; la nouvelle est interpolée."""
+# Mur submersible du Mané et sa porte, vus par le lidar terrestre (source 58) : une ligne de 1 à 2,5 m de large, sommet vers -0,07 m,
+# entre l'éperon et le musoir du bassin à flot. Axe ajusté sur le relevé à 1 m pour le second tronçon ; le premier couvre la porte, mal résolue.
+# Trop mince pour le relief à 5 m, qui en faisait une crête en dents de scie : il en est retiré, et dessiné d'après src/places/mane.data.js.
+MANE = [(1901.5, 3004.5), (1914, 3014.9), (1952, 3028.6)]
+MANE_REACH = (4.5, 2.5)  # demi-largeur de recherche de chaque tronçon (m)
+
+
+def sill():
+    """Mailles de 1 m soulevées par le mur ou sa porte : sous 1 m, donc hors des quais, et au-dessus de -0,6 m ou de 0,4 m plus hautes que le fond médian à la ronde."""
+    found = set()
+    for (a, b), reach in zip(zip(MANE, MANE[1:]), MANE_REACH):
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        u, w = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        for s in range(int(length * 2) + 1):
+            for o in range(int(-reach * 2), int(reach * 2) + 1):
+                X, Y = lambert(a[0] + u * s / 2 - w * o / 2, a[1] + w * s / 2 + u * o / 2)
+                i, j = round(X), round(Y)
+                v = cell(1, i, j)
+                if (i, j) in found or v is None or v >= 1 or v <= -3.6: continue
+                near = sorted(h for p in range(-10, 11, 2) for q in range(-10, 11, 2) if (h := cell(1, i + p, j + q)) is not None)
+                if v > -0.6 or v > near[len(near) // 2] + 0.4: found.add((i, j))
+    return found
+
+
+def repair(grid, h, piles):
+    """Efface des mailles du relief (pieux, mur) : la règle de relief(), sans elles ni celles qui les touchent. Rend [point, altitude d'origine] ; la nouvelle est interpolée."""
     x0, z0, pas, nx, nz = grid
-    piles = set().union(*(spike(x, z) for x, z, _ in PILES))
     beside = {(i + a, j + b) for i, j in piles for a in (-1, 0, 1) for b in (-1, 0, 1)}
     repaired = []
     for k in range(nx * nz):
         X, Y = lambert(x0 + k % nx * pas, z0 + k // nx * pas)
         near = [(round(X) + a, round(Y) + b) for a in range(-2, 3) for b in range(-2, 3)]
         if piles.isdisjoint(near): continue
-        v = sorted(c for q in near if q not in beside and (c := cell(1, *q)) is not None)
+        v, reach = [], 2
+        while not v:  # tout le voisinage est effacé : on cherche plus loin, de 2 m en 2 m
+            v = sorted(c for a in range(-reach, reach + 1) for b in range(-reach, reach + 1) if (q := (round(X) + a, round(Y) + b)) not in beside and (c := cell(1, *q)) is not None)
+            reach += 2
+        new = round((v[len(v) // 2] if v[len(v) // 2] > -0.6 else v[-1]) * 100)
+        if new >= h[k]: continue  # la correction creuse, elle ne comble pas : au pied d'un quai, le point reste celui du relevé
         repaired.append([k, h[k]])
-        h[k] = round((v[len(v) // 2] if v[len(v) // 2] > -0.6 else v[-1]) * 100)
+        h[k] = new
     return repaired
 
 
@@ -332,7 +360,8 @@ for name, (a, b) in WALLS.items():
     if name == 'épi ouest': spurs.append({'name': name, 'line': [*b, *west], 'top': top, 'wide': wide, 'measured': False})
 
 port_h, port_holes = relief(PORT, 1, 2)
-port_repaired = repair(PORT, port_h)
+port_repaired = repair(PORT, port_h, set().union(*(spike(x, z) for x, z, _ in PILES)))
+port_walled = repair(PORT, port_h, sill())
 piles = [[x, z, round(height(x, z) * 100), on] for x, z, on in PILES]
 app_h, app_holes = relief(APPROACH, 5, 10)
 
@@ -346,10 +375,11 @@ for note, name, v in (
     ('[x0, z0, pas, nx, nz]', 'PORT_GRID', PORT), ('', 'PORT', port_h), ('', 'APPROACH_GRID', APPROACH), ('', 'APPROACH', app_h),
     ('Points absents du relevé, comblés par leurs voisins : à ne pas présenter comme des sondes.', 'PORT_HOLES', port_holes), ('', 'APPROACH_HOLES', app_holes),
     ("Points de PORT soulevés par un pieu : [rang, altitude d'origine du relevé]. La valeur de PORT y est interpolée d'après les mailles voisines, sans être une sonde.", 'PORT_REPAIRED', port_repaired),
+    ("Points de PORT soulevés par le mur submersible du Mané ou sa porte : même format. Le mur est dessiné d'après mane.data.js ; la valeur de PORT y est interpolée, sans être une sonde.", 'PORT_WALLED', port_walled),
     ("Pieux des pontons du Porigo : [x, z, plus haute maille relevée, qui peut être sous la tête, identifiant dans pontoons.data.js]. Position à 1 m près. Absents du relief.", 'PILES', piles),
     ("Digues : coupes du relevé à 1 m. Une coupe : [x, z, direction en travers, puis altitudes en cm aux distances `across` de l'axe].", 'WORKS', works),
     ("Quais, même format. `holes` : points sans mesure (coupe x nombre de points + rang), interpolés entre leurs voisins.", 'QUAYS', quays),
     ("Épis, approximatifs. `top` (cm) et `wide` (m) : apparents dans le relevé à 1 m. measured: false = absent du relevé, prolongé jusqu'au feu.", 'SPURS', spurs)):
     if note: print('// ' + note)
     print(f'export const {name} = {json.dumps(v, ensure_ascii=False, separators=(",", ":"))};')
-sys.stderr.write(f'{len(coast)} points de côte, {len(piers)} ouvrages, {len(pontoons)} pontons, trous {len(port_holes)}/{len(port_h)}, {len(port_repaired)} points réparés et {len(app_holes)}/{len(app_h)}\n{marks}\n{dangers}\n{deflectors}\n{spurs}\n')
+sys.stderr.write(f'{len(coast)} points de côte, {len(piers)} ouvrages, {len(pontoons)} pontons, trous {len(port_holes)}/{len(port_h)}, {len(port_repaired)} points réparés, {len(port_walled)} sous le mur du Mané et {len(app_holes)}/{len(app_h)}\n{marks}\n{dangers}\n{deflectors}\n{spurs}\n')

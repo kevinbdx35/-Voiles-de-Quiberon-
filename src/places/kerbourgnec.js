@@ -110,9 +110,9 @@ function northern(x, z) {
   return bilinear(BEACH_GRID, BEACH, x, z) ?? bilinear(LAND_GRID, LAND, x, z) ?? (inland ? 8 : bilinear(SEA_GRID, SEA, x, z) ?? -UNCHARTED);
 }
 
-const holes = [[PORT_GRID, new Set([...haliguen.PORT_HOLES, ...haliguen.PORT_REPAIRED.map(([k]) => k)])], [APPROACH_GRID, new Set(haliguen.APPROACH_HOLES)]];
+const holes = [[PORT_GRID, new Set([...haliguen.PORT_HOLES, ...[...haliguen.PORT_REPAIRED, ...haliguen.PORT_WALLED].map(([k]) => k)])], [APPROACH_GRID, new Set(haliguen.APPROACH_HOLES)]];
 
-/** Faux là où le fond est supposé, comblé d'après ses voisins ou réparé sous un pieu : la carte n'y écrit pas de sonde. */
+/** Faux là où le fond est supposé, comblé d'après ses voisins ou réparé sous un pieu ou sous le mur du Mané : la carte n'y écrit pas de sonde. */
 export function surveyed(x, z) {
   const w = share(x, z);
   if (w < 1 && !within(LAND_GRID, x, z) && !within(SEA_GRID, x, z)) return false;

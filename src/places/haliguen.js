@@ -4,6 +4,7 @@ import { Builder, cap, loft } from '../geometry.js';
 import { PORT_GRID, QUAYS, SPURS, WORKS } from './haliguen.data.js';
 import { LIGHTS } from './lights.data.js';
 import { elevation } from './kerbourgnec.js';
+import { maneParts } from './mane.js';
 
 const HEM = 0.5; // ourlet enfoui au pied des ouvrages : largeur (m)
 const STONE = '#8f8a7e';
@@ -118,11 +119,13 @@ export const solids = () => [
   ...deflectors().flatMap((d) => deflector(d).map((geometry) => ({ name: d.name, geometry }))),
 ];
 
-/** Un objet par digue, pour écarter celles qui sont hors champ, un pour tous les quais et un pour les deux épis et leurs feux. */
+/** Un objet par digue, pour écarter celles qui sont hors champ, un pour tous les quais et un pour les deux épis, leurs feux et le mur du Mané. */
 export function portHaliguen(stone, plain) {
   const walls = new Builder();
   for (const d of deflectors()) for (const g of deflector(d)) walls.add(g, PLAIN);
   for (const [g, tint, pos] of passLights()) walls.add(g, tint, { pos });
+  // Mur et porte du Mané : hors de solids(), car noyés ils ne couperaient plus rien. Leur barrière est dans mane.js.
+  for (const [g, tint, place] of maneParts()) walls.add(g, tint, place);
   const meshes = WORKS.map((work) => {
     const m = new THREE.Mesh(new Builder().add(breakwater(work), STONE).build(), stone);
     m.name = work.name;

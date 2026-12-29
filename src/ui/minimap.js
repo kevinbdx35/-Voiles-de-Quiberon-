@@ -1,6 +1,7 @@
 // Carte du parcours, orientée vent en haut.
 import { clamp } from '../util.js';
 import { markColors } from '../seamarks.js';
+import { BARRIER, GATE } from '../places/mane.data.js';
 const RED = '#e5402f';
 const YELLOW = '#f7b90f';
 
@@ -117,6 +118,25 @@ function drawLand(g, course, P) {
   g.fillRect(image.width - 1, -far, far, image.height + 2 * far);
   g.drawImage(image, 0, 0);
   g.restore();
+}
+
+/** Mur et porte fermée du Mané : le tracé de la barrière, le même à toute marée, et les deux montants de la porte. */
+function drawSill(g, { x, z }, P) {
+  const at = ([a, b]) => P(a + x, b + z);
+  g.lineCap = 'round';
+  for (const [color, width] of [['rgba(13,27,41,0.9)', 4.5], [RED, 2.2]]) {
+    g.beginPath();
+    BARRIER.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...at(p)));
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.stroke();
+  }
+  g.fillStyle = '#f3f5f1';
+  for (const p of GATE.path) {
+    const [u, v] = at(p);
+    g.fillRect(u - 1.5, v - 1.5, 3, 3);
+  }
+  g.lineCap = 'butt';
 }
 
 const LABEL_FONT = '650 13px "Archivo Variable", Arial, sans-serif';
@@ -259,6 +279,7 @@ export class Minimap {
     P.k = k;
     drawLand(g, race.course, P);
     if (this.large && race.course.shore) drawSoundings(g, w, h, race.course, s, k);
+    if (race.barrier) drawSill(g, race.course.shore.origin, P);
     g.lineJoin = 'round';
     g.beginPath();
     race.trace.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...P(p.x, p.z)));

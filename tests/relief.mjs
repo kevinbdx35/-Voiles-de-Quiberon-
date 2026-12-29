@@ -1,11 +1,12 @@
-// Relief de Port-Haliguen : les 41 points soulevés par un pieu sont réparés, et rien d'autre ne bouge. Références du commit 58cfd90. Sans DOM.
+// Relief de Port-Haliguen : les 41 points soulevés par un pieu et les 19 soulevés par le mur du Mané sont réparés, et rien d'autre ne bouge.
+// Références du commit 58cfd90 pour les pieux ; le mur est contrôlé dans tests/mane.mjs. Sans DOM.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as data from '../src/places/haliguen.data.js';
 import { elevation, surveyed } from '../src/places/kerbourgnec.js';
 import { PONTOONS } from '../src/places/pontoons.data.js';
 
-const { PORT, PORT_GRID: [x0, z0, step, nx, nz], PORT_REPAIRED, PORT_HOLES, PILES } = data;
+const { PORT, PORT_GRID: [x0, z0, step, nx, nz], PORT_REPAIRED, PORT_WALLED, PORT_HOLES, PILES } = data;
 const rank = (x, z) => ((z - z0) / step) * nx + (x - x0) / step;
 const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 
@@ -45,11 +46,13 @@ for (const [x, z, was, now] of REPAIRED) {
   assert.ok(now < was, `la correction creuse, elle ne comble pas : ${x}, ${z}`);
 }
 
-// 2. Tout le reste : sans les 41 points, puis avec leurs valeurs d'origine, le relief est celui du relevé.
-const mended = new Set(PORT_REPAIRED.map(([k]) => k));
-assert.equal(digest(PORT.filter((_, k) => !mended.has(k))), 'df5e684639743605d717be1bbc76e1583a27939fe4abce97cb1de326cf5c97c0', 'un point hors liste a changé');
+// 2. Tout le reste : sans les points réparés, puis avec leurs valeurs d'origine, le relief est celui du relevé.
+assert.equal(PORT_WALLED.length, 19);
+const mended = new Set([...PORT_REPAIRED, ...PORT_WALLED].map(([k]) => k));
+assert.equal(mended.size, 60, 'un point est réparé deux fois');
+assert.equal(digest(PORT.filter((_, k) => !mended.has(k))), '93161d3a88826e82f0898e06c66ec2c1f8e566651cda076fbf2da8eab47a3ac9', 'un point hors liste a changé');
 const before = [...PORT];
-for (const [k, was] of PORT_REPAIRED) before[k] = was;
+for (const [k, was] of [...PORT_REPAIRED, ...PORT_WALLED]) before[k] = was;
 assert.equal(digest(before), '7d2b06f68829aa26f4e40e10d2f0bef1620b9230e1b2e48ca2137c139205a36b', "le relief d'origine n'est plus restituable");
 assert.equal(digest([data.APPROACH, data.PORT_HOLES, data.APPROACH_HOLES, data.COAST]), '1304a825eb27fb1cf8c0300ac9a1b63a0435af0495b112975b7e6ff432ab2f66', "l'approche, les trous ou la côte ont changé");
 
@@ -103,4 +106,4 @@ for (const [x, z, , on] of PILES) {
   assert.ok(gap < 3, `pieu ${x}, ${z} à ${gap.toFixed(1)} m de ${on}`);
   assert.ok(mended.has(rank(Math.round(x / step) * step, Math.round(z / step) * step)), `le pieu ${x}, ${z} soulève encore le relief`);
 }
-console.log(`relief : ${REPAIRED.length} points réparés, ${PORT.length - mended.size} inchangés, ${KEPT.length} points d'ouvrage et ${BUMPS.length} bosses conservés, ${PILES.length} pieux connus`);
+console.log(`relief : ${REPAIRED.length} points réparés sous les pieux, ${PORT_WALLED.length} sous le mur du Mané, ${PORT.length - mended.size} inchangés, ${KEPT.length} points d'ouvrage et ${BUMPS.length} bosses conservés, ${PILES.length} pieux connus`);
