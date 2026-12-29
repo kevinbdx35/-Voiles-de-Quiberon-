@@ -110,6 +110,12 @@ export function createRacer(state, info) {
   };
 }
 
+/** Écart d'un point au-delà d'un cercle, ou null s'il est dedans. */
+export function past(s, x, z, radius) {
+  const d = Math.hypot(s.x - x, s.z - z);
+  return d > radius ? { by: d - radius, x: (s.x - x) / d, z: (s.z - z) / d } : null;
+}
+
 export class Race {
   /** @param emit (type, payload) reçoit les événements de course */
   constructor(course, racers, emit = () => {}) {
@@ -286,20 +292,24 @@ export class Race {
     } else if (water > draft + 0.3) r.aground = false;
   }
 
+  /** Sortie du plan d'eau : distance au-delà de la limite et direction du large, ou null à l'intérieur. */
+  beyond(s) {
+    return past(s, 0, 0, this.radius);
+  }
+
   bounds(dt) {
     for (const r of this.racers) {
       const s = r.state;
-      const d = Math.hypot(s.x, s.z);
-      const out = d > this.radius;
+      const out = this.beyond(s);
       if (out) {
         // Ralentit franchement et ramène vers la zone.
         s.u *= Math.exp(-0.7 * dt);
-        const pull = clamp((d - this.radius) * 0.35, 0, 5) * dt;
-        s.x -= (s.x / d) * pull;
-        s.z -= (s.z / d) * pull;
+        const pull = clamp(out.by * 0.35, 0, 5) * dt;
+        s.x -= out.x * pull;
+        s.z -= out.z * pull;
       }
       if (out && !r.outside) this.emit('outside', { racer: r });
-      r.outside = out;
+      r.outside = !!out;
       if (this.course.shore) this.beach(r, dt);
     }
   }

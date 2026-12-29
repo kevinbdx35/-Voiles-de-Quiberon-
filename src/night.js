@@ -1,7 +1,7 @@
 // Lumières de la nuit : feux du balisage, feux des bateaux, fenêtres du village, côte lointaine et reflets de la lampe.
 import * as THREE from 'three';
 import { EYE, HORIZON, HOUSES } from './places/kerbourgnec.data.js';
-import { elevation, onStage } from './places/kerbourgnec.js';
+import { elevation, isExtension, onStage, staged } from './places/kerbourgnec.js';
 import { TEIGNOUSE } from './places/teignouse.js';
 import { CAMPUS_LIGHTS } from './places/begrohu.js';
 import { PORT_LIGHTS } from './places/orange.js';
@@ -70,6 +70,14 @@ function put(p, i, x, y, z, color, size, strength = 1) {
   aSize.setX(i, size);
 }
 
+/** Lumière de la côte lointaine, 6 m devant la silhouette. Sur la côte modelée, elle est à sa vraie place. */
+function distantLight([x, z], [ex, ez]) {
+  if (isExtension(x, z)) return [x, z];
+  const r = Math.hypot(x - ex, z - ez);
+  const k = (staged(r) - 6) / r;
+  return [ex + (x - ex) * k, ez + (z - ez) * k];
+}
+
 export class NightLights {
   constructor(sky) {
     this.group = new THREE.Group();
@@ -81,6 +89,8 @@ export class NightLights {
     this.spot = new THREE.Vector3();
     this.toward = new THREE.Vector3();
     this.center = [0, 0];
+    this.eye = EYE;
+    this.distant = [];
   }
 
   /** Allume le décor d'un lieu ; ailleurs, seuls les bateaux portent des feux. */
@@ -88,6 +98,8 @@ export class NightLights {
     this.shoreLights?.geometry.dispose();
     this.shoreLights?.removeFromParent();
     this.shoreLights = null;
+    this.eye = EYE;
+    this.distant = [];
     this.center = def.center || [0, 0];
     this.place = !!def.place;
     if (!this.place) return;
@@ -103,13 +115,28 @@ export class NightLights {
     HORIZON.forEach((r, k) => {
       if (r < 1500 || rng() < 0.62) return;
       const a = (k * Math.PI) / 360;
-      const d = 1500 + (r - 1500) * 0.4 - 6;
-      list.push([EYE[0] + Math.sin(a) * d, 4 + rng() * 5, EYE[1] - Math.cos(a) * d, 3.2 + rng() * 2.4, 0.35 + rng() * 0.4]);
+      const at = [EYE[0] + Math.sin(a) * r, EYE[1] - Math.cos(a) * r];
+      const [x, z] = distantLight(at, EYE);
+      this.distant.push({ i: list.length, at });
+      list.push([x, 4 + rng() * 5, z, 3.2 + rng() * 2.4, 0.35 + rng() * 0.4]);
     });
     this.shoreLights = points(list.length, this.material);
     list.forEach(([x, y, z, size, strength], i) => put(this.shoreLights, i, x, y, z, WARM[(rng() * WARM.length) | 0], size, strength));
     this.shoreLights.position.set(-this.center[0], 0, -this.center[1]);
     this.group.add(this.shoreLights);
+  }
+
+  /** Les lumières lointaines suivent la silhouette de la côte. */
+  setEye(eye) {
+    this.eye = eye;
+    if (!this.shoreLights) return;
+    const { position } = this.shoreLights.geometry.attributes;
+    for (const { i, at } of this.distant) {
+      const [x, z] = distantLight(at, eye);
+      position.setX(i, x);
+      position.setZ(i, z);
+    }
+    position.needsUpdate = true;
   }
 
   setTide(level) {
@@ -130,13 +157,13 @@ export class NightLights {
       LIGHTS.forEach((l, i) => {
         const view = seen(l, from.x + cx, from.z + cz);
         if (!view || !lit(l, this.time + i * 1.7)) return;
-        let [x, z] = onStage(l.x, l.z);
+        let [x, z] = onStage(l.x, l.z, this.eye);
         let y = 5 + l.height * 0.35;
         if (l.name === TEIGNOUSE.name) {
           // Au sommet du phare modelé, un peu en avant pour ne pas être caché par la lanterne.
           y = TEIGNOUSE.light;
-          x += (EYE[0] - x) * 0.01;
-          z += (EYE[1] - z) * 0.01;
+          x += (this.eye[0] - x) * 0.01;
+          z += (this.eye[1] - z) * 0.01;
         }
         add(x - cx, y, z - cz, COLORS[view.color], 16 + 12 * view.strength, view.strength + 0.4);
       });

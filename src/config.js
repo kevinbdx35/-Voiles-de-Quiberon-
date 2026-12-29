@@ -33,7 +33,7 @@ export const DIFFICULTIES = {
 
 // Coordonnées de parcours : [right, up] en mètres, "up" pointant au vent.
 // `place` situe le parcours dans un lieu réel : `center` est la position de son centre par
-// rapport à l'école de voile (est, sud, en mètres).
+// rapport à l'école de voile (est, sud, en mètres), comme `beyond.at`.
 export const COURSES = {
   kerbourgnec: {
     id: 'kerbourgnec',
@@ -42,6 +42,7 @@ export const COURSES = {
     place: 'kerbourgnec',
     center: [262, -34],
     freeRadius: 1650,
+    beyond: { at: [2050, 1950], radius: 1350 }, // second plan d'eau, jusqu'à Port-Haliguen : en navigation libre, il s'ajoute au premier
     windFrom: 98,
     puff: 0.7,
     sun: { azimuth: 40, elevation: 36 },

@@ -1,6 +1,5 @@
 // Carte du parcours, orientée vent en haut.
 import { clamp } from '../util.js';
-import { UNCHARTED } from '../places/kerbourgnec.js';
 import { markColors } from '../seamarks.js';
 const RED = '#e5402f';
 const YELLOW = '#f7b90f';
@@ -59,7 +58,7 @@ function drawRoute(g, course, P, from = 0, alpha = 0.55) {
 }
 
 // Fond de carte marine : terre ocre, estran vert, petits fonds de plus en plus clairs.
-const CHART = { x: -420, z: -1720, w: 2100, h: 3440, cell: 7 };
+const CHART = { x: -420, z: -1720, w: 3920, h: 5418, cell: 7 };
 const TINTS = [[2.6, [201, 178, 118]], [0, [142, 166, 122]], [-0.85, [150, 201, 214]], [-2, [96, 160, 194]], [-4, [52, 112, 156]], [-Infinity, [27, 74, 114]]];
 let chart = null; // {levels, canvas, tide}
 
@@ -163,7 +162,7 @@ function drawSoundings(g, w, h, course, s, k) {
     const d = course.shore.depth(x, z);
     // Pas de sonde sous le nom d'une balise.
     if (course.shore.marks.some((m) => Math.abs(m.z - z) * k < 14 && (x - m.x) * k > -18 && (x - m.x) * k < 40 + m.name.length * 8)) continue;
-    if (d > 0.5 && Math.abs(d - course.shore.tide - UNCHARTED) > 1e-6) g.fillText(d.toFixed(1).replace('.', ','), w / 2 + (x - s.x) * k, h / 2 + (z - s.z) * k);
+    if (d > 0.5 && course.shore.surveyed(x, z)) g.fillText(d.toFixed(1).replace('.', ','), w / 2 + (x - s.x) * k, h / 2 + (z - s.z) * k);
   }
   g.textAlign = 'start';
 }
@@ -214,6 +213,19 @@ function drawBoat(g, x, y, heading, color, size, outline) {
   g.restore();
 }
 
+/** Limite du plan d'eau ; s'il y en a deux, seulement leur contour commun. */
+function drawLimit(g, { radius, extra }, P) {
+  if (!extra) return g.arc(...P(0, 0), radius * P.k, 0, Math.PI * 2);
+  const d = Math.hypot(extra.x, extra.z);
+  const toward = Math.atan2(extra.z, extra.x);
+  const open = (r, other) => Math.acos((d * d + r * r - other * other) / (2 * d * r));
+  const a = open(radius, extra.radius);
+  const b = open(extra.radius, radius);
+  g.arc(...P(0, 0), radius * P.k, toward + a, toward - a + Math.PI * 2);
+  g.arc(...P(extra.x, extra.z), extra.radius * P.k, toward + Math.PI + b, toward + Math.PI - b + Math.PI * 2);
+  g.closePath();
+}
+
 export class Minimap {
   constructor(canvas) {
     this.canvas = canvas;
@@ -255,7 +267,7 @@ export class Minimap {
     g.lineWidth = 1.5;
     g.stroke();
     g.beginPath();
-    g.arc(...P(0, 0), race.radius * k, 0, Math.PI * 2);
+    drawLimit(g, race, P);
     g.setLineDash([4, 5]);
     g.strokeStyle = 'rgba(243,245,241,0.4)';
     g.stroke();

@@ -7,7 +7,8 @@ import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
 import { ROCKY_GRID } from './foreshore.data.js';
-import { coast, elevation, onStage, rockyAt, shoreFor } from './kerbourgnec.js';
+import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
+import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { pramShell } from '../boat.js';
@@ -38,6 +39,23 @@ const refine = (v, a, b, step) => v.flatMap((x, i) => {
 function terrain(material) {
   const xs = refine(refine(axis(BOX[0], BOX[1], -8, 96, 4, 14), 500, 700, 7), -160, -8, 7);
   const zs = refine(refine(axis(BOX[2], BOX[3], -80, 80, 5, 18), 350, 520, 7), -850, -690, 6);
+  return sheet(material, xs, zs);
+}
+
+const lattice = ([x0, z0, step, nx, nz]) => [Array.from({ length: nx }, (_, i) => x0 + i * step), Array.from({ length: nz }, (_, j) => z0 + j * step)];
+
+/** Côte jusqu'à Port-Haliguen, aux mailles du relevé : 20 m, puis 5 m dans le port. Relief nu, sans les ouvrages ni le bourg. */
+function extension(material) {
+  const [px, pz] = lattice(PORT_GRID);
+  const inPort = (x, z) => x > px[0] && x < px.at(-1) && z > pz[0] && z < pz.at(-1);
+  return [
+    sheet(material, ...lattice(APPROACH_GRID), (x, z) => isExtension(x, z) && !inPort(x, z)),
+    sheet(material, px, pz),
+  ];
+}
+
+/** Nappe de relief. `keep` reçoit le centre d'une maille et dit s'il faut la dessiner. */
+function sheet(material, xs, zs, keep = () => true) {
   const nx = xs.length;
   const pos = [];
   const colors = [];
@@ -74,7 +92,7 @@ function terrain(material) {
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const k = j * nx + i;
     const top = Math.max(pos[k * 3 + 1], pos[k * 3 + 4], pos[(k + nx) * 3 + 1], pos[(k + nx) * 3 + 4]);
-    if (top > -3.6) index.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+    if (top > -3.6 && keep((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) index.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -404,35 +422,51 @@ function trees(material) {
 
 /** Côtes lointaines (Carnac, La Trinité, Quiberon) relevées sur la carte, distances resserrées. */
 function horizon(material) {
-  const pos = [];
   const colors = [];
   const index = [];
   const rows = [[0, 0], [12, 0.1], [70, 0.55], [260, 1]];
   const tint = ['#d9cba4', '#8d9a72', '#5e7550', '#4f6748'].map((h) => new THREE.Color(h));
-  HORIZON.forEach((r, k) => {
+  // La côte modelée jusqu'à Port-Haliguen remplace ici sa silhouette.
+  const ring = HORIZON.map((r, k) => {
     const a = (k * Math.PI) / 360;
-    const near = r > 1500 ? 1500 + (r - 1500) * 0.4 : r;
+    const [x, z] = [EYE[0] + Math.sin(a) * r, EYE[1] - Math.cos(a) * r];
+    return { r: isExtension(x, z) ? 0 : r, x, z, a, modelled: isExtension(x, z), rise: 1 };
+  });
+  // Elle s'abaisse sur 8° en rejoignant la côte modelée, plutôt que de finir en falaise.
+  ring.forEach((p, k) => {
+    for (let n = 1; n <= 16; n++) if (ring[(k + n) % ring.length].modelled || ring.at(k - n).modelled) { p.rise = n / 17; break; }
+  });
+  const position = new THREE.Float32BufferAttribute(ring.length * rows.length * 3, 3);
+  /** Pose la silhouette autour du point d'où on la regarde. */
+  const face = ([ex, ez]) => ring.forEach(({ r, x, z, a, rise }, k) => {
+    const away = r ? Math.hypot(x - ex, z - ez) : 0;
+    const [ux, uz] = away ? [(x - ex) / away, (z - ez) / away] : [Math.sin(a), -Math.cos(a)];
+    const near = staged(away);
     const tall = 20 + (near / 1500) * 14 + 9 * Math.sin(k * 0.31) + 6 * Math.sin(k * 0.83 + 1) + 4 * Math.sin(k * 1.9);
     rows.forEach(([back, h], j) => {
       const d = near + back;
-      pos.push(EYE[0] + Math.sin(a) * d, r ? h * tall - 0.5 + (j ? 1.5 : 0) : -5, EYE[1] - Math.cos(a) * d);
-      colors.push(tint[j].r, tint[j].g, tint[j].b);
+      position.setXYZ(k * rows.length + j, ex + ux * d, r ? h * tall * rise - 0.5 + (j ? 1.5 : 0) : -5, ez + uz * d);
     });
-    const next = HORIZON[(k + 1) % HORIZON.length];
+  });
+  face(EYE);
+  ring.forEach(({ r }, k) => {
+    for (const t of tint) colors.push(t.r, t.g, t.b);
+    const next = ring[(k + 1) % ring.length].r;
     if (!r || !next || (Math.abs(next - r) > 0.3 * r && Math.min(r, next) < 1400)) return;
-    const q = ((k + 1) % HORIZON.length) * rows.length;
+    const q = ((k + 1) % ring.length) * rows.length;
     for (let j = 0; j < rows.length - 1; j++) {
       const p = k * rows.length + j;
       index.push(p, q + j, p + 1, q + j, q + j + 1, p + 1);
     }
   });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('position', position);
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setIndex(index);
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, material);
   m.frustumCulled = false;
+  m.userData.face = (eye) => { face(eye); position.needsUpdate = true; };
   return m;
 }
 
@@ -446,7 +480,7 @@ function landmarks(b) {
 }
 
 function depthMap([cx, cz]) {
-  const [x0, z0, w, h, cell] = [-200, -1750, 1680, 3440, 8];
+  const [x0, z0, w, h, cell] = [-200, -1750, 3696, 5448, 8];
   const nx = w / cell;
   const nz = h / cell;
   const data = new Uint8Array(nx * nz);
@@ -482,9 +516,21 @@ export function createKerbourgnec(def, sky) {
   const detail = [folk.group, roads(sky, height), ...greenery(sky, height), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
-  ground.add(relief, ...detail);
+  ground.add(relief, ...extension(shoreline), ...detail);
   const far = new THREE.Group();
-  far.add(horizon(land), createTeignouse(sky, onStage(TEIGNOUSE.x, TEIGNOUSE.z)));
+  const skyline = horizon(land);
+  const lighthouse = createTeignouse(sky, onStage(TEIGNOUSE.x, TEIGNOUSE.z));
+  far.add(skyline, lighthouse);
+  let eye = EYE;
+  /** Garde l'horizon à sa place quand le bateau quitte l'ancien plan d'eau. Rend le point de vue s'il a bougé. */
+  const follow = (x, z) => {
+    const next = lookout(x + def.center[0], z + def.center[1]);
+    if (next === eye || (next !== EYE && Math.hypot(next[0] - eye[0], next[1] - eye[1]) < 1)) return null;
+    eye = next;
+    skyline.userData.face(eye);
+    [lighthouse.position.x, lighthouse.position.z] = onStage(TEIGNOUSE.x, TEIGNOUSE.z, eye);
+    return eye;
+  };
   for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
   const moorings = new Moorings(sky, def.center, def.windFrom);
@@ -506,5 +552,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, shore: depthMap(def.center) };
+  return { objects: [ground, far, ...marks, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center) };
 }

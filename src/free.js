@@ -1,5 +1,5 @@
 // Navigation libre : mêmes bateaux et même vent, sans parcours, chrono limite ni pénalité.
-import { Race, buildCourse, dist } from './race.js';
+import { Race, buildCourse, dist, past } from './race.js';
 import { collideRound } from './physics.js';
 
 export const FREE_RADIUS = 650; // rayon du plan d'eau (m)
@@ -21,9 +21,25 @@ export class FreeSail extends Race {
     this.outing = null; // balade à objectifs en cours
     this.vessels = []; // bateaux au mouillage ou en route : {x, z, heading, length}
     const [cx, cz] = course.def.center || [0, 0];
+    const { beyond } = course.def;
+    this.annex = beyond ? { x: beyond.at[0] - cx, z: beyond.at[1] - cz, radius: beyond.radius } : null;
     this.home = course.def.place
       ? { name: 'École de voile', x: 86 - cx, z: -cz }
       : { name: 'Point de départ', x: course.start.center.x, z: course.start.center.z };
+  }
+
+  /** Second plan d'eau, ouvert en navigation libre. Les balades gardent leur limite. */
+  get extra() {
+    return this.outing ? null : this.annex;
+  }
+
+  /** On reste dans l'un ou l'autre des deux plans d'eau, qui se recouvrent ; dehors, le plus proche rappelle le bateau. */
+  beyond(s) {
+    const main = super.beyond(s);
+    const { extra } = this;
+    if (!main || !extra) return main;
+    const other = past(s, extra.x, extra.z, extra.radius);
+    return !other || other.by < main.by ? other : main;
   }
 
   /** L'école se rejoint au bord de l'eau, qui avance et recule avec la marée. */

@@ -153,6 +153,7 @@ export class World {
       this.water.setShore(place.shore);
       this.seamarks = place.marks;
       this.groundTide = place.setTide;
+      this.followHorizon = place.follow;
       this.gulls.setPerches(place.perches);
       this.folk = place.folk;
       this.moorings = place.moorings;
@@ -163,6 +164,7 @@ export class World {
       this.water.setShore(null);
       this.seamarks = [];
       this.groundTide = null;
+      this.followHorizon = null;
       this.gulls.setPerches([]);
       this.folk = null;
       this.moorings = null;
@@ -263,6 +265,8 @@ export class World {
     this.water.uniforms.uRain.value = this.wet;
     this.rain.update(dt, this.wet, wind, r);
     this.water.update(this.camera, wind);
+    const eye = this.followHorizon?.(focus.x, focus.z);
+    if (eye) this.night.setEye(eye);
     this.sun.target.position.set(focus.x, 0.5, focus.z);
     this.sun.position.copy(this.sky.sunDir).multiplyScalar(40).add(this.sun.target.position);
     this.spray.update(dt);

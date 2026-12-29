@@ -1,9 +1,17 @@
 // Plage de Kerbourgnec, Saint-Pierre-Quiberon : rivage, relief, fonds et balisage, sans Three.js ni DOM.
-import { COAST, SANDY, EYE, BEACH_GRID, BEACH, LAND_GRID, LAND, SEA_GRID, SEA, REEFS, MARKS } from './kerbourgnec.data.js';
+import { BOX, COAST, SANDY, EYE, BEACH_GRID, BEACH, LAND_GRID, LAND, SEA_GRID, SEA, REEFS, MARKS } from './kerbourgnec.data.js';
 import { ROCKY, ROCKY_GRID } from './foreshore.data.js';
-import { clamp, lerp } from '../util.js';
+import * as haliguen from './haliguen.data.js';
+import { COURSES } from '../config.js';
+import { clamp, lerp, smoothstep } from '../util.js';
 
-const N = COAST.length / 2;
+const { APPROACH_GRID, APPROACH, PORT_GRID, PORT } = haliguen;
+const { center: [CX, CZ], freeRadius: RADIUS } = COURSES.kerbourgnec;
+
+// Trait de côte d'un seul tenant, du sud de Port-Haliguen au nord de Port d'Orange.
+const LINE = [...haliguen.COAST.flat(), ...COAST];
+const SAND = [...haliguen.SANDY, ...SANDY];
+const N = LINE.length / 2;
 
 /** Distance signée au trait de côte (positive à terre) et part de sable du rivage voisin. */
 export function coast(x, z) {
@@ -11,17 +19,17 @@ export function coast(x, z) {
   let sand = 1;
   let land = false;
   for (let i = 1; i < N; i++) {
-    const ax = COAST[i * 2 - 2];
-    const az = COAST[i * 2 - 1];
-    const bx = COAST[i * 2];
-    const bz = COAST[i * 2 + 1];
+    const ax = LINE[i * 2 - 2];
+    const az = LINE[i * 2 - 1];
+    const bx = LINE[i * 2];
+    const bz = LINE[i * 2 + 1];
     const dx = bx - ax;
     const dz = bz - az;
     const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
     const d = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2;
     if (d < best) {
       best = d;
-      sand = lerp(SANDY[i - 1], SANDY[i], t);
+      sand = lerp(SAND[i - 1], SAND[i], t);
     }
     // La terre s'étend vers l'ouest : on compte les traversées à l'est du point.
     if ((az > z) !== (bz > z) && x < ax + (dx * (z - az)) / dz) land = !land;
@@ -69,9 +77,57 @@ function port(x, z, h) {
   return h;
 }
 
+const within = ([x0, z0, step, nx, nz], x, z) => x >= x0 && z >= z0 && x < x0 + step * (nx - 1) && z < z0 + step * (nz - 1);
+
+/** Vrai là où le relevé de Port-Haliguen prolonge l'ancien terrain. */
+export const isExtension = (x, z) => within(APPROACH_GRID, x, z) && !within(LAND_GRID, x, z);
+
+/** Relevé de Port-Haliguen et de son approche : 20 m, puis 5 m dans le port, raccordés sur 40 m. */
+function southern(x, z) {
+  const h = bilinear(APPROACH_GRID, APPROACH, x, z);
+  const port = bilinear(PORT_GRID, PORT, x, z);
+  if (port === null) return h;
+  const [x0, z0, step, nx, nz] = PORT_GRID;
+  return lerp(h, port, clamp(Math.min(x - x0, z - z0, x0 + step * (nx - 1) - x, z0 + step * (nz - 1) - z) / 40, 0, 1));
+}
+
+/**
+ * Part de ce relevé dans l'altitude. Nulle dans l'ancien plan d'eau, dont les fonds ne changent pas ;
+ * elle monte sur 150 m au-delà, sur 40 m au bord de l'ancien terrain et sur 100 m aux bords nord et est du relevé.
+ */
+function share(x, z) {
+  if (!within(APPROACH_GRID, x, z)) return 0;
+  const [x0, z0, step, nx] = APPROACH_GRID;
+  const w = smoothstep(RADIUS, RADIUS + 150, Math.hypot(x - CX, z - CZ)) * clamp(Math.min(z - z0, x0 + step * (nx - 1) - x) / 100, 0, 1);
+  if (!within(LAND_GRID, x, z)) return w;
+  const [u0, v0, s, nu, nv] = LAND_GRID;
+  return w * clamp(1 - Math.min(u0 + s * (nu - 1) - x, v0 + s * (nv - 1) - z) / 40, 0, 1);
+}
+
+/** Relevé d'origine. À l'ouest et au sud de son terrain, la presqu'île : altitude supposée, à terre seulement. */
+function northern(x, z) {
+  const inland = x < LAND_GRID[0] || (x < APPROACH_GRID[0] && z >= BOX[3]);
+  return bilinear(BEACH_GRID, BEACH, x, z) ?? bilinear(LAND_GRID, LAND, x, z) ?? (inland ? 8 : bilinear(SEA_GRID, SEA, x, z) ?? -UNCHARTED);
+}
+
+const holes = [[PORT_GRID, new Set(haliguen.PORT_HOLES)], [APPROACH_GRID, new Set(haliguen.APPROACH_HOLES)]];
+
+/** Faux là où le fond est supposé, ou comblé d'après ses voisins : la carte n'y écrit pas de sonde. */
+export function surveyed(x, z) {
+  const w = share(x, z);
+  if (w < 1 && !within(LAND_GRID, x, z) && !within(SEA_GRID, x, z)) return false;
+  return !w || !holes.some(([grid, set]) => {
+    if (!within(grid, x, z)) return false;
+    const k = Math.floor((z - grid[1]) / grid[2]) * grid[3] + Math.floor((x - grid[0]) / grid[2]);
+    return set.has(k) || set.has(k + 1) || set.has(k + grid[3]) || set.has(k + grid[3] + 1);
+  });
+}
+
 /** Altitude du sol ou du fond (m) par rapport au niveau moyen de la mer. */
 export function elevation(x, z) {
-  let h = bilinear(BEACH_GRID, BEACH, x, z) ?? bilinear(LAND_GRID, LAND, x, z) ?? (x < LAND_GRID[0] ? 8 : bilinear(SEA_GRID, SEA, x, z) ?? -UNCHARTED);
+  const w = share(x, z);
+  let h = w < 1 ? northern(x, z) : 0;
+  if (w) h = lerp(h, southern(x, z), w);
   // Roches de la carte : [x, z, sommet en cm], au sommet mesuré.
   for (let i = 0; i < REEFS.length; i += 3) {
     const d = Math.hypot(x - REEFS[i], z - REEFS[i + 1]);
@@ -101,13 +157,23 @@ export function rockyAt(x, z) {
   return lerp(lerp(rocky[k], rocky[k + 1], u - i), lerp(rocky[k + nx], rocky[k + nx + 1], u - i), v - j);
 }
 
+/** Distance à laquelle le décor montre un lieu : au-delà de 1 500 m, il est rapproché. */
+export const staged = (r) => (r > 1500 ? 1500 + (r - 1500) * 0.4 : r);
+
+/** Point d'où l'horizon est rapproché. Fixe dans l'ancien plan d'eau, il rejoint ensuite le bateau en route vers Port-Haliguen. */
+export function lookout(x, z) {
+  const k = smoothstep(RADIUS, RADIUS + 1350, Math.hypot(x - CX, z - CZ));
+  return k ? [lerp(EYE[0], x, k), lerp(EYE[1], z, k)] : EYE;
+}
+
 /** Position dans le décor : les côtes lointaines y sont rapprochées, les feux suivent la même règle. */
-export function onStage(x, z) {
-  const dx = x - EYE[0];
-  const dz = z - EYE[1];
+export function onStage(x, z, eye = EYE) {
+  if (isExtension(x, z)) return [x, z]; // la vraie côte est modelée à sa place
+  const dx = x - eye[0];
+  const dz = z - eye[1];
   const r = Math.hypot(dx, dz);
-  const k = r > 1500 ? ((1500 + (r - 1500) * 0.4) * 0.965) / r : 1;
-  return [EYE[0] + dx * k, EYE[1] + dz * k];
+  const k = r > 1500 ? (staged(r) * 0.965) / r : 1;
+  return [eye[0] + dx * k, eye[1] + dz * k];
 }
 
 const WALL = MOLE.half + 1.4; // demi-largeur du môle, plus un peu d'étrave
@@ -122,6 +188,8 @@ export function shoreFor([cx, cz]) {
       // Le môle arrête les bateaux : un mur dont la pente repousse vers l'eau.
       return this.tide - (d < WALL ? Math.max(h, MOLE.top + WALL - d) : h);
     },
+    /** Vrai si le fond vient d'une mesure, et non d'une supposition. */
+    surveyed: (x, z) => surveyed(x + cx, z + cz),
     rocky: (x, z) => rockyAt(x + cx, z + cz) > 0.5,
     /** Vrai contre le môle de Port d'Orange. */
     wall(x, z) { return moleAt(x + cx, z + cz).d < WALL + 1.5; },
