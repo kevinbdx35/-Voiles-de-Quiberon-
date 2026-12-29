@@ -647,7 +647,7 @@ export class Game {
         break;
       case 'berth':
         this.audio.play('bump');
-        this.hud.toast('Vous touchez un ouvrage du port : écartez-vous', 'warn', 3, 3);
+        this.hud.toast(e.dock ? 'Vous touchez un ponton : écartez-vous' : 'Vous touchez un ouvrage du port : écartez-vous', 'warn', 3, 3);
         break;
       case 'buoyHit': {
         const i = this.course.buoys.indexOf(e.buoy);

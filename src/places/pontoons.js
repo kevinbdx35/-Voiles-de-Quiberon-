@@ -16,7 +16,7 @@ const DRAFT = 0.7; // flotteurs sous l'eau (m), estimés : assez pour ne pas se 
 const SPAN = 4; // longueur d'un tronçon (m), pour épouser le fond à basse mer
 /** Hauteur minimale des pieux (m) : le lidar n'en a parfois touché que le flanc, et un pieu dépasse le ponton à pleine mer. Estimée, comme le rayon. */
 const PILE_TOP = 3.9;
-const PILE_RADIUS = 0.2;
+export const PILE_RADIUS = 0.2;
 const DRY = 1e-3;
 
 const TIMBER = '#c4b697';

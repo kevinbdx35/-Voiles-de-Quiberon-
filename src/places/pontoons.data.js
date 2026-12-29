@@ -142,9 +142,10 @@ export const PONTOONS = [
   },
   {
     id: 'porigo-fishing', name: 'Ponton pêche', area: 'porigo', kind: 'pontoon', osm: 847446755, sources: ['osm', 'ign', 'ortho', 'plan'], trust: 'documented',
-    path: [[2181, 3035], [2136, 3139]], length: 113,
+    path: [[2188, 3005], [2186, 3016], [2181, 3035], [2136, 3139]], length: 144,
     width: { range: [2.3, 2.8], trust: 'estimated' }, berths: { left: null, right: 10, trust: 'estimated' },
-    notes: 'Nom du plan officiel ; « Ponton D » dans OpenStreetMap. Le môle est à gauche.',
+    notes: "Nom du plan officiel ; « Ponton D » dans OpenStreetMap. Le môle est à gauche. Les 31 m au nord de (2181, 3035), absents d'OpenStreetMap, sont lus sur la photo ; l'ombre du môle y cache une partie du ponton. Il y paraît large de 3 m environ jusqu'à (2186, 3016), valeur non retenue.",
+    history: "Corrigé : le tracé d'OpenStreetMap commence à (2181, 3035) et ne fait que 113 m. La photo de juillet 2024 montre que le ponton continue jusqu'au ponton de la Baie, et celle de 2022 le confirme.",
   },
   {
     id: 'porigo-mole-east', name: 'Môle central est', area: 'porigo', kind: 'pontoon', osm: 847446748, sources: ['osm', 'ign', 'ortho', 'plan'], trust: 'documented',

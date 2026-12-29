@@ -2,6 +2,7 @@
 import { Race, buildCourse, dist, past } from './race.js';
 import { addWorldVelocity, collideRound, worldVelocity } from './physics.js';
 import { CLASSES } from './classes.js';
+import { Docks } from './places/docks.js';
 import { Harbour } from './places/harbour.js';
 
 export const FREE_RADIUS = 650; // rayon du plan d'eau (m)
@@ -28,6 +29,7 @@ export class FreeSail extends Race {
     const { beyond } = course.def;
     this.annex = beyond ? { x: beyond.at[0] - cx, z: beyond.at[1] - cz, radius: beyond.radius } : null;
     this.harbour = beyond ? new Harbour(course.def.center) : null; // digues, épis et quais du second plan d'eau
+    this.docks = beyond ? new Docks(course.def.center) : null; // ses pontons flottants et leurs pieux
     this.fend = { x: 0, z: 0, nx: 0, nz: 0, since: 0, last: -9 }; // appui contre un ouvrage : où, dans quel sens, depuis quand
     this.home = course.def.place
       ? { name: 'École de voile', x: 86 - cx, z: -cz }
@@ -101,24 +103,27 @@ export class FreeSail extends Race {
     });
   }
 
-  /** Digues, épis et quais : toute la coque reste hors de l'ouvrage. */
+  /** Digues, épis, quais, pontons et pieux : toute la coque reste hors de l'ouvrage. */
   berth(s, dt) {
     const { fend } = this;
     const { circles, radius } = CLASSES[s.cls];
     let impact = 0;
+    let dock = 0; // part du choc due aux pontons
     // Disques resserrés, pour qu'aucun angle vif ne passe entre deux.
     const end = circles.at(-1);
     const n = Math.ceil((2 * end) / (radius * 0.7));
-    for (let i = 0; i <= n; i++) {
+    for (let i = 0; i <= n; i++) for (const wall of [this.harbour, this.docks]) {
+      if (!wall) continue;
       const o = end - (i * 2 * end) / n;
       const x = s.x + Math.sin(s.heading) * o;
       const z = s.z - Math.cos(s.heading) * o;
-      const p = this.harbour.touch(x, z, radius, this.course.shore.tide);
+      const p = wall.touch(x, z, radius, this.course.shore.tide);
       if (!p) continue;
       const side = (p.inside ? -1 : 1) / (p.d || 1);
       fend.nx += (x - p.x) * side;
       fend.nz += (z - p.z) * side;
-      if (!p.inside) impact = Math.max(impact, collideRound(s, p.x, p.z, 0, o));
+      let hit = 0;
+      if (!p.inside) hit = collideRound(s, p.x, p.z, 0, o);
       else if (p.d > 1e-4) {
         const [nx, nz] = [(p.x - x) / p.d, (p.z - z) / p.d];
         const v = worldVelocity(s);
@@ -126,8 +131,10 @@ export class FreeSail extends Race {
         if (vn < 0) addWorldVelocity(s, -nx * vn, -nz * vn);
         s.x += nx * Math.min(FREEING, p.d + radius);
         s.z += nz * Math.min(FREEING, p.d + radius);
-        impact = Math.max(impact, -vn, 0.01);
+        hit = Math.max(-vn, 0.01);
       }
+      impact = Math.max(impact, hit);
+      if (wall === this.docks) dock = Math.max(dock, hit);
     }
     if (impact) {
       if (this.clock - fend.last > 2) Object.assign(fend, { x: s.x, z: s.z, since: this.clock });
@@ -137,7 +144,7 @@ export class FreeSail extends Race {
     if (!impact) return;
     const fresh = !(this.contacts.get('harbour') > this.clock);
     this.contacts.set('harbour', this.clock + 1.5);
-    if (fresh) this.emit('berth', { racer: this.racers[0], impact });
+    if (fresh) this.emit('berth', { racer: this.racers[0], impact, dock: dock > 0 && dock >= impact });
   }
 
   /** Coincé dans un angle, sans vitesse donc sans barre : l'équipage écarte la coque et la tourne du côté demandé. */
