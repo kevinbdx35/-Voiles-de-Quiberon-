@@ -14,6 +14,14 @@ const BUOY_F = [572, -12];
 const SCHOOL = [120, 0];
 const ORANGE = [112, -851]; // au large du bout du môle de Port d'Orange
 const ROCKS = [320, -430]; // au large des roches qui bordent la côte entre le port et l'école
+// Route validée sur le relevé, de Pierres Noires à l'avant-port : elle passe à l'est des roches et de SE Olibarte.
+const NORTH = [1302, 1056]; // au nord de Pierres Noires
+const OFFING = [1950, 1650];
+const EAST = [2200, 2200];
+const TURN = [2140, 2540];
+const APPROACH = [2092, 2640]; // devant la passe de Port-Haliguen
+const PASS = [2074, 2723]; // entre les deux feux
+const OUTER_HARBOUR = [2046, 2778]; // avant-port, à une cinquantaine de mètres des premiers pontons
 const ROCK = { x: 417, z: -374 }; // tête de roche de l'Ours de Kerbourgnec
 const ROCK_TOP = -0.38; // m, par rapport à la mi-marée
 const SCHOOL_REACH = 35;
@@ -47,6 +55,14 @@ export const OUTINGS = {
     summary: "Attendez que la roche sorte de l'eau, faites-en le tour sans la toucher, puis rentrez.",
     brief: 'la roche sort quand la mer descend',
     route: [START, OURS, SCHOOL],
+  },
+  haliguen: {
+    id: 'haliguen',
+    title: 'De port en port',
+    summary: "Un aller simple : le môle de Port d'Orange, le large de la pointe, Pierres Noires, puis l'avant-port de Port-Haliguen. Environ 5,2\u00a0km, de 15 à 45\u00a0min selon le bateau.",
+    brief: "Port d'Orange, puis Port-Haliguen",
+    far: true, // ouvre le second plan d'eau
+    route: [START, ROCKS, ORANGE, ROCKS, CAPE, NORTH, OFFING, EAST, TURN, APPROACH, PASS, OUTER_HARBOUR],
   },
 };
 
@@ -89,6 +105,7 @@ export class Outing {
     const { cls } = race.racers[0].state;
     this.draft = CLASSES[cls].draft;
     this.brief = OUTINGS[id].brief;
+    this.far = !!OUTINGS[id].far;
     const [cx, cz] = def.center;
     this.rock = { x: ROCK.x - cx, z: ROCK.z - cz };
     race.homeDepth = this.draft + 0.5;
@@ -100,7 +117,15 @@ export class Outing {
       race.homeFixed = shore.offshore(30 - cx, -cz, this.draft + EBB_MARGIN + shore.tide);
     }
     if (id === 'reef') this.tide = new FastTide(race, 0.3, -2, 300);
+    // Aller simple : l'arrivée n'est plus l'école, et la marée ne la déplace pas.
+    if (id === 'haliguen') race.home = { name: 'Port-Haliguen', ...this.at(OUTER_HARBOUR), fixed: true };
     this.steps = this.build();
+  }
+
+  /** Un point [est, sud] depuis l'école, dans le repère de la course. */
+  at([x, z]) {
+    const { origin } = this.race.course.shore;
+    return { x: x + origin.x, z: z + origin.z };
   }
 
   /** Plus de temps par petit temps, et par vent fort où l'on dessale. */
@@ -139,6 +164,7 @@ export class Outing {
         school,
       ];
     }
+    if (this.id === 'haliguen') return this.passage();
     if (this.id === 'ebb') return [this.mark('F', 'Passez à moins de 30 m, puis demi-tour', null, 30), school];
     const spot = () => this.rock;
     return [
@@ -157,6 +183,24 @@ export class Outing {
     ];
   }
 
+  /** « De port en port » : un point de passage manqué de peu ne bloque pas la suite, sauf le môle et l'arrivée. */
+  passage() {
+    const [rocks, head, cape, east, approach] = [ROCKS, ORANGE, CAPE, EAST, APPROACH].map((p) => this.at(p));
+    const { home } = this.race;
+    const via = (name, hint, p, r, beyond) => ({ name, hint, spot: () => p, check: (s) => this.near(s, p, r) || beyond(s) });
+    const offing = (beyond) => via('Large des roches', 'Des roches bordent la côte : passez au large', rocks, 70, beyond);
+    return [
+      offing((s) => s.z < rocks.z - 60),
+      { name: "Port d'Orange", hint: 'Passez à moins de 50 m du bout du môle', say: "Port d'Orange, c'est fait. Cap au sud, en passant au large des roches", spot: () => head, check: (s) => this.near(s, head, this.reach(head, 50, 700)) },
+      offing((s) => s.z > rocks.z + 60),
+      via('Large de la pointe', 'Des roches débordent : passez au large', cape, 90, (s) => s.z > cape.z + 60),
+      this.mark('Pierres Noires', 'Passez au nord de la bouée', 'north'),
+      via('Large de Port-Haliguen', 'Des roches bordent la côte : gardez le large', east, 150, (s) => s.z > east.z + 100),
+      via('Entrée du port', 'Feu rouge à gauche, feu vert à droite', approach, 45, (s) => this.near(s, home, 110)),
+      { name: 'Avant-port', hint: 'Entrez entre les deux feux, sans toucher les digues', spot: () => home, check: (s) => this.near(s, home, 22) },
+    ];
+  }
+
   mark(name, hint, side = null, radius = 70) {
     const m = this.race.course.shore.marks.find((x) => x.name === name);
     const label = name === 'F' ? 'Bouée F' : name;
@@ -168,14 +212,14 @@ export class Outing {
   }
 
   /** Distance de passage : élargie quand la mer est trop basse pour ce bateau près de la balise. */
-  reach(m, radius) {
+  reach(m, radius, most = 260) {
     const { shore } = this.race.course;
-    for (let r = radius - 25; r < 260; r += 15) {
+    for (let r = radius - 25; r < most; r += 15) {
       let wet = 0;
       for (let a = 0; a < 12; a++) if (shore.depth(m.x + Math.sin(a * 0.5236) * r, m.z - Math.cos(a * 0.5236) * r) > this.draft + 0.4) wet++;
       if (wet >= 5) return r + 25;
     }
-    return 285;
+    return most + 25;
   }
 
   /** Hauteur de roche hors de l'eau (m), négative si elle est couverte. */

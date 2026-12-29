@@ -48,14 +48,15 @@ La touche M agrandit la carte. La carte suit le bateau avec sa trace, et une fl�
 
 ## Balades et carnet de bord
 
-Quatre sorties à objectifs partent devant l'école de Kerbourgnec, avec le bateau choisi, à voile ou à la pagaie (`src/outings.js`) :
+Cinq sorties à objectifs partent devant l'école de Kerbourgnec, avec le bateau choisi, à voile ou à la pagaie (`src/outings.js`) :
 
 - **Port d'Orange** : longer la côte jusqu'au bout du môle et revenir, en passant au large des roches à l'aller comme au retour. La marée réelle s'applique ; le môle est solide, et le port assèche à basse mer.
 - **Tour des balises** : l'Ours de Kerbourgnec, l'Ours de Kerret, Pierres Noires par le nord, le large de la pointe, puis l'école. La marée réelle s'applique, et la distance de passage s'élargit si le bateau manque d'eau près d'une balise.
 - **Avant la basse mer** : virer la bouée F et rentrer avant que l'arrivée manque d'eau. Le délai dépend du bateau et du vent.
 - **L'Ours à découvert** : attendre que la roche dépasse de 80 cm, en faire le tour, puis rentrer.
+- **De port en port** : un aller simple de 5,2 km, par le môle de Port d'Orange, le large de la pointe et Pierres Noires, jusqu'à l'avant-port de Port-Haliguen. La marée réelle s'applique. C'est la seule balade qui ouvre le second plan d'eau, et la seule qui ne finit pas à l'école. `tests/crossing.mjs` la fait terminer à chaque bateau.
 
-Les deux dernières ont leur propre marée, accélérée : la descente se joue en quelques minutes, puis la mer reste étale. Chaque balade terminée ou perdue est notée au carnet (200 dernières), dans le navigateur, avec un record par bateau. Une balade abandonnée n'est pas notée.
+« Avant la basse mer » et « L'Ours à découvert » ont leur propre marée, accélérée : la descente se joue en quelques minutes, puis la mer reste étale. Chaque balade terminée ou perdue est notée au carnet (200 dernières), dans le navigateur, avec un record par bateau. Une balade abandonnée n'est pas notée.
 
 ## Heure et nuit
 

@@ -53,7 +53,8 @@ export function sail(id, cls, knots, { tide = 0, idle = false, max = 3600, from 
 }
 
 if (process.argv[1].endsWith('outings.mjs')) {
-  for (const id of Object.keys(OUTINGS)) for (const cls of ['optimist', 'fusion', 'topaz', 'j80', 'paddle', 'kayak', 'kayak1']) {
+  // « De port en port » a son propre essai : tests/crossing.mjs.
+  for (const id of Object.keys(OUTINGS)) if (id !== 'haliguen') for (const cls of ['optimist', 'fusion', 'topaz', 'j80', 'paddle', 'kayak', 'kayak1']) {
     const { outing, race, events, grounded } = sail(id, cls, 12);
     console.log(id.padEnd(8), cls.padEnd(9), outing.done ? 'ok' : `ÉCHEC étape ${outing.index}`, `${Math.round(race.time)} s`, `${Math.round(race.distance)} m`, outing.limit ? `limite ${Math.round(outing.limit)}` : '', `fond ${grounded}`);
     assert.ok(outing.done, `${id} ${cls}`);

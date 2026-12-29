@@ -36,9 +36,9 @@ export class FreeSail extends Race {
       : { name: 'Point de départ', x: course.start.center.x, z: course.start.center.z };
   }
 
-  /** Second plan d'eau, ouvert en navigation libre. Les balades gardent leur limite. */
+  /** Second plan d'eau, ouvert en navigation libre. Les balades gardent leur limite, sauf celle qui va jusqu'au port. */
   get extra() {
-    return this.outing ? null : this.annex;
+    return this.outing && !this.outing.far ? null : this.annex;
   }
 
   /** On reste dans l'un ou l'autre des deux plans d'eau, qui se recouvrent ; dehors, le plus proche rappelle le bateau. */
@@ -52,6 +52,7 @@ export class FreeSail extends Race {
 
   /** L'école se rejoint au bord de l'eau, qui avance et recule avec la marée. */
   setTide() {
+    if (this.home.fixed) return;
     const [cx, cz] = this.course.def.center;
     const { shore } = this.course;
     this.home.x = this.homeFixed ?? (shore.tide || this.homeDepth ? shore.offshore(30 - cx, -cz, this.homeDepth ?? 0.5) : 86 - cx);
