@@ -10,6 +10,7 @@ import { ROCKY_GRID } from './foreshore.data.js';
 import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
 import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
 import { covered, portHaliguen } from './haliguen.js';
+import { Pontoons } from './pontoons.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { pramShell } from '../boat.js';
@@ -46,12 +47,12 @@ function terrain(material) {
 const lattice = ([x0, z0, step, nx, nz]) => [Array.from({ length: nx }, (_, i) => x0 + i * step), Array.from({ length: nz }, (_, j) => z0 + j * step)];
 
 /** Côte jusqu'à Port-Haliguen, aux mailles du relevé : 20 m, puis 5 m dans le port. Sans le bourg. */
-function extension(material) {
+function extension(material, under) {
   const [px, pz] = lattice(PORT_GRID);
   const inPort = (x, z) => x > px[0] && x < px.at(-1) && z > pz[0] && z < pz.at(-1);
   return [
     sheet(material, ...lattice(APPROACH_GRID), (x, z) => isExtension(x, z) && !inPort(x, z)),
-    sheet(material, px, pz, undefined, covered()),
+    sheet(material, px, pz, undefined, under),
   ];
 }
 
@@ -517,7 +518,9 @@ export function createKerbourgnec(def, sky) {
   const detail = [folk.group, roads(sky, height), ...greenery(sky, height), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
-  ground.add(relief, ...extension(shoreline), ...portHaliguen(granite, solid), ...detail);
+  const under = covered();
+  const pontoons = new Pontoons(solid, def.center, under);
+  ground.add(relief, ...extension(shoreline, under), ...portHaliguen(granite, solid), pontoons.piles, ...detail);
   const far = new THREE.Group();
   const skyline = horizon(land);
   const lighthouse = createTeignouse(sky, onStage(TEIGNOUSE.x, TEIGNOUSE.z));
@@ -540,6 +543,7 @@ export function createKerbourgnec(def, sky) {
   const setTide = (level) => {
     ground.position.y = -level;
     moorings.setTide(level);
+    pontoons.setTide(level);
     for (const m of marks) if (m.userData.fixed) m.position.y = -level;
     // Le bas de la colonie, à 63 m, reste au sec.
     let dry = 63;
@@ -553,5 +557,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center) };
+  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center) };
 }
