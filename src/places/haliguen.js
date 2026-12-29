@@ -81,6 +81,12 @@ export function covered() {
   return under;
 }
 
+/** Tous les ouvrages, tels qu'ils sont dessinés : la même géométrie arrête les bateaux (harbour.js). */
+export const solids = () => [
+  ...[...WORKS, ...QUAYS].map((work) => ({ name: work.name, geometry: breakwater(work) })),
+  ...deflectors().flatMap((d) => deflector(d).map((geometry) => ({ name: d.name, geometry }))),
+];
+
 /** Un objet par digue, pour écarter celles qui sont hors champ, un pour tous les quais et un pour les deux épis. */
 export function portHaliguen(stone, plain) {
   const walls = new Builder();

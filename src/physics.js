@@ -507,11 +507,14 @@ export function collideBoats(a, b) {
   return Math.max(rel, 0.01);
 }
 
-/** Collision avec un obstacle rond fixe. Renvoie la vitesse d'impact, 0 si aucun contact. */
-export function collideRound(s, ox, oz, radius) {
+/**
+ * Collision avec un obstacle rond fixe. Renvoie la vitesse d'impact, 0 si aucun contact.
+ * `along` : contre un mur, place dans l'axe du seul disque concerné ; le frottement suit alors la force du choc, et la coque peut longer l'ouvrage.
+ */
+export function collideRound(s, ox, oz, radius, along = null) {
   let hit = 0;
   const C = CLASSES[s.cls];
-  for (const o of C.circles) {
+  for (const o of along === null ? C.circles : [along]) {
     const px = s.x + Math.sin(s.heading) * o;
     const pz = s.z - Math.cos(s.heading) * o;
     const dx = px - ox;
@@ -527,7 +530,8 @@ export function collideRound(s, ox, oz, radius) {
     const vn = v.x * nx + v.z * nz;
     if (vn < 0) {
       addWorldVelocity(s, -nx * vn * 1.25, -nz * vn * 1.25);
-      s.u *= 0.72;
+      if (along !== null) s.u -= Math.sign(s.u) * Math.min(Math.abs(s.u), (-vn / SPEED_SCALE) * 0.3);
+      else s.u *= 0.72;
     }
     // L'étrave glisse le long de l'obstacle au lieu d'y rester plantée.
     if (o > 0) s.r += Math.sign(nx * Math.cos(s.heading) + nz * Math.sin(s.heading) || 1) * 0.07;

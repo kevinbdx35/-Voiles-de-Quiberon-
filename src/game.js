@@ -645,6 +645,10 @@ export class Game {
         this.audio.play('bump');
         this.hud.toast(e.vessel.name ? `Contact avec la balise ${e.vessel.name}` : 'Contact avec un autre bateau', 'warn', 2.4, 2);
         break;
+      case 'berth':
+        this.audio.play('bump');
+        this.hud.toast('Vous touchez un ouvrage du port : écartez-vous', 'warn', 3, 3);
+        break;
       case 'buoyHit': {
         const i = this.course.buoys.indexOf(e.buoy);
         const s = e.racer.state;
