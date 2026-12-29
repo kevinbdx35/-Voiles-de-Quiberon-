@@ -5,6 +5,7 @@ import { elevation, isExtension, onStage, staged } from './places/kerbourgnec.js
 import { TEIGNOUSE } from './places/teignouse.js';
 import { CAMPUS_LIGHTS } from './places/begrohu.js';
 import { PORT_LIGHTS } from './places/orange.js';
+import { LANTERN, onPassLight } from './places/haliguen.js';
 import { LIGHTS } from './places/lights.data.js';
 import { lit, sailingLight, seen } from './lights.js';
 import { makeRng } from './util.js';
@@ -91,6 +92,7 @@ export class NightLights {
     this.center = [0, 0];
     this.eye = EYE;
     this.distant = [];
+    this.level = 0;
   }
 
   /** Allume le décor d'un lieu ; ailleurs, seuls les bateaux portent des feux. */
@@ -140,6 +142,7 @@ export class NightLights {
   }
 
   setTide(level) {
+    this.level = level;
     if (this.shoreLights) this.shoreLights.position.y = -level;
   }
 
@@ -164,6 +167,12 @@ export class NightLights {
           y = TEIGNOUSE.light;
           x += (this.eye[0] - x) * 0.01;
           z += (this.eye[1] - z) * 0.01;
+        } else if (onPassLight(l.name)) {
+          // Dans la lanterne dessinée, qui suit la marée comme sa digue ; juste devant le verre, du côté de celui qui regarde.
+          const d = Math.hypot(from.x + cx - x, from.z + cz - z) || 1;
+          y = LANTERN - this.level;
+          x += ((from.x + cx - x) / d) * 0.85;
+          z += ((from.z + cz - z) / d) * 0.85;
         }
         add(x - cx, y, z - cz, COLORS[view.color], 16 + 12 * view.strength, view.strength + 0.4);
       });

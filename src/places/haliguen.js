@@ -2,11 +2,42 @@
 import * as THREE from 'three';
 import { Builder, cap, loft } from '../geometry.js';
 import { PORT_GRID, QUAYS, SPURS, WORKS } from './haliguen.data.js';
+import { LIGHTS } from './lights.data.js';
 import { elevation } from './kerbourgnec.js';
 
 const HEM = 0.5; // ourlet enfoui au pied des ouvrages : largeur (m)
 const STONE = '#8f8a7e';
 const PLAIN = '#a9a8a3'; // épis : teinte neutre, leur parement n'est pas connu
+
+// Feux de la passe. Seules leur position et leur couleur sont documentées (lights.data.js) : la forme, les dimensions,
+// les teintes et la hauteur de la lanterne sont ESTIMÉES, pour que l'entrée se reconnaisse de jour. Ce n'est pas un relevé.
+// Ils ne font pas partie de solids() : aucun contact, et la passe garde sa largeur.
+const PASS_LIGHTS = [
+  { name: 'Port-Haliguen, môle sud-est', spur: 'épi est', color: '#c9302a' },
+  { name: 'Port-Haliguen, môle nord-ouest', spur: 'épi ouest', color: '#1f9a58' },
+];
+/** Hauteur du foyer (m, par rapport à la mi-marée), estimée : la lumière de nuit sort de là. */
+export const LANTERN = 10;
+const SHAFT = 0.65; // rayon du fût (m), estimé
+/** Vrai pour un feu qui a son support dessiné dans la passe. */
+export const onPassLight = (name) => PASS_LIGHTS.some((l) => l.name === name);
+
+/** Support et lanterne de chaque feu, posés sur la crête de leur épi : [géométrie, teinte, position]. */
+function passLights() {
+  const parts = [];
+  for (const { name, spur, color } of PASS_LIGHTS) {
+    const { x, z } = LIGHTS.find((l) => l.name === name);
+    const base = SPURS.find((s) => s.name === spur).top / 100;
+    const drum = (r0, r1, y0, y1, tint, sides = 12) => parts.push([new THREE.CylinderGeometry(r1, r0, y1 - y0, sides), tint, [x, (y0 + y1) / 2, z]]);
+    drum(SHAFT + 0.1, SHAFT + 0.1, base - 0.2, base + 0.3, '#8d8c86'); // socle
+    drum(SHAFT, SHAFT - 0.07, base + 0.3, 6.4, '#e9ebe7'); // fût blanc
+    drum(SHAFT - 0.07, SHAFT - 0.1, 6.4, LANTERN - 0.95, color); // haut du fût, à la couleur du feu
+    drum(SHAFT + 0.35, SHAFT + 0.35, LANTERN - 0.95, LANTERN - 0.8, '#3b4146'); // galerie
+    drum(SHAFT, SHAFT, LANTERN - 0.8, LANTERN + 0.7, color); // lanterne
+    drum(SHAFT + 0.12, 0.08, LANTERN + 0.7, LANTERN + 1.35, '#3b4146'); // toit
+  }
+  return parts;
+}
 
 /** Points d'un ouvrage, coupe par coupe, du bout vers la terre. */
 export const surface = ({ across, sections }) => sections.map(([x, z, nx, nz, ...h]) => across.map((o, i) => [x + nx * o, h[i] / 100, z + nz * o]));
@@ -87,10 +118,11 @@ export const solids = () => [
   ...deflectors().flatMap((d) => deflector(d).map((geometry) => ({ name: d.name, geometry }))),
 ];
 
-/** Un objet par digue, pour écarter celles qui sont hors champ, un pour tous les quais et un pour les deux épis. */
+/** Un objet par digue, pour écarter celles qui sont hors champ, un pour tous les quais et un pour les deux épis et leurs feux. */
 export function portHaliguen(stone, plain) {
   const walls = new Builder();
   for (const d of deflectors()) for (const g of deflector(d)) walls.add(g, PLAIN);
+  for (const [g, tint, pos] of passLights()) walls.add(g, tint, { pos });
   const meshes = WORKS.map((work) => {
     const m = new THREE.Mesh(new Builder().add(breakwater(work), STONE).build(), stone);
     m.name = work.name;
