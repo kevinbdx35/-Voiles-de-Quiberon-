@@ -190,6 +190,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 .keys dl > div { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: baseline; }
 .keys dt { display: flex; gap: 4px; flex-wrap: wrap; }
 .keys dd { font-size: 15px; color: var(--mute); }
+/* Écran étroit, même peu haut : une seule colonne. */
+@media (max-width: 599px) { .facts, .keys { grid-template-columns: 1fr; } }
 kbd { font: 700 13px/1 inherit; font-family: inherit; min-width: 26px; padding: 6px 7px; text-align: center; border-radius: var(--radius); background: var(--sail); color: var(--ink); }
 .tip { margin-top: 22px; color: var(--mute); font-size: 15px; max-width: 64ch; }
 .drag-hint { position: absolute; right: var(--safe-r); bottom: var(--safe-b); margin: 0; padding: 6px 11px; border-radius: var(--radius); background: rgb(13 27 41 / 0.82); font-size: 14px; transition: opacity 200ms var(--ease-out); }
