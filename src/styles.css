@@ -185,6 +185,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 .about p { margin: 0; text-wrap: pretty; }
 .about .promise { margin-bottom: 4px; font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--accent); }
 .about .facts p + p { margin-top: 8px; }
+.about .dedication { margin-top: 28px; font-size: 17px; font-weight: 600; font-style: italic; color: var(--sail); }
 .about a { color: var(--sail); text-underline-offset: 3px; white-space: nowrap; }
 .keys dl { display: grid; gap: 10px; }
 .keys dl > div { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: baseline; }

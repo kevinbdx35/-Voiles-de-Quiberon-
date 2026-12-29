@@ -562,6 +562,7 @@ export class Menu {
             <p>Édité à titre non professionnel par kevinbdx35. ${link('https://github.com/kevinbdx35/-Voiles-de-Quiberon-/issues', 'Écrire un message public')}</p>
             <p>Hébergé par GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p></div>
         </div>
+        <p class="dedication">Ce jeu est dédié à Camille, Timothée, Apolline et&nbsp;Victoire.</p>
         <div class="row sticky"><button type="button" class="btn primary" data-back>Retour</button></div>
       </div>`);
   }
