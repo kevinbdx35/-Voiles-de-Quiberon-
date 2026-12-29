@@ -126,6 +126,131 @@ for e in osm:
 west, east = lights[2048], lights[2099]
 deflectors = [[2011, 2751, *west], [2106, 2704, *east]]
 
+# --- Digues : profils du relevé à 1 m, perpendiculaires à l'axe de chaque ouvrage. ---
+
+def mid(v): return sorted(v)[len(v) // 2]
+
+
+def height(x, z):
+    X, Y = lambert(x, z)
+    return cell(1, round(X), round(Y))
+
+
+def recentre(a, b, reach, wall):
+    """Recale un tronçon tracé à la main sur la crête relevée, tous les 2 m, puis droite des moindres carrés. `wall` : suit le muret, sinon le milieu de la crête."""
+    n = math.dist(a, b)
+    ux, uz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+    pts = []
+    for t in range(8, int(n) - 7, 2):
+        row = {o: h for o in range(-reach, reach + 1) if (h := height(a[0] + ux * t - uz * o, a[1] + uz * t + ux * o)) is not None}
+        if not row or max(row.values()) < 2.9: continue
+        left = right = max(row, key=row.get)
+        while not wall and row.get(left - 1, -9) > 2.9: left -= 1
+        while not wall and row.get(right + 1, -9) > 2.9: right += 1
+        pts.append((t, (left + right) / 2))
+    for _ in range(4):  # les élargissements ponctuels sont écartés
+        mt, mo = sum(t for t, _ in pts) / len(pts), sum(o for _, o in pts) / len(pts)
+        k = sum((t - mt) * (o - mo) for t, o in pts) / sum((t - mt) ** 2 for t, _ in pts)
+        gap = lambda p: abs(p[1] - mo - k * (p[0] - mt))
+        pts = [p for p in pts if gap(p) <= max(0.6, 1.5 * mid([gap(q) for q in pts]))]
+    at = lambda t: (a[0] + ux * t - uz * (mo + k * (t - mt)), a[1] + uz * t + ux * (mo + k * (t - mt)))
+    return at(0), at(n)
+
+
+def crossing(p, q, r, s):
+    d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0])
+    t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d
+    return p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])
+
+
+def profiles(name, path, reach, sides, head, tail=0, wall=False, skip=lambda x, z, h: False):
+    """Coupes en travers. `sides` : demi-largeurs à gauche et à droite ; `head`, `tail` : longueurs relevées au-delà du bout et de la racine."""
+    legs = [recentre(a, b, reach, wall) for a, b in zip(path, path[1:])]
+    axis = [legs[0][0]] + [crossing(*u, *v) for u, v in zip(legs, legs[1:])] + [legs[-1][1]]
+    across = [o for o in range(-sides[0], sides[1] + 1) if abs(o) <= 8 or o % 2 == 0]
+    stations = []
+    for k, (a, b) in enumerate(zip(axis, axis[1:])):
+        n = math.dist(a, b)
+        u = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
+        def inner(c, d):
+            """Longueur, de part et d'autre d'un coude, où les coupes se croiseraient du côté intérieur."""
+            bend = math.remainder(math.atan2(d[1], d[0]) - math.atan2(c[1], c[0]), 2 * math.pi)
+            return sides[bend > 0] * math.tan(abs(bend) / 2) + 2
+
+        unit = lambda p, q: ((q[0] - p[0]) / math.dist(p, q), (q[1] - p[1]) / math.dist(p, q))
+        lo = inner(unit(axis[k - 1], a), u) if k else 0
+        hi = n - (inner(u, unit(b, axis[k + 2])) if k + 2 < len(axis) else 0)
+        if k:  # au coude, la coupe suit la bissectrice
+            v = unit(axis[k - 1], a)
+            m = (-u[1] - v[1], u[0] + v[0])
+            scale = 2 / (m[0] ** 2 + m[1] ** 2)
+            stations.append((a, (m[0] * scale, m[1] * scale), u, 1))
+        else:
+            stations += [((a[0] + u[0] * t, a[1] + u[1] * t), (-u[1], u[0]), u, 0) for t in range(-head, 13, 2)]
+            lo = 18
+        count = max(1, round((hi - lo) / 8))
+        stations += [((a[0] + u[0] * t, a[1] + u[1] * t), (-u[1], u[0]), u, 3) for t in (lo + (hi - lo) * i / count for i in range(count + 1))]
+        if k + 2 == len(axis): stations += [((b[0] + u[0] * t, b[1] + u[1] * t), (-u[1], u[0]), u, 1) for t in range(2, tail + 1, 2)]
+    sections = []
+    for (x, z), (nx, nz), (ux, uz), window in stations:
+        row = []
+        for o in across:
+            v = []
+            for w in range(-window, window + 1):
+                p = (x + nx * o + ux * w, z + nz * o + uz * w)
+                near = [height(p[0] + nx * d, p[1] + nz * d) for d in ((-0.5, 0, 0.5) if wall and o == 0 else (0,))]
+                near = [h for h in near if h is not None and not skip(*p, h)]
+                if near: v.append(max(near))
+            row.append(mid(v) if v else None)
+        known = [i for i, v in enumerate(row) if v is not None]
+        for i, v in enumerate(row):
+            if v is None:  # sans mesure : entre les deux points mesurés voisins
+                l, r = max((j for j in known if j < i), default=None), min((j for j in known if j > i), default=None)
+                row[i] = row[r] if l is None else row[l] if r is None else row[l] + (row[r] - row[l]) * (across[i] - across[l]) / (across[r] - across[l])
+        for i in range(2, len(row) - 2):  # creux d'une ou deux mailles au milieu d'une crête
+            rim = min(max(row[i - 2:i]), max(row[i + 1:i + 3]))
+            if rim > 3 and rim - row[i] > 1: row[i] = rim
+        sections.append([round(x, 1), round(z, 1), round(nx, 3), round(nz, 3)] + [round(v * 100) for v in row])
+    if wall:  # muret large d'une maille : la médiane de cinq coupes efface les créneaux dus à la grille
+        c = across.index(0) + 4
+        top = [s[c] for s in sections]
+        for i, s in enumerate(sections):
+            near = [v for v in top[max(0, i - 2):i + 3] if v > 330]
+            if top[i] > 330: s[c] = mid(near)
+    return {'name': name, 'across': across, 'sections': sections}
+
+
+# Épis : murs minces, visibles dans le relevé à 1 m sauf les 14 derniers mètres à l'ouest, déduits du feu. [mur relevé, début et fin]
+WALLS = {'épi ouest': ((2018, 2747), (2034, 2739)), 'épi est': ((2106, 2704), (2098, 2693))}
+
+
+def spur(a, b):
+    """Crête et largeur apparentes d'un mur mince : médiane des plus hauts points et des largeurs au-dessus de 2,5 m."""
+    n = math.dist(a, b)
+    ux, uz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+    tops, wide = [], []
+    for t in range(3, int(n) - 1):
+        row = [height(a[0] + ux * t - uz * o / 4, a[1] + uz * t + ux * o / 4) or -9 for o in range(-12, 13)]
+        if max(row) > 2.5:
+            tops.append(max(row))
+            wide.append(sum(v > 2.5 for v in row) / 4)
+    return round(mid(tops) * 100), round(mid(wide), 1)
+
+
+beside = lambda x, z, h: any(seg((x, z), a, b) < 3.2 for a, b in WALLS.values())
+socle = lambda x, z, h: h > 4.4 and math.dist((x, z), (2012, 2752)) < 6  # massif d'un feu, qui n'est pas la crête
+works = [
+    profiles('digue ouest', [(2011, 2751), (1890, 2620), (1770, 2679), (1675, 2770), (1626, 2814)], 8, (20, 30), 26, wall=True, skip=lambda *p: beside(*p) or socle(*p)),
+    profiles('digue est', [(2106, 2704), (2126, 2732), (2106, 2862)], 8, (20, 20), 20, skip=beside),
+    profiles('ancien brise-lames', [(2068, 2825), (2166, 2955)], 8, (28, 18), 14, tail=44, wall=True),
+    profiles('jetée centrale', [(2047, 2876), (2012, 3009), (2001, 3036)], 8, (12, 8), 6, tail=16),
+]
+spurs = []
+for name, (a, b) in WALLS.items():
+    top, wide = spur(a, b)
+    spurs.append({'name': name, 'line': [*a, *b], 'top': top, 'wide': wide, 'measured': True})
+    if name == 'épi ouest': spurs.append({'name': name, 'line': [*b, *west], 'top': top, 'wide': wide, 'measured': False})
+
 port_h, port_holes = relief(PORT, 1, 2)
 app_h, app_holes = relief(APPROACH, 5, 10)
 
@@ -134,10 +259,12 @@ print('// Altitudes en cm par rapport au niveau moyen de la mer. Ne pas utiliser
 print("// Mètres, x vers l'est, z vers le sud, origine sur l'école de voile de Kerbourgnec.")
 for note, name, v in (
     ("Du sud vers le nord, jusqu'au début du trait de côte de kerbourgnec.data.js.", 'COAST', coast), ('', 'SANDY', sandy), ('Ouvrages fixes : digues, jetées et quais.', 'PIERS', piers), ('Pontons flottants.', 'PONTOONS', pontoons),
-    ('Épis déflecteurs : tracé déduit des feux et du projet de 2015, absent du relevé.', 'DEFLECTORS', deflectors),
+    ("Épis déflecteurs : tracé approximatif, déduit des feux et du projet de 2015. Ce que le relevé en montre est dans SPURS.", 'DEFLECTORS', deflectors),
     ('', 'MARKS', marks), ('[x, z, nature, sommet relevé à moins de 12 m]', 'DANGERS', dangers),
     ('[x0, z0, pas, nx, nz]', 'PORT_GRID', PORT), ('', 'PORT', port_h), ('', 'APPROACH_GRID', APPROACH), ('', 'APPROACH', app_h),
-    ('Points absents du relevé, comblés par leurs voisins : à ne pas présenter comme des sondes.', 'PORT_HOLES', port_holes), ('', 'APPROACH_HOLES', app_holes)):
+    ('Points absents du relevé, comblés par leurs voisins : à ne pas présenter comme des sondes.', 'PORT_HOLES', port_holes), ('', 'APPROACH_HOLES', app_holes),
+    ("Digues : coupes du relevé à 1 m. Une coupe : [x, z, direction en travers, puis altitudes en cm aux distances `across` de l'axe].", 'WORKS', works),
+    ("Épis, approximatifs. `top` (cm) et `wide` (m) : apparents dans le relevé à 1 m. measured: false = absent du relevé, prolongé jusqu'au feu.", 'SPURS', spurs)):
     if note: print('// ' + note)
     print(f'export const {name} = {json.dumps(v, ensure_ascii=False, separators=(",", ":"))};')
-sys.stderr.write(f'{len(coast)} points de côte, {len(piers)} ouvrages, {len(pontoons)} pontons, trous {len(port_holes)}/{len(port_h)} et {len(app_holes)}/{len(app_h)}\n{marks}\n{dangers}\n{deflectors}\n')
+sys.stderr.write(f'{len(coast)} points de côte, {len(piers)} ouvrages, {len(pontoons)} pontons, trous {len(port_holes)}/{len(port_h)} et {len(app_holes)}/{len(app_h)}\n{marks}\n{dangers}\n{deflectors}\n{spurs}\n')

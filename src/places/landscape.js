@@ -9,6 +9,7 @@ import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './ker
 import { ROCKY_GRID } from './foreshore.data.js';
 import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
 import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
+import { covered, portHaliguen } from './haliguen.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { pramShell } from '../boat.js';
@@ -44,18 +45,18 @@ function terrain(material) {
 
 const lattice = ([x0, z0, step, nx, nz]) => [Array.from({ length: nx }, (_, i) => x0 + i * step), Array.from({ length: nz }, (_, j) => z0 + j * step)];
 
-/** Côte jusqu'à Port-Haliguen, aux mailles du relevé : 20 m, puis 5 m dans le port. Relief nu, sans les ouvrages ni le bourg. */
+/** Côte jusqu'à Port-Haliguen, aux mailles du relevé : 20 m, puis 5 m dans le port. Sans les quais ni le bourg. */
 function extension(material) {
   const [px, pz] = lattice(PORT_GRID);
   const inPort = (x, z) => x > px[0] && x < px.at(-1) && z > pz[0] && z < pz.at(-1);
   return [
     sheet(material, ...lattice(APPROACH_GRID), (x, z) => isExtension(x, z) && !inPort(x, z)),
-    sheet(material, px, pz),
+    sheet(material, px, pz, undefined, covered()),
   ];
 }
 
-/** Nappe de relief. `keep` reçoit le centre d'une maille et dit s'il faut la dessiner. */
-function sheet(material, xs, zs, keep = () => true) {
+/** Nappe de relief. `keep` reçoit le centre d'une maille et dit s'il faut la dessiner ; `under`, la hauteur à ne pas dépasser sous un ouvrage. */
+function sheet(material, xs, zs, keep = () => true, under = null) {
   const nx = xs.length;
   const pos = [];
   const colors = [];
@@ -74,7 +75,7 @@ function sheet(material, xs, zs, keep = () => true) {
     const h = elevation(x, z);
     const { d, sand } = coast(x, z);
     const n = noise(x * 2.3, z * 2.3);
-    pos.push(x, h + (h > 0.4 ? (1 - sand) * n * 0.5 : 0), z);
+    pos.push(x, Math.min(h + (h > 0.4 ? (1 - sand) * n * 0.5 : 0), under?.get(pos.length / 3) ?? Infinity), z);
     // Estran découvert à marée basse : sable gorgé d'eau et plaques d'algues.
     c.copy(wet).lerp(weed, smoothstep(0.2, -0.8, h) * clamp(0.3 + noise(x * 3.1, z * 1.7) * 0.75, 0, 0.75)).lerp(dry, smoothstep(0.3, 1.5, h)).lerp(rock, (1 - sand) * 0.85);
     // Fond du port : goémon échoué par grandes plaques.
@@ -516,7 +517,7 @@ export function createKerbourgnec(def, sky) {
   const detail = [folk.group, roads(sky, height), ...greenery(sky, height), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
-  ground.add(relief, ...extension(shoreline), ...detail);
+  ground.add(relief, ...extension(shoreline), ...portHaliguen(granite, solid), ...detail);
   const far = new THREE.Group();
   const skyline = horizon(land);
   const lighthouse = createTeignouse(sky, onStage(TEIGNOUSE.x, TEIGNOUSE.z));
