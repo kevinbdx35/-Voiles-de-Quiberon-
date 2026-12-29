@@ -33,7 +33,7 @@ export class World {
     this.scene.add(this.sky.mesh);
     this.wake = new WakeMap(quality === 'low' ? 512 : 1024);
     this.water = new Water({ waves, sky: this.sky, wake: this.wake, quality });
-    this.scene.add(this.water.mesh);
+    this.scene.add(this.water.mesh, this.water.basin);
 
     this.sun = new THREE.DirectionalLight('#fff', 3);
     this.sun.castShadow = true;
@@ -151,6 +151,8 @@ export class World {
       this.land.add(...place.objects);
       this.farDetail = place.detail;
       this.water.setShore(place.shore);
+      this.water.setBasin(place.basin);
+      this.basinLift = place.basin.lift;
       this.seamarks = place.marks;
       this.groundTide = place.setTide;
       this.followHorizon = place.follow;
@@ -162,6 +164,8 @@ export class World {
       this.land.add(...coast);
       this.farDetail = coast.slice(-2); // village et arbres : invisibles dans les reflets
       this.water.setShore(null);
+      this.water.setBasin(null);
+      this.basinLift = null;
       this.seamarks = [];
       this.groundTide = null;
       this.followHorizon = null;
@@ -201,6 +205,7 @@ export class World {
   setTide(shore, underway) {
     this.water.uniforms.uTide.value = shore.tide;
     this.groundTide?.(shore.tide);
+    this.water.liftBasin(this.basinLift?.(shore.tide) ?? 0);
     this.gulls.tide = shore.tide;
     this.night.setTide(shore.tide);
     for (const { userData: { mooring: m } } of this.spectators) {

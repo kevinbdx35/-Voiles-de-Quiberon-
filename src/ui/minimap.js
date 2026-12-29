@@ -75,20 +75,25 @@ function chartImage(shore) {
     canvas.height = Math.floor(h / cell);
     const levels = new Float32Array(canvas.width * canvas.height);
     const rocky = new Uint8Array(levels.length);
+    const kept = new Float32Array(levels.length); // niveau sous lequel l'eau ne descend pas : celui de la retenue dans les bassins fermés
+    const low = { ...shore, tide: -100 };
     for (let j = 0, k = 0; j < canvas.height; j++) for (let i = 0; i < canvas.width; i++, k++) {
-      levels[k] = shore.tide - shore.depth(x + (i + 0.5) * cell + shore.origin.x, z + (j + 0.5) * cell + shore.origin.z);
+      const [px, pz] = [x + (i + 0.5) * cell + shore.origin.x, z + (j + 0.5) * cell + shore.origin.z];
+      levels[k] = shore.level(px, pz) - shore.depth(px, pz);
+      kept[k] = low.level(px, pz);
       rocky[k] = shore.rocky(x + (i + 0.5) * cell + shore.origin.x, z + (j + 0.5) * cell + shore.origin.z) ? 1 : 0;
     }
-    chart = { canvas, levels, rocky };
+    chart = { canvas, levels, rocky, kept };
   }
   // La terre ferme garde sa teinte ; l'estran et les fonds suivent la marée.
   const g = chart.canvas.getContext('2d');
   const img = g.createImageData(chart.canvas.width, chart.canvas.height);
-  const { levels, rocky } = chart;
+  const { levels, rocky, kept } = chart;
   for (let k = 0, o = 0; k < levels.length; k++, o += 4) {
+    const water = Math.max(tide, kept[k]);
     let t = 0;
-    if (levels[k] < TINTS[0][0]) for (t = 1; levels[k] - tide < TINTS[t][0];) t++;
-    const rgb = rocky[k] && levels[k] > tide ? ROCK_TINT : TINTS[t][1];
+    if (levels[k] < TINTS[0][0]) for (t = 1; levels[k] - water < TINTS[t][0];) t++;
+    const rgb = rocky[k] && levels[k] > water ? ROCK_TINT : TINTS[t][1];
     img.data[o] = rgb[0];
     img.data[o + 1] = rgb[1];
     img.data[o + 2] = rgb[2];

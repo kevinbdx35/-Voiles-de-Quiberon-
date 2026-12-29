@@ -1,4 +1,5 @@
-// Pontons et pieux de Port-Haliguen : l'emprise est celle du dessin, aucune coque n'y entre, aucune n'y reste prise,
+// Pontons et pieux de Port-Haliguen : seuls les pontons qu'un bateau peut atteindre sont solides, et tous le sont ;
+// leur emprise est celle du dessin, aucune coque n'y entre, aucune n'y reste prise,
 // et les allées se parcourent. Sans DOM. `node tests/docks.mjs optimist j80` ne joue que ces bateaux ;
 // COMPLET=1 joue chaque obstacle à chaque marée, au lieu d'une marée par bateau et par obstacle.
 import assert from 'node:assert/strict';
@@ -12,9 +13,12 @@ import { createRacer } from '../src/race.js';
 import { addWorldVelocity, createBoatState, startRighting } from '../src/physics.js';
 import { steerTo } from '../src/ai/navigation.js';
 import { DECKS, Docks } from '../src/places/docks.js';
-import { PILES } from '../src/places/haliguen.data.js';
+import { PILES, PORT_GRID } from '../src/places/haliguen.data.js';
 import { covered } from '../src/places/haliguen.js';
-import { DRAWN, FREEBOARD, PILE_RADIUS, Pontoons } from '../src/places/pontoons.js';
+import { elevation } from '../src/places/kerbourgnec.js';
+import { Barrier } from '../src/places/mane.js';
+import { PONTOONS } from '../src/places/pontoons.data.js';
+import { DRAWN, FREEBOARD, PILE_RADIUS, Pontoons, REACHABLE, axis, legs, widthOf } from '../src/places/pontoons.js';
 import { PassPilot } from './pilot.mjs';
 
 const ALL = ['optimist', 'fusion', 'topaz', 'j80', 'birdyfish', 'paddle', 'kayak'];
@@ -26,9 +30,57 @@ const def = COURSES.kerbourgnec;
 const [CX, CZ] = def.center;
 const docks = new Docks([0, 0]);
 
+// --- Eau qu'un bateau peut atteindre à la plus haute mer : de proche en proche depuis l'avant-port, sans franchir ni terre, ni barrière du Mané ---
+const [GX, GZ, STEP, NX, NZ] = PORT_GRID;
+const [W, H] = [(NX - 1) * STEP + 1, (NZ - 1) * STEP + 1];
+const reached = new Uint8Array(W * H);
+{
+  const barrier = new Barrier([0, 0]);
+  const open = (i, j) => elevation(GX + i, GZ + j) < TIDES[2] && !barrier.solid(GX + i, GZ + j);
+  const todo = [[1950 - GX, 2985 - GZ]];
+  assert.ok(open(...todo[0]));
+  reached[todo[0][1] * W + todo[0][0]] = 1;
+  while (todo.length) {
+    const [i, j] = todo.pop();
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (a < 0 || b < 0 || a >= W || b >= H || reached[b * W + a] || !open(a, b)) continue;
+      reached[b * W + a] = 1;
+      todo.push([a, b]);
+    }
+  }
+}
+/** Vrai si un bateau peut venir à moins de `near` mètres de ce point. */
+const reachable = (x, z, near = 1) => {
+  const [i, j] = [Math.round(x - GX), Math.round(z - GZ)];
+  assert.ok(i >= near && j >= near && i < W - near && j < H - near, `point hors du port : ${x}, ${z}`);
+  for (let b = -near; b <= near; b++) for (let a = -near; a <= near; a++) if (reached[(j + b) * W + i + a]) return true;
+  return false;
+};
+/** Points de l'emprise d'un ponton, tous les mètres : son axe et ses deux bords. */
+const footprint = (p, path = axis(p)) => legs(path, widthOf(p)).flatMap(([x, z, u, v]) => {
+  const n = Math.hypot(u - x, v - z);
+  const [dx, dz, half] = [(u - x) / n, (v - z) / n, widthOf(p) / 2];
+  return Array.from({ length: Math.ceil(n) + 1 }, (_, s) => Math.min(s, n)).flatMap((s) => [-half, 0, half].map((o) => [x + dx * s - dz * o, z + dz * s + dx * o]));
+});
+
+// --- Solide : exactement ce qu'un bateau peut atteindre ---
+{
+  assert.deepEqual([...new Set(DECKS.map((k) => k.id))], REACHABLE.map((p) => p.id), 'les contacts ne sont pas ceux des pontons accessibles');
+  assert.ok(REACHABLE.every((p) => DRAWN.includes(p)), 'un ponton solide n\'est pas dessiné');
+  // Tout ponton accessible est solide : aucun ponton dessiné qu'un bateau peut toucher n'est laissé sans contact.
+  for (const p of REACHABLE) assert.ok(footprint(p).some(([x, z]) => reachable(x, z, 2)), `${p.id} : annoncé accessible, mais aucun bateau ne l'atteint`);
+  // Tout ponton dessiné sans contact est entièrement derrière la barrière fermée du Mané.
+  const closed = DRAWN.filter((p) => !REACHABLE.includes(p));
+  for (const p of closed) for (const [x, z] of footprint(p)) assert.ok(!reachable(x, z, 2), `${p.id} est dessiné sans contact, mais un bateau l'atteint en ${x.toFixed(0)}, ${z.toFixed(0)}`);
+  // Le contrôle distingue bien les deux cas, sur les tracés du recensement : quatre pontons derrière la barrière, un devant.
+  const behind = (id) => footprint(PONTOONS.find((p) => p.id === id), PONTOONS.find((p) => p.id === id).path).every(([x, z]) => !reachable(x, z, 2));
+  for (const id of ['mane-rim', 'mane-middle', 'old-middle', 'old-rim']) assert.ok(behind(id), `${id} devrait être hors d'atteinte`);
+  assert.ok(!behind('mane-sill'), 'le ponton devant la digue est du côté ouvert');
+  console.log(`pontons : ${DRAWN.length} dessinés, ${REACHABLE.length} accessibles et solides, ${closed.length} derrière la barrière`);
+}
+
 // --- L'emprise est celle du dessin, à toute marée ---
 {
-  assert.deepEqual([...new Set(DECKS.map((k) => k.id))], DRAWN.map((p) => p.id));
   const drawn = new Pontoons(new MeshBasicMaterial(), [0, 0], covered());
   // Le dessus du pont, repéré à flot ; ses hauteurs sont relues à chaque marée.
   const faces = drawn.meshes.flatMap((m) => {
@@ -41,9 +93,12 @@ const docks = new Docks([0, 0]);
     drawn.setTide(tide);
     const list = tops();
     // Tout le pont dessiné arrête les coques, et rien de plus : même surface, tronçon par tronçon.
-    for (const t of list) assert.ok(docks.solid((t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][2] + t[1][2] + t[2][2]) / 3), 'pont dessiné sans contact');
+    // Un pont hors d'atteinte, derrière la barrière, est dessiné sans contact : il ne compte pas ici.
+    const centre = (t) => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][2] + t[1][2] + t[2][2]) / 3];
+    const open = list.filter((t) => docks.solid(...centre(t)) || reachable(...centre(t), 2));
+    for (const t of open) assert.ok(docks.solid(...centre(t)), 'pont accessible dessiné sans contact');
     const size = DECKS.reduce((s, k) => s + k.length * k.half * 2, 0);
-    assert.ok(Math.abs(list.reduce((s, t) => s + area(t), 0) - size) < size * 1e-3, `marée ${tide} : l'emprise n'est pas celle du dessin`);
+    assert.ok(Math.abs(open.reduce((s, t) => s + area(t), 0) - size) < size * 1e-3, `marée ${tide} : l'emprise n'est pas celle du dessin`);
     assert.ok(list.every((t) => t.every((p) => p[1] >= FREEBOARD - 1e-4)), 'un pont sous l\'eau');
     assert.ok(PILES.every(([x, z]) => docks.solid(x, z)));
   }
@@ -89,7 +144,7 @@ const shore = new FreeSail(freeWaters(def), [createRacer(createBoatState({ cls: 
 
 // --- Chocs lancés sur chaque ponton, chaque barre et chaque pieu ---
 const targets = [
-  ...DRAWN.flatMap((p) => {
+  ...REACHABLE.flatMap((p) => {
     const k = DECKS.filter((q) => q.id === p.id).sort((a, b) => b.length - a.length)[0];
     return [0.35, 0.65].map((f, i) => ({ name: p.id, x: k.x + k.dx * k.length * f, z: k.z + k.dz * k.length * f, way: Math.atan2(k.dx, -k.dz) + (i ? -1 : 1) * Math.PI / 2, gap: k.half }));
   }),

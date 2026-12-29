@@ -2,6 +2,7 @@
 import { BOX, COAST, SANDY, EYE, BEACH_GRID, BEACH, LAND_GRID, LAND, SEA_GRID, SEA, REEFS, MARKS } from './kerbourgnec.data.js';
 import { ROCKY, ROCKY_GRID } from './foreshore.data.js';
 import * as haliguen from './haliguen.data.js';
+import { waterLevel } from './basin.js';
 import { COURSES } from '../config.js';
 import { clamp, lerp, smoothstep } from '../util.js';
 
@@ -186,8 +187,10 @@ export function shoreFor([cx, cz]) {
       const { d } = moleAt(x + cx, z + cz);
       const h = elevation(x + cx, z + cz);
       // Le môle arrête les bateaux : un mur dont la pente repousse vers l'eau.
-      return this.tide - (d < WALL ? Math.max(h, MOLE.top + WALL - d) : h);
+      return this.level(x, z) - (d < WALL ? Math.max(h, MOLE.top + WALL - d) : h);
     },
+    /** Niveau de l'eau en un point : la marée, sauf dans l'eau retenue des bassins de Port-Haliguen (basin.js). */
+    level(x, z) { return waterLevel(x + cx, z + cz, this.tide); },
     /** Vrai si le fond vient d'une mesure, et non d'une supposition. */
     surveyed: (x, z) => surveyed(x + cx, z + cz),
     rocky: (x, z) => rockyAt(x + cx, z + cz) > 0.5,

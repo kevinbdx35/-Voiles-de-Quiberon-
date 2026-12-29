@@ -1,11 +1,11 @@
-// Contact avec les pontons flottants et leurs pieux : l'emprise exacte de ce que dessine pontoons.js. Aucune donnée propre.
+// Contact avec les pontons flottants qu'un bateau peut atteindre (REACHABLE) et leurs pieux : l'emprise exacte de leur dessin dans pontoons.js. Aucune donnée propre.
 // La marée ne change pas cette emprise : un ponton flotte, ou repose sur le fond, donc son pont dépasse toujours de l'eau
 // d'au moins FREEBOARD. Un pieu dépasse à toute marée. Aucun bateau ne passe donc ni dessus, ni dessous.
 import { PILES } from './haliguen.data.js';
-import { DRAWN, PILE_RADIUS, axis, legs, widthOf } from './pontoons.js';
+import { PILE_RADIUS, REACHABLE, axis, legs, widthOf } from './pontoons.js';
 
 /** Tronçons droits : départ, direction, longueur et demi-largeur (m), dans le repère de l'école. */
-export const DECKS = DRAWN.flatMap((p) => {
+export const DECKS = REACHABLE.flatMap((p) => {
   const width = widthOf(p);
   return legs(axis(p), width).map(([x, z, u, v]) => {
     const length = Math.hypot(u - x, v - z);

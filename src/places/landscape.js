@@ -11,6 +11,7 @@ import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
 import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
 import { covered, portHaliguen } from './haliguen.js';
 import { Pontoons } from './pontoons.js';
+import { basinLevel, basinSheet } from './basin.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { pramShell } from '../boat.js';
@@ -494,6 +495,19 @@ function depthMap([cx, cz]) {
   return { texture, rect: [x0 - cx, z0 - cz, 1 / w, 1 / h] };
 }
 
+/** Nappe d'eau retenue du Mané et du vieux port : géométrie à plat, place dans le repère du parcours, hauteur au-dessus de la mer. */
+function basinWater([cx, cz]) {
+  const { points, index } = basinSheet();
+  const position = new Float32Array((points.length / 2) * 3);
+  for (let i = 0; i < points.length / 2; i++) position.set([points[i * 2], 0, points[i * 2 + 1]], i * 3);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  geometry.computeBoundingSphere();
+  geometry.boundingSphere.radius += 2; // les vagues
+  return { geometry, at: [-cx, -cz], lift: (tide) => basinLevel(tide) - tide };
+}
+
 /** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
 export function createKerbourgnec(def, sky) {
   const land = hazeMaterial(sky);
@@ -557,5 +571,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center) };
+  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center), basin: basinWater(def.center) };
 }

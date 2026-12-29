@@ -1,6 +1,8 @@
-// Pontons flottants des deux darses de Port-Haliguen : dessin seul, aucun contact. Tracés et largeurs : pontoons.data.js.
+// Pontons flottants de Port-Haliguen : ceux des deux darses, et trois du Mané et du vieux port, fermés. Dessin seul ; les contacts sont dans docks.js.
+// Tracés et largeurs : pontoons.data.js.
 // Teintes, épaisseur, hauteur et pieux sont interprétés. Catways et passerelles, dont la position n'est pas relevée, ne sont pas dessinés.
 import * as THREE from 'three';
+import { basinLevel } from './basin.js';
 import { Builder } from '../geometry.js';
 import { PILES, PORT_GRID } from './haliguen.data.js';
 import { solids } from './haliguen.js';
@@ -23,8 +25,20 @@ const TIMBER = '#c4b697';
 const FLOAT = '#4d5352';
 const STEEL = '#5c6366';
 
-/** Le Mané et le vieux port restent fermés : leurs pontons ne sont pas dessinés. */
-export const DRAWN = PONTOONS.filter(({ area }) => area === 'castero' || area === 'porigo');
+/**
+ * Derrière la barrière du Mané : décor seul. Le pourtour du vieux port n'est dessiné qu'en partie (PIECES), à la largeur par défaut :
+ * la sienne est inconnue. Le ponton devant la digue attend (largeur inconnue, et du côté ouvert).
+ */
+const CLOSED = ['mane-rim', 'mane-middle', 'old-middle', 'old-rim'];
+/** Pontons représentés : les deux darses en entier, et quatre pontons des bassins fermés. */
+export const DRAWN = PONTOONS.filter(({ id, area }) => area === 'castero' || area === 'porigo' || CLOSED.includes(id));
+/**
+ * Bassins qu'un bateau peut atteindre. Le Mané et le vieux port sont fermés par la barrière de mane.js :
+ * un ponton y serait dessiné sans contact. tests/docks.mjs vérifie que tout ponton dessiné hors de cette liste est bien hors d'atteinte.
+ */
+const OPEN = ['castero', 'porigo'];
+/** Pontons dessinés qu'un bateau peut toucher : eux seuls sont solides (docks.js). */
+export const REACHABLE = DRAWN.filter(({ area }) => OPEN.includes(area));
 
 /**
  * Décalage du dessin vers l'eau (m), au début et à la fin du tracé ; positif : à droite du sens de parcours.
@@ -33,11 +47,27 @@ export const DRAWN = PONTOONS.filter(({ area }) => area === 'castero' || area ==
 export const SHIFT = {
   'castero-d': [1.5, 0],
   'castero-quay': [-1.5, -1.5],
+  'mane-rim': [-3, -3],
+  'old-rim': [-3, -3],
   'porigo-bay': [0, 2],
   'porigo-fishing': [0.5, 0.5],
   'porigo-mole-east': [-1.5, -1.5],
   'porigo-mole-west': [3, 3],
 };
+
+/**
+ * Longueur non dessinée au départ (m). Ces pontons partent du pourtour de leur bassin, tracé contre le quai :
+ * leur dessin commence là où le pourtour est dessiné, 3 m vers l'eau, au lieu de monter sur le talus. Les données restent intactes.
+ */
+export const START = { 'mane-middle': 3, 'old-middle': 3 };
+
+/**
+ * Parties dessinées d'un tracé : sommets de début et de fin de chaque morceau, comptés à partir de zéro. Sans entrée, tout est dessiné.
+ * Pourtour du vieux port : la rive ouest (tronçon 1) et la rive est (tronçons 6 à 9), environ 155 m sur 255. Entre les deux, à la pointe
+ * sud et sur la rive sud-est, le relief du jeu est une grève en pente là où le tracé longe un quai : le ponton y serait perché jusqu'à
+ * 3 m au-dessus de l'eau. Ces tronçons 2 à 5 ne sont pas dessinés ; ils existent, et les données restent intactes.
+ */
+export const PIECES = { 'old-rim': [[0, 1], [5, 9]] };
 
 const middle = ({ width }) => width && (width.range[0] + width.range[1]) / 2;
 
@@ -45,7 +75,13 @@ const middle = ({ width }) => width && (width.range[0] + width.range[1]) / 2;
 export const widthOf = (p) => middle(p) ?? middle(PONTOONS.find(({ id }) => id === p.on) ?? {}) ?? WIDTH;
 
 /** Axe dessiné : le tracé des données, décalé vers l'eau le long des quais. */
-export function axis({ id, path }) {
+export function axis({ id, path: whole }) {
+  let path = whole;
+  if (START[id]) {
+    const [[x, z], [u, v]] = whole;
+    const k = START[id] / Math.hypot(u - x, v - z);
+    path = [[x + (u - x) * k, z + (v - z) * k], ...whole.slice(1)];
+  }
   const [from, to] = SHIFT[id] ?? [0, 0];
   if (!from && !to) return path;
   const unit = path.slice(1).map(([x, z], i) => {
@@ -65,6 +101,9 @@ export function axis({ id, path }) {
     return [x + nx * k, z + nz * k];
   });
 }
+
+/** Axes dessinés d'un ponton : un seul le plus souvent, un par morceau s'il n'est dessiné qu'en partie (PIECES). Le décalage vaut pour chaque morceau. */
+export const axes = (p) => (PIECES[p.id] ? PIECES[p.id].map(([from, to]) => axis({ id: p.id, path: p.path.slice(from, to + 1) })) : [axis(p)]);
 
 /** Tronçons droits [x0, z0, x1, z1], prolongés aux angles juste assez pour fermer le coin extérieur. */
 export function legs(path, width) {
@@ -126,15 +165,16 @@ export function seabed(under) {
 }
 
 /**
- * Un objet par darse, pour écarter celle qui est hors champ, et un pour les pieux.
+ * Un objet par bassin, pour écarter celui qui est hors champ, et un pour les pieux.
  * L'eau du jeu reste au niveau zéro : les pontons flottent donc sans bouger, et seuls ceux que le fond rattrape sont soulevés.
+ * Ceux des bassins fermés montent avec l'eau retenue quand la mer descend plus bas (basin.js).
  */
 export class Pontoons {
   /** @param material matériau terrestre commun ; `under` : relief abaissé sous les ouvrages, de covered() */
   constructor(material, [cx, cz], under) {
     const floor = seabed(under);
     this.level = null;
-    this.meshes = ['castero', 'porigo'].map((area) => {
+    this.meshes = ['castero', 'porigo', 'mane', 'old'].map((area) => {
       const b = new Builder();
       const rest = []; // par sommet : niveau de marée sous lequel il touche le fond
       for (const p of DRAWN) if (p.area === area) this.lay(b, p, floor, rest);
@@ -145,7 +185,8 @@ export class Pontoons {
       mesh.geometry.computeBoundingSphere();
       mesh.geometry.boundingSphere.radius += 3; // marge pour les tronçons posés
       const loose = rest.flatMap((at, i) => (at > -4 ? [[i, at, position.getY(i)]] : []));
-      mesh.userData = { loose, highest: loose.reduce((m, l) => Math.max(m, l[1]), -Infinity), raised: false };
+      // Derrière la barrière, l'eau est retenue : ces pontons suivent le niveau du bassin, pas celui de la mer.
+      mesh.userData = { loose, highest: loose.reduce((m, l) => Math.max(m, l[1]), -Infinity), raised: false, held: !OPEN.includes(area) };
       return mesh;
     });
     const poles = new Builder();
@@ -161,7 +202,7 @@ export class Pontoons {
 
   lay(b, p, floor, rest) {
     const width = widthOf(p);
-    const spans = legs(axis(p), width).map(([x0, z0, x1, z1]) => {
+    const spans = axes(p).flatMap((path) => legs(path, width)).map(([x0, z0, x1, z1]) => {
       const length = Math.hypot(x1 - x0, z1 - z0);
       const [dx, dz] = [(x1 - x0) / length, (z1 - z0) / length];
       const n = Math.max(1, Math.round(length / SPAN));
@@ -189,13 +230,17 @@ export class Pontoons {
 
   /** Soulève les tronçons que le fond rattrape. Rien n'est recalculé tant que tout flotte. */
   setTide(level) {
+    // La hauteur suit l'eau retenue au plus près : la nappe, elle, bouge à chaque appel.
+    for (const mesh of this.meshes) if (mesh.userData.held) mesh.position.y = basinLevel(level) - level;
     if (this.level !== null && Math.abs(level - this.level) < 0.01) return;
     this.level = level;
-    for (const { geometry, userData: u } of this.meshes) {
-      const raised = u.highest > level + DRY;
+    for (const mesh of this.meshes) {
+      const { geometry, userData: u } = mesh;
+      const water = u.held ? basinLevel(level) : level;
+      const raised = u.highest > water + DRY;
       if (!raised && !u.raised) continue;
       const { position } = geometry.attributes;
-      for (const [i, at, y] of u.loose) position.setY(i, y + Math.max(0, at - level));
+      for (const [i, at, y] of u.loose) position.setY(i, y + Math.max(0, at - water));
       position.needsUpdate = true;
       u.raised = raised;
     }

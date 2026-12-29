@@ -85,6 +85,7 @@ export class Water {
       uShore: { value: null },
       uShoreRect: { value: new THREE.Vector4() },
       uTide: sky.uniforms.uTide,
+      uLift: { value: 0 },
     });
     // uWaves : Vector4 par vague (tableau de vec4 aplati).
     this.uniforms.uWaves.value = waves.uniform;
@@ -92,6 +93,12 @@ export class Water {
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 3;
+    // Eau retenue d'un bassin fermé : la même mer, plus haut. Invisible tant que la mer est à son niveau.
+    this.basinUniforms = { ...this.uniforms, uLift: { value: 0 } };
+    this.basin = new THREE.Mesh(new THREE.BufferGeometry(), this.createMaterial(quality, true));
+    this.basin.receiveShadow = true;
+    this.basin.renderOrder = 3;
+    this.basin.visible = false;
     this.setReflection(quality);
   }
 
@@ -111,15 +118,18 @@ export class Water {
     this.mesh.material.dispose();
     this.mesh.geometry = createGrid(quality);
     this.mesh.material = this.createMaterial(quality);
+    this.basin.material.dispose();
+    this.basin.material = this.createMaterial(quality, true);
     this.setReflection(quality);
   }
 
-  createMaterial(quality) {
+  /** @param basin vrai pour la nappe d'un bassin : sommets fixes, hauteur prise à l'objet */
+  createMaterial(quality, basin = false) {
     return new THREE.ShaderMaterial({
-      name: 'Ocean',
+      name: basin ? 'Basin' : 'Ocean',
       lights: true,
-      uniforms: this.uniforms,
-      defines: quality === 'low' ? {} : { MIRROR: 1 },
+      uniforms: basin ? this.basinUniforms : this.uniforms,
+      defines: { ...(quality === 'low' ? {} : { MIRROR: 1 }), ...(basin ? { BASIN: 1 } : {}) },
       vertexShader: /* glsl */ `
         ${WAVES_GLSL}
         uniform vec2 uCenter;
@@ -130,10 +140,15 @@ export class Water {
         #include <common>
         #include <shadowmap_pars_vertex>
         void main() {
-          vec4 worldPosition = vec4(position.x + uCenter.x, 0.0, position.z + uCenter.y, 1.0);
-          float d = max(abs(position.x), abs(position.z));
+          #ifdef BASIN
+            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+            float d = max(abs(worldPosition.x - uCenter.x), abs(worldPosition.z - uCenter.y));
+          #else
+            vec4 worldPosition = vec4(position.x + uCenter.x, 0.0, position.z + uCenter.y, 1.0);
+            float d = max(abs(position.x), abs(position.z));
+          #endif
           vFade = 1.0 - smoothstep(60.0, 260.0, d);
-          worldPosition.y = vFade > 0.0 ? waveHeight(worldPosition.xz) * vFade : 0.0;
+          worldPosition.y += vFade > 0.0 ? waveHeight(worldPosition.xz) * vFade : 0.0;
           vWorld = worldPosition.xyz;
           vMirror = uReflectMatrix * vec4(worldPosition.x, 0.0, worldPosition.z, 1.0);
           gl_Position = projectionMatrix * viewMatrix * worldPosition;
@@ -159,6 +174,7 @@ export class Water {
         uniform float uPuff;
         uniform sampler2D uShore;
         uniform vec4 uShoreRect;
+        uniform float uLift;
         uniform float uTide;
         uniform vec2 uWindTo;
         uniform float uLamp;
@@ -273,7 +289,7 @@ export class Water {
 
           float shadow = getShadowMask();
           float sunUp = clamp(uSunDir.y * 1.6, 0.0, 1.0);
-          float crest = clamp(vWorld.y * 1.9 + 0.38, 0.0, 1.0);
+          float crest = clamp((vWorld.y - uLift) * 1.9 + 0.38, 0.0, 1.0);
           float through = pow(max(dot(-V, normalize(vec3(uSunDir.x, 0.12, uSunDir.z))), 0.0), 3.0);
           float facing = max(dot(N, uSunDir), 0.0);
           vec3 body = mix(uDeep, uScatter, 0.16 + crest * 0.3 + facing * 0.12);
@@ -284,7 +300,7 @@ export class Water {
           // Hauts-fonds : le sable éclaircit l'eau en approchant de la plage.
           float off = 1000.0;
           vec2 suv = (p - uShoreRect.xy) * uShoreRect.zw;
-          if (uShoreRect.z > 0.0 && min(suv.x, suv.y) > 0.0 && max(suv.x, suv.y) < 1.0) off = texture2D(uShore, suv).r * 12.0 - 3.0 + uTide;
+          if (uShoreRect.z > 0.0 && min(suv.x, suv.y) > 0.0 && max(suv.x, suv.y) < 1.0) off = texture2D(uShore, suv).r * 12.0 - 3.0 + uTide + uLift;
           if (off < 9.0) {
             // Herbiers et roches du fond : taches brun-vert aux bords nets, visibles dans les petits fonds seulement.
             float bed = texture2D(uClouds, p * 0.0052).r * 0.7 + d3.b * 0.3;
@@ -367,6 +383,22 @@ export class Water {
     else this.uniforms.uShoreRect.value.set(0, 0, 0, 0);
   }
 
+  /** @param basin {geometry, at: [x, z]} nappe d'eau retenue du lieu, ou null */
+  setBasin(basin) {
+    this.basin.geometry.dispose();
+    this.basin.geometry = basin?.geometry ?? new THREE.BufferGeometry();
+    if (basin) this.basin.position.set(basin.at[0], 0, basin.at[1]);
+    this.held = !!basin;
+    this.liftBasin(0);
+  }
+
+  /** Hauteur de l'eau retenue au-dessus de la mer (m) ; à zéro, la mer a rejoint le bassin et la nappe disparaît. */
+  liftBasin(lift) {
+    this.basinUniforms.uLift.value = lift;
+    this.basin.position.y = lift;
+    this.basin.visible = this.held && lift > 0.004;
+  }
+
   applyPreset(preset, windFrom) {
     this.uniforms.uDeep.value.set(preset.deep);
     this.uniforms.uScatter.value.set(preset.scatter);
@@ -412,6 +444,8 @@ export class Water {
     const states = hidden.map((o) => o.visible);
     hidden.forEach((o) => { o.visible = false; });
     this.mesh.visible = false;
+    const held = this.basin.visible;
+    this.basin.visible = false;
     const shadow = renderer.shadowMap.autoUpdate;
     const color = renderer.getClearColor(new THREE.Color());
     const alpha = renderer.getClearAlpha();
@@ -424,6 +458,7 @@ export class Water {
     renderer.setClearColor(color, alpha);
     renderer.shadowMap.autoUpdate = shadow;
     this.mesh.visible = true;
+    this.basin.visible = held;
     hidden.forEach((o, i) => { o.visible = states[i]; });
   }
 }
