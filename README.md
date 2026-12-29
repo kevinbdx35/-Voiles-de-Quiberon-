@@ -39,7 +39,12 @@ Un voilier ne remonte pas face au vent : le secteur rouge du cadran est interdit
 
 ## Navigation libre
 
-Ni bouées, ni chrono limite, ni pénalités : un plan d'eau de 650 m de rayon autour du lieu choisi (1 650 m à Kerbourgnec, jusqu'à la bouée Pierres Noires). La touche M agrandit la carte. La carte suit le bateau avec sa trace, et une flèche indique le retour (l'école de voile à Kerbourgnec).
+Ni bouées, ni chrono limite, ni pénalités, et deux plans d'eau au choix (`WATERS` dans `src/config.js`), indépendants du parcours choisi dans « Régater » :
+
+- **Baie de Quiberon** : la vraie côte et ses balises, de Port d'Orange à la bouée Pierres Noires, avec la vraie marée. 1 650 m de rayon, départ devant la plage de Kerbourgnec.
+- **Pleine eau** : de l'eau libre devant une côte imaginaire, sans roche ni marée. 650 m de rayon.
+
+La touche M agrandit la carte. La carte suit le bateau avec sa trace, et une flèche indique le retour (l'école de voile dans la Baie de Quiberon, le point de départ en Pleine eau).
 
 ## Balades et carnet de bord
 
@@ -142,7 +147,7 @@ Fusion Plus, Topaz 16 et J/80, en navigation libre : touche `G` ou bouton spi. S
 
 **Le sens du vent et la hauteur de la marée sont réels dans tous les modes** (`src/conditions.js`). Les régates tournent face au vent du jour ; à Kerbourgnec, le parcours glisse vers le large (500 m au plus) si la mer est trop basse pour garder 1,70 m d'eau autour des bouées. Une régate garde le vent de son départ ; en navigation libre, il évolue toutes les onze minutes. Exceptions : le décor du menu, et les deux balades à marée accélérée.
 
-La force du vent reste au choix. Le quatrième choix, « Météo réelle », prend aussi la force, le ciel et la pluie du moment, en navigation libre à Kerbourgnec et dans la baie.
+La force du vent reste au choix. Le quatrième choix, « Météo réelle », prend aussi la force, le ciel et la pluie du moment, en navigation libre dans la Baie de Quiberon.
 
 - Source : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, sans clé, usage non commercial). Ce sont des modèles de prévision, pas des mesures de capteurs.
 - Le navigateur du joueur contacte Open-Meteo directement, à l'ouverture du jeu puis au plus toutes les dix minutes, au moment d'un départ ou d'une longue sortie. Seule la position fixe du plan d'eau est transmise.

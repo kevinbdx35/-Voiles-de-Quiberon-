@@ -1,11 +1,12 @@
 import { el, escapeHtml, icon, TOUCH_ONLY } from './dom.js';
-import { drawCoursePreview, drawOutingPreview } from './minimap.js';
+import { drawCoursePreview, drawOutingPreview, drawWaterPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
+import { FreeSail, freeWaters } from '../free.js';
 import { conditionsText, weatherDetail } from '../weather.js';
 import { isDark } from '../sun.js';
 import { version } from '../../package.json';
 import { canFill, needsIcon } from './fullscreen.js';
-import { COURSES, EVENTS, eventOf, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
+import { COURSES, WATERS, EVENTS, eventOf, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
 import { SKINS } from '../sailor.js';
 import { formatMinutes, formatTime } from '../util.js';
 import { OUTINGS, OUTING_COURSE, incidents } from '../outings.js';
@@ -30,7 +31,7 @@ const windSeg = (value) => segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Mé
 const timeSeg = (value) => segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, value);
 const BOAT_FIELD = `
   <div class="field"><span class="label">Bateau</span>
-    <div class="pick"><p class="value" data-boat></p><button type="button" class="btn small" data-go="customize">Changer de bateau</button></div></div>`;
+    <button type="button" class="line" data-go="customize"><b data-boat></b><span class="full">Changer de bateau</span><span class="brief">Changer</span>${icon('caret')}</button></div>`;
 const CREDIT = `<p class="credit">Kerbourgnec : rivage, maisons et balisage © contributeurs OpenStreetMap et OpenSeaMap, relief et fonds © <a href="https://doi.org/10.17183/L3D_BZH_2018_2021" target="_blank" rel="noreferrer">Shom - IGN, 2024</a>. Météo réelle : <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> (CC BY 4.0). Ne pas utiliser pour naviguer.</p>`;
 
 // « Quatre sorties », « Cinq parcours » : le nombre s'écrit en lettres tant qu'il est petit.
@@ -92,6 +93,7 @@ export class Menu {
     root.addEventListener('click', (e) => { if (e.target.closest('button')) api.click(); });
     window.addEventListener('keydown', (e) => this.onKey(e));
     window.addEventListener('resize', () => {
+      if (this.current === 'sail') this.drawWaters();
       if (this.current === 'courses') this.drawPreviews();
       if (this.current === 'outings') this.drawOutings();
     });
@@ -125,7 +127,7 @@ export class Menu {
         <nav aria-label="Menu principal">
           <div class="home-main">
             <button type="button" class="btn card primary" data-go="sail">${icon('boat')}
-              <span class="card-text"><b>Naviguer</b><span class="card-sub"><span class="full" data-sail></span><span class="brief" data-sail-brief></span></span></span>${icon('caret')}</button>
+              <span class="card-text"><b>Naviguer</b><span class="card-sub" data-sail></span></span>${icon('caret')}</button>
             <button type="button" class="btn card" data-go="outings">${icon('map')}
               <span class="card-text"><b>Balades</b><span class="card-sub">${counted(OUTINGS, 'sortie', 'sorties', true)}</span></span></button>
             <button type="button" class="btn card" data-go="courses">${icon('flag')}
@@ -143,29 +145,62 @@ export class Menu {
   /** Navigation libre : le plan d'eau, le bateau, le vent et le moment, puis le départ. */
   buildSail() {
     const sel = this.store.selection;
+    // La navigation libre elle-même donne le départ et le rayon : la carte et le texte ne peuvent pas la contredire.
+    this.waters = Object.fromEntries(Object.values(WATERS).map((w) => [w.id, new FreeSail(freeWaters(COURSES[w.course]), [])]));
     const n = this.add('sail', `
-      <div class="panel wide">
-        <h2>Naviguer</h2>
-        <p class="lede">Navigation libre : ni bouées, ni chrono, ni pénalités.</p>
-        <div class="fields two">
-          <div class="field"><span class="label">Plan d'eau</span>${segmented('course', Object.fromEntries(Object.values(COURSES).map((c) => [c.id, c.name])), sel.course)}</div>
-          ${BOAT_FIELD}
-          <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
-            <p class="note" data-live role="status"></p></div>
-          <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
-            <p class="note" data-night hidden></p></div>
+      <div class="panel setup">
+        <div class="setup-list">
+          <header class="head">
+            <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+            <h2>Naviguer</h2>
+          </header>
+          <div class="fold-list" role="radiogroup" aria-label="Plan d'eau" data-seg="water">
+            ${Object.values(WATERS).map((w) => `
+              <button type="button" class="fold" role="radio" aria-checked="${w.id === sel.water}" data-v="${w.id}">
+                <span class="fold-plan"><canvas data-water="${w.id}"></canvas></span>
+                <span class="fold-text"><b>${w.name}</b><span class="fold-sum">${w.summary}</span><small class="fold-best">${this.waters[w.id].radius.toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0m autour du départ</small></span>
+              </button>`).join('')}
+          </div>
         </div>
-        <div class="row sticky">
-          <button type="button" class="btn primary" data-a="go">Larguer les amarres</button>
-          <button type="button" class="btn" data-back>Retour</button>
-          <p class="recap" data-recap></p>
+        <div class="setup-set">
+          <div class="fields">
+            ${BOAT_FIELD}
+            <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
+              <p class="note" data-live role="status"></p></div>
+            <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
+              <p class="note" data-night hidden></p></div>
+          </div>
+          <div class="row sticky">
+            <p class="recap" data-recap hidden></p>
+            <button type="button" class="btn primary" data-a="go">Larguer les amarres</button>
+          </div>
+          <p class="note setup-note">Navigation libre : ni bouées, ni chrono, ni pénalités.</p>
+          ${CREDIT}
         </div>
-        ${CREDIT}
       </div>`);
-    this.bindSeg(n, 'course', (v) => { sel.course = v; this.api.preview('course'); this.showLive(); });
+    // Le plan d'eau choisi s'ouvre, l'autre se replie : sa carte se dessine alors, et il reste à l'écran.
+    this.bindSeg(n, 'water', (v) => {
+      sel.water = v;
+      this.api.preview('place');
+      this.showLive();
+      this.drawWaters();
+      n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
+    });
+    this.watchRecap(n);
     this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); this.showLive(); this.showRecap(); });
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start('free'));
+  }
+
+  drawWaters() {
+    this.screens.sail.querySelectorAll('canvas').forEach((c) => drawWaterPreview(c, this.waters[c.dataset.water]));
+  }
+
+  /** Lieu (clé de COURSES) de l'écran ouvert, ou de celui d'où il a été ouvert ; sinon celui de « Naviguer ». */
+  get place() {
+    if (this.stack.includes('courses')) return this.store.selection.course;
+    if (this.stack.includes('outings')) return OUTING_COURSE;
+    return WATERS[this.store.selection.water].course;
   }
 
   /** Épreuve choisie dans « Régater ». Une ancienne sauvegarde peut encore dire « free ». */
@@ -210,7 +245,7 @@ export class Menu {
     // Le parcours choisi s'ouvre, les autres se replient : son plan se dessine alors, et il reste à l'écran.
     this.bindSeg(n, 'course', (v) => {
       sel.course = v;
-      this.api.preview('course');
+      this.api.preview('place');
       this.showLive();
       this.drawPreviews();
       n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
@@ -222,14 +257,11 @@ export class Menu {
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start(this.event));
   }
 
-  /** « Naviguer » annonce le plan d'eau et le vent choisis ; le nom court sert quand la place manque. */
+  /** « Naviguer » annonce le plan d'eau et le vent choisis. */
   showHome() {
-    const { course, wind } = this.store.selection;
-    const name = COURSES[course]?.name ?? '';
+    const { water, wind } = this.store.selection;
     const force = (wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label ?? '').toLowerCase();
-    const say = (place) => [place, force].filter(Boolean).join(', ');
-    this.screens.home.querySelector('[data-sail]').textContent = say(name);
-    this.screens.home.querySelector('[data-sail-brief]').textContent = say(name.replace(/^École de /, ''));
+    this.screens.home.querySelector('[data-sail]').textContent = [WATERS[water].name, force].filter(Boolean).join(', ');
   }
 
   /** Le rappel des choix ne sert que si un réglage est hors de l'écran, derrière le bouton de départ compris. */
@@ -239,13 +271,12 @@ export class Menu {
     new IntersectionObserver(([e]) => { recap.hidden = e.intersectionRatio > 0.98; }, { root: n, rootMargin: '0px 0px -76px 0px', threshold: [0, 0.5, 0.98, 1] }).observe(n.querySelector('.fields'));
   }
 
-  /** Rappel des choix à côté du bouton de départ : sur un téléphone couché, les réglages sont plus bas. */
+  /** Rappel des choix au-dessus du bouton de départ. */
   showRecap() {
     const { wind, time } = this.store.selection;
     const chosen = [wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label, { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }[time]];
-    this.screens.sail.querySelector('[data-recap]').textContent = chosen.filter(Boolean).join(', ');
     this.screens.courses.querySelector('[data-recap]').textContent = [EVENTS[this.event], ...chosen].filter(Boolean).join(', ');
-    this.screens.outings.querySelector('[data-recap]').textContent = [CLASSES[this.boatClass].name, ...chosen].filter(Boolean).join(', ');
+    for (const name of ['sail', 'outings']) this.screens[name].querySelector('[data-recap]').textContent = [CLASSES[this.boatClass].name, ...chosen].filter(Boolean).join(', ');
   }
 
   showNight() {
@@ -267,17 +298,17 @@ export class Menu {
     const note = this.screens[screen]?.querySelector('[data-live]');
     if (!note) return;
     const free = screen === 'sail';
-    const { wind, course } = this.store.selection;
-    const sea = !!COURSES[course].place;
+    const { place } = this;
+    const { wind } = this.store.selection;
+    const sea = !!COURSES[place].place;
     const live = wind === LIVE_WIND;
     const usual = WIND_LEVELS[LIVE_FALLBACK].label;
     note.textContent = 'Lecture de la météo...';
     const w = await this.api.weather();
-    const now = this.store.selection;
-    if (this.current !== screen || now.wind !== wind || now.course !== course) return;
+    if (this.current !== screen || this.store.selection.wind !== wind || this.place !== place) return;
     if (!w) note.textContent = 'Météo injoignable : vent et marée habituels du parcours.';
     else if (live && free && sea) note.textContent = weatherDetail(w);
-    else note.textContent = `${conditionsText(w, sea)}${live ? ` La force réelle ne vaut qu'en navigation libre à Kerbourgnec ou dans la baie : ici, « ${usual} ».` : ''}`;
+    else note.textContent = `${conditionsText(w, sea)}${live ? ` La force réelle ne vaut qu'en navigation libre dans la Baie de Quiberon : ici, « ${usual} ».` : ''}`;
   }
 
   showBests() {
@@ -318,8 +349,7 @@ export class Menu {
         </div>
         <div class="setup-set">
           <div class="fields">
-            <div class="field"><span class="label">Bateau</span>
-              <button type="button" class="line" data-go="customize"><b data-boat></b><span class="full">Changer de bateau</span><span class="brief">Changer</span>${icon('caret')}</button></div>
+            ${BOAT_FIELD}
             <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}</div>
             <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
               <p class="note" data-night hidden></p></div>
@@ -527,12 +557,13 @@ export class Menu {
       n.inert = !on;
       n.setAttribute('aria-hidden', !on);
     }
-    // Le plan d'eau, le vent et le moment se règlent dans plusieurs écrans : ils montrent la même valeur.
-    for (const k of ['course', 'wind', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
+    // Le vent et le moment se règlent dans plusieurs écrans : ils montrent la même valeur.
+    for (const k of ['course', 'water', 'wind', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
     for (const b of this.root.querySelectorAll('[data-boat]')) b.textContent = CLASSES[this.boatClass].name;
     this.showNight();
     this.showRecap();
     this.showHome();
+    if (this.current === 'sail') this.drawWaters();
     if (this.current === 'outings') this.showOutings();
     if (this.current === 'logbook') this.showLogbook();
     if (this.current === 'courses') { this.showBests(); this.drawPreviews(); }

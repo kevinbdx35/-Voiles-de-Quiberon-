@@ -19,14 +19,8 @@ function fitCanvas(canvas) {
   return { g, w, h };
 }
 
-function projector(course, w, h, pad, withShore = false) {
+function projector(course, w, h, pad) {
   const pts = course.buoys.map((b) => [b.x * course.right.x + b.z * course.right.z, b.x * course.up.x + b.z * course.up.z]);
-  if (withShore && course.shore) {
-    // Élargit le cadre jusqu'à la plage la plus proche du parcours.
-    for (const s of [-1, 1]) for (let u = 0; u < 260; u += 10) {
-      if (course.shore.depth(course.up.x * u * s, course.up.z * u * s) < -3) { pts.push([0, u * s]); break; }
-    }
-  }
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const x0 = Math.min(...xs) - 14;
@@ -324,6 +318,35 @@ export function drawCoursePreview(canvas, course) {
   drawLand(g, course, P);
   drawRoute(g, course, P, 0, 0.85);
   drawBuoys(g, course, P, null);
+}
+
+/** Aperçu d'un plan d'eau : nord en haut, départ, balises de danger et limite. `sail` : la navigation libre sur ce lieu. */
+export function drawWaterPreview(canvas, { course, home, radius }) {
+  const { g, w, h } = fitCanvas(canvas);
+  if (!w) return;
+  const { shore } = course;
+  const beacons = (shore?.marks ?? []).filter((m) => m.kind !== 'buoy_special_purpose');
+  // Sur la vraie côte, la limite remplit la hauteur : le cadre s'arrête avant le bord nord et sud du relevé.
+  const k = shore ? h / (radius * 2.03) : Math.min(w, h) / (radius * 2.12);
+  // Carte trop étroite pour toute la limite : elle se cale sur la côte et les balises.
+  const xs = [home, ...beacons].map((p) => p.x);
+  const cx = shore && w < radius * 2 * k ? (Math.min(...xs) - 300 + Math.max(...xs)) / 2 : 0;
+  const P = (x, z) => [w / 2 + (x - cx) * k, h / 2 + z * k];
+  g.fillStyle = `rgb(${TINTS[TINTS.length - 1][1]})`;
+  g.fillRect(0, 0, w, h);
+  drawLand(g, course, P);
+  g.strokeStyle = 'rgba(243,245,241,0.85)';
+  g.lineWidth = 1.5;
+  g.setLineDash([4, 4]);
+  g.beginPath();
+  g.arc(...P(0, 0), radius * k, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = RED;
+  for (const m of beacons) { g.beginPath(); g.arc(...P(m.x, m.z), 3, 0, 7); g.fill(); }
+  const [x, y] = P(home.x, home.z);
+  g.fillStyle = YELLOW;
+  g.fillRect(x - 4, y - 4, 8, 8);
 }
 
 /** Aperçu d'une balade : nord en haut, trajet conseillé et étapes. `route` : [est, sud] depuis l'école. */

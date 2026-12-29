@@ -21,7 +21,7 @@ export const EVENTS = { race: 'Course', trial: 'Contre-la-montre', training: 'En
 /** Épreuve à proposer pour un mode sauvegardé : un ancien profil peut dire « free », ou n'importe quoi. */
 export const eventOf = (mode) => (Object.hasOwn(EVENTS, mode) ? mode : 'race');
 
-/** Vent « Météo réelle » : navigation libre à Kerbourgnec. Partout ailleurs, `LIVE_FALLBACK` s'applique. */
+/** Vent « Météo réelle » : navigation libre dans la Baie de Quiberon. Partout ailleurs, `LIVE_FALLBACK` s'applique. */
 export const LIVE_WIND = 'live';
 export const LIVE_FALLBACK = 'medium';
 
@@ -64,7 +64,6 @@ export const COURSES = {
     summary: 'Devant la plage, un parcours plus long, avec deux remontées au vent.',
     place: 'kerbourgnec',
     center: [262, -30],
-    freeRadius: 1650,
     windFrom: 266,
     puff: 1.45,
     chop: 0.6,
@@ -134,6 +133,24 @@ export const COURSES = {
     finish: { at: [-26, 104], half: 11, up: true },
   },
 };
+
+/** Plans d'eau de la navigation libre. `course` : le lieu et le départ de ce parcours, sans ses bouées. */
+export const WATERS = {
+  bay: {
+    id: 'bay',
+    name: 'Baie de Quiberon',
+    summary: "La vraie côte et ses balises, de Port d'Orange à Pierres Noires, avec la vraie marée.",
+    course: 'kerbourgnec',
+  },
+  open: {
+    id: 'open',
+    name: 'Pleine eau',
+    summary: 'Eau libre devant une côte imaginaire, sans roche ni marée.',
+    course: 'offshore',
+  },
+};
+/** Plan d'eau à proposer pour une valeur sauvegardée : un ancien profil n'en a pas. */
+export const waterOf = (id) => (Object.hasOwn(WATERS, id) ? id : 'bay');
 
 export const HULL_COLORS = [
   { name: 'Jaune bouée', hex: '#f5b81c' },

@@ -1,6 +1,6 @@
 // Anciennes sauvegardes : le menu a changé, les profils existants doivent se relire sans rien perdre.
 import assert from 'node:assert/strict';
-import { EVENTS, eventOf } from '../src/config.js';
+import { COURSES, EVENTS, WATERS, eventOf, waterOf } from '../src/config.js';
 
 let stored = null;
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => stored, setItem: (k, v) => { stored = v; } } });
@@ -39,5 +39,41 @@ for (const mode of ['free', 'slalom', '', 'constructor', '__proto__', 'toString'
 // Les trois épreuves, elles, sont gardées telles quelles.
 for (const mode of Object.keys(EVENTS)) assert.equal(eventOf(mode), mode);
 assert.deepEqual(Object.keys(EVENTS), ['race', 'trial', 'training']);
+
+// Le plan d'eau de « Naviguer » a sa propre valeur : la baie pour un ancien profil ou une valeur inconnue.
+const withWater = (selection) => {
+  stored = JSON.stringify({ ...profile('race'), selection: { ...profile('race').selection, ...selection } });
+  return new Store();
+};
+const unknown = ['offshore', 'kerbourgnec', '', 'constructor', '__proto__', null, 7, [], {}].map((water) => [{ water }, 'bay']);
+for (const [selection, water] of [[{}, 'bay'], ...unknown, ...Object.keys(WATERS).map((id) => [{ water: id }, id])]) {
+  const store = withWater(selection);
+  const label = `plan d'eau sauvegardé : ${JSON.stringify(selection)}`;
+  const before = profile('race');
+  // Vrai à la lecture, et encore après une sauvegarde relue.
+  store.save();
+  for (const s of [store, new Store()]) {
+    assert.equal(s.selection.water, water, label);
+    for (const k of ['course', 'wind', 'mode', 'time']) assert.equal(s.selection[k], before.selection[k], label);
+    for (const k of ['best', 'log', 'settings']) assert.deepEqual(s[k], before[k], label);
+    for (const k of Object.keys(before.boat)) assert.equal(s.boat[k], before.boat[k], label);
+  }
+}
+stored = null;
+assert.equal(new Store().selection.water, 'bay', 'un nouveau joueur part de la baie');
+for (const [id, w] of Object.entries(WATERS)) {
+  assert.equal(waterOf(id), id);
+  assert.ok(COURSES[w.course], `${w.name} s'appuie sur un lieu qui existe`);
+  // Il se garde d'une session à l'autre, sans toucher au parcours, ni l'inverse.
+  const store = withWater({ water: id });
+  assert.equal(store.selection.water, id);
+  assert.equal(store.selection.course, 'sprint');
+  store.selection.course = 'baie';
+  store.save();
+  const again = new Store();
+  assert.deepEqual([again.selection.water, again.selection.course], [id, 'baie']);
+  assert.deepEqual(again.best, profile('race').best);
+  assert.deepEqual(again.log, profile('race').log);
+}
 
 console.log('Les anciennes sauvegardes se relisent : « Régater » propose « Course », rien n\'est perdu.');

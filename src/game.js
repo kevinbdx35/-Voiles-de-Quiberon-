@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describeMark } from './seamarks.js';
 import { FreeSail, freeWaters } from './free.js';
-import { COURSES, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
+import { COURSES, WATERS, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
 import { LiveWeather, conditionsToast, weatherToast } from './weather.js';
 import { lowestSoon, realCourse } from './conditions.js';
 import { daySun, isDark } from './sun.js';
@@ -110,7 +110,7 @@ export class Game {
       restart: () => this.start(this.mode, this.outing?.id),
       quit: () => this.toMenu(),
       click: () => { this.audio.unlock(); this.audio.play('click'); },
-      screen: (name) => { this.screen = name; },
+      screen: (name) => { this.screen = name; this.follow(); },
     });
 
     this.onResize = () => this.world.resize(window.innerWidth, window.innerHeight);
@@ -259,7 +259,19 @@ export class Game {
     this.hud.show(false);
     this.results.hide();
     this.guide.set(null);
-    this.setCourse(this.store.selection.course, this.windLevel);
+    this.menu.stack = ['home'];
+    this.backdrop();
+    this.menu.sync();
+  }
+
+  /** Au menu, le décor suit le lieu de l'écran ouvert. */
+  follow() {
+    if (this.state === 'menu' && this.menu.place !== this.course.def.id) this.backdrop();
+  }
+
+  /** Lieu et bateau montrés derrière le menu. */
+  backdrop() {
+    this.setCourse(this.menu.place, this.windLevel);
     this.clearBoats();
     const c = this.course.start.center;
     const up = this.course.up;
@@ -272,8 +284,6 @@ export class Game {
     this.addBoat(look, true);
     this.rig.snap = true;
     this.orbit = 0;
-    this.menu.stack = ['home'];
-    this.menu.sync();
   }
 
   /** @param outing balade à objectifs (clé d'OUTINGS), en navigation libre ; `settled` : la météo a déjà répondu */
@@ -286,9 +296,10 @@ export class Game {
     this.results.hide();
     this.report.hide();
     this.paused = false;
-    const course = outing ? OUTING_COURSE : this.store.selection.course;
-    const wind = this.windLevel;
     const free = mode === 'free';
+    const water = WATERS[this.store.selection.water];
+    const course = outing ? OUTING_COURSE : free ? water.course : this.store.selection.course;
+    const wind = this.windLevel;
     const { difficulty, autoTrim } = this.store.settings;
     const real = this.weather.data;
     this.readClock();
@@ -348,7 +359,7 @@ export class Game {
     this.controls.enabled = false;
     if (outing) this.hud.toast(`${OUTINGS[outing].title} : ${this.outing.brief}`, 'info', this.introTime - 0.5, 1);
     else {
-      const place = free ? `Navigation libre : ${this.course.def.place ? 'Kerbourgnec' : this.course.def.name}` : this.course.def.name;
+      const place = free ? `Navigation libre : ${water.name}` : this.course.def.name;
       this.hud.toast(real ? `${place}. ${conditionsToast(real, !!this.course.shore)}` : place, 'info', this.introTime - 0.5, 1);
     }
     this.liveOn = real;
@@ -549,19 +560,12 @@ export class Game {
         this.clearBoats();
         this.addBoat(look, true);
       }
-    } else {
-      const { course } = this.store.selection;
-      const wind = this.windLevel;
-      if (what === 'course') {
-        const stack = this.menu.stack.slice();
-        this.toMenu();
-        this.menu.stack = stack;
-        this.menu.sync();
-      } else {
-        this.wind.set(COURSES[course].windFrom, WIND_LEVELS[wind].knots, COURSES[course].puff);
-        this.wind.blockers = [this.player.state];
-        this.waves.configure(this.wind.baseDir, this.wind.strength, COURSES[course].chop);
-      }
+    } else if (what === 'place') this.follow();
+    else {
+      const { def } = this.course;
+      this.wind.set(def.windFrom, WIND_LEVELS[this.windLevel].knots, def.puff);
+      this.wind.blockers = [this.player.state];
+      this.waves.configure(this.wind.baseDir, this.wind.strength, def.chop);
     }
   }
 

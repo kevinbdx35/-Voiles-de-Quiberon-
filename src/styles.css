@@ -110,7 +110,6 @@ h1 br { display: none; }
 .card.primary .icon, .card.primary .card-sub { color: var(--ink); }
 .card.primary .card-sub { font-weight: 600; }
 .card.primary:focus-visible { outline-color: var(--sail); }
-.card .full { display: none; }
 .home-more .btn.small { display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding-inline: 16px; border-color: transparent; background: rgb(13 27 41 / 0.9); }
 .home-more .btn.small .sub { margin-left: 2px; font-weight: 700; color: var(--accent); }
 .home-more .icon svg { width: 20px; height: 20px; }
@@ -120,8 +119,7 @@ h1 br { display: none; }
 }
 .btn.small { min-height: 44px; padding: 8px 14px; font-size: 15px; }
 .btn .sub { margin-left: 8px; font-weight: 500; color: var(--mute); }
-.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.recap { display: none; margin: 0 0 0 auto; align-self: center; font-size: 14px; font-weight: 600; color: var(--mute); text-align: right; }
+.recap { margin: 0; font-size: 13px; font-weight: 600; color: var(--mute); text-align: center; }
 /* Ombre portée : le texte reste lisible sur le sable, l'écume ou le ciel. */
 .version { position: absolute; right: max(16px, var(--safe-r)); bottom: max(12px, var(--safe-b)); margin: 0; font-size: 13px; color: var(--sail); text-shadow: 0 1px 3px rgb(13 27 41 / 0.85); pointer-events: none; }
 .home.open .btn { animation: rise 360ms var(--ease-out) backwards; }
@@ -142,7 +140,6 @@ h3 { font-size: 16px; font-weight: 750; margin-bottom: 10px; }
 .lede { color: var(--mute); max-width: 60ch; margin: -8px 0 20px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .fields { display: grid; gap: 18px; }
-.fields.two { grid-template-columns: 1fr 1fr; margin-top: 22px; }
 .field { display: grid; gap: 8px; min-width: 0; align-content: start; }
 .label { font-size: 14px; font-weight: 600; color: var(--mute); }
 
@@ -180,18 +177,6 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; backgro
 input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: var(--radius); background: var(--sail); }
 input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: var(--radius); background: var(--sail); }
-
-.course-list { display: grid; gap: 8px; }
-.course {
-  display: grid; grid-template-columns: 116px 1fr; gap: 18px; align-items: center; padding: 10px 14px 10px 10px; text-align: left;
-  border: 1px solid var(--ink-line); border-radius: var(--radius); background: transparent; transition: transform 140ms var(--ease-out), background-color 160ms ease;
-}
-.course:active { transform: scale(0.99); }
-.course canvas { width: 116px; height: 92px; border-radius: var(--radius); background: #17456a; }
-.course-text { display: grid; gap: 2px; }
-.course-text b { font-size: 18px; font-weight: 750; }
-.course-text span, .course-text small { color: var(--mute); font-size: 14.5px; }
-.course[aria-checked="true"] { border-color: var(--accent); background: rgb(247 185 15 / 0.1); }
 
 .keys { display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px 36px; }
 .keys dl { display: grid; gap: 10px; }
@@ -351,7 +336,6 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .card-sub { font-size: 13px; }
   .home-more .btn.small { min-height: 44px; }
   h1 { font-size: 28px; }
-  .recap { display: block; }
   .drag-hint { bottom: auto; top: var(--safe-t); max-width: 130px; text-align: right; }
   .board { display: none; }
   .hud-map { width: 116px; height: 122px; }
@@ -385,8 +369,6 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .card.primary .icon:last-child { display: inline-flex; }
   .card.primary .icon:last-child svg { width: 20px; height: 20px; }
   .card.primary b { font-size: 23px; }
-  .card .full { display: inline; }
-  .card .brief { display: none; }
   .home-more { display: grid; grid-template-columns: 1fr 48px; }
   .home-more .btn.small { min-height: 48px; }
   /* Un nom long (« Kayak deux places ») passe sous « Mon bateau » plutôt que d'élargir la rangée. */
@@ -461,16 +443,11 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 @media (max-width: 700px) and (min-height: 561px) {
   :root { --safe-l: max(14px, env(safe-area-inset-left)); --safe-r: max(14px, env(safe-area-inset-right)); --safe-t: max(12px, env(safe-area-inset-top)); --safe-b: max(14px, env(safe-area-inset-bottom)); }
   .screen { padding-left: var(--safe-l); }
-  .recap { display: block; order: -1; flex-basis: 100%; margin: 0; text-align: left; }
-  /* Petits téléphones : les deux boutons de départ tiennent sur une ligne. */
-  @media (max-width: 360px) { .row.sticky { gap: 8px; } .row.sticky .btn { padding-inline: 11px; } }
   h1 { padding-top: 6px; }
   .screen.customize { align-items: flex-end; overflow: hidden; }
   .customize .panel { max-height: 54dvh; overflow-y: auto; margin: 0; padding: 18px; }
   .drag-hint { bottom: auto; top: var(--safe-t); right: 0; left: 0; width: fit-content; margin-inline: auto; }
-  .fields.two, .keys { grid-template-columns: 1fr; }
-  .course { grid-template-columns: 84px 1fr; gap: 12px; }
-  .course canvas { width: 84px; height: 74px; }
+  .keys { grid-template-columns: 1fr; }
   .results th:nth-child(3), .results td:nth-child(3), .results td small { display: none; }
   th { padding: 0 5px 8px; font-size: 13px; }
   td { padding: 9px 5px; font-size: 14.5px; }
@@ -527,12 +504,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 /* Choix du parcours : l'action reste visible quand la liste dépasse l'écran. */
 .row.sticky { position: sticky; bottom: 0; z-index: 1; padding: 12px 0; background: #0d1b29; box-shadow: 0 34px 0 #0d1b29; }
 .credit { position: relative; z-index: 2; }
-@media (min-width: 900px) {
-  .course-list { grid-template-columns: 1fr 1fr; }
-  .course-list .course:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-}
 
-/* Liste repliée : le choix est ouvert avec son plan, les autres tiennent sur une ligne. Sert aux parcours ; prête pour les balades. */
+/* Liste repliée : le choix est ouvert avec son plan, les autres tiennent sur une ligne. Sert aux plans d'eau, aux sorties et aux parcours. */
 .fold-list { display: grid; gap: 6px; }
 .fold {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px; text-align: left;
@@ -581,7 +554,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .line .brief { display: inline; }
 }
 
-/* Écran de départ (« Régater », « Balades ») : la liste, puis les réglages, puis le départ. */
+/* Écran de départ (« Naviguer », « Balades », « Régater ») : la liste, puis les réglages, puis le départ. */
 .setup { width: min(600px, 100%); padding: 26px 32px 22px; background: var(--ink); }
 .setup-list, .setup-set { display: contents; }
 .setup .fields { gap: 12px; margin-top: 16px; }
@@ -593,12 +566,11 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 .setup .seg[data-seg="time"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .setup .row.sticky { display: grid; gap: 6px; margin-top: 14px; padding: 10px 0 8px; background: var(--ink); box-shadow: none; }
 .setup .row.sticky .btn { min-height: 54px; text-align: center; font-size: 18px; font-weight: 800; font-stretch: 112%; }
-.setup .recap { display: block; margin: 0; text-align: center; font-size: 13px; }
 .setup .setup-note { text-align: center; }
 .setup .credit { margin-top: 12px; }
-/* Écran bas et large : les parcours à gauche, les réglages et le départ à droite. */
+/* Écran bas et large : la liste à gauche, les réglages et le départ à droite. */
 @media (max-height: 560px) and (min-width: 600px) {
-  .screen.courses, .screen.outings { align-items: stretch; padding: 0; }
+  .screen.sail, .screen.courses, .screen.outings { align-items: flex-start; padding: 0; }
   .setup {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 26px; width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none;
     padding: max(10px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l);
@@ -619,7 +591,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 }
 /* Écran étroit : une colonne, sur tout l'écran. Serré pour que tout tienne jusqu'au départ sur un téléphone debout. */
 @media (max-width: 599px), (max-width: 700px) and (min-height: 561px) {
-  .screen.courses, .screen.outings { align-items: stretch; padding: 0; }
+  .screen.sail, .screen.courses, .screen.outings { align-items: flex-start; padding: 0; }
   .setup { width: 100%; min-height: 100%; margin: 0; border-radius: 0; box-shadow: none; padding: max(8px, env(safe-area-inset-top)) var(--safe-r) max(8px, env(safe-area-inset-bottom)) var(--safe-l); }
   .head { margin-bottom: 4px; }
   .head h2 { font-size: 26px; }
@@ -654,9 +626,12 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
   .screen.outings .head-link { padding-inline: 8px; font-size: 13.5px; }
 }
 
+/* « Naviguer » n'a que deux lignes : la carte du plan d'eau prend la place gagnée. */
+.sail .fold-plan { width: 210px; min-height: clamp(150px, 24vh, 190px); }
+@media (max-height: 560px), (max-width: 700px) { .sail .fold-plan { width: 130px; min-height: 190px; } }
+
 /* Balades et carnet de bord */
 .hud[data-mode="free"][data-outing] .pips { display: flex; }
-.value { margin: 0; font-weight: 650; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; font-variant-numeric: tabular-nums; }
 .stats dt { font-size: 14px; font-weight: 600; color: var(--mute); }
 .stats dd { font-size: 20px; font-weight: 750; }
