@@ -138,6 +138,9 @@ export const COURSES = {
   },
   // Régate J/80 n° 1 : banane « pavillon Q », deux tours, arrivée au vent. Au nord-est de Port-Haliguen, à 785 m de la passe :
   // quel que soit le vent, les marques gardent plus de 4,5 m d'eau à la plus basse mer et restent à 200 m des balises.
+  // Ordre et côtés repris du schéma « Zone B – Région Bretagne » des instructions de course du Spi Ouest-France 2026 : marques 1 et 2
+  // orange, à contourner bâbord, la 2 à gauche de la 1 face au vent ; porte 3 sous le vent, 3A à gauche et 3B à droite face au vent ;
+  // arrivée au vent, au-dessus de la marque 1. Le schéma n'est pas coté : les distances sont un choix de jeu, pas un relevé.
   banane: {
     id: 'banane',
     name: 'Banane de Port-Haliguen',
@@ -156,10 +159,10 @@ export const COURSES = {
     steps: [
       { kind: 'mark', name: 'Marque 1', at: [0, 200], leave: 'port', color: 'orange' },
       { kind: 'mark', name: 'Marque 2', at: [-50, 190], leave: 'port', color: 'orange' },
-      { kind: 'gate', name: 'Porte 3', at: [0, -150], half: 20, color: 'yellow', down: true, labels: ['3B', '3A'] },
+      { kind: 'gate', name: 'Porte 3', at: [0, -150], half: 20, color: 'orange', down: true, labels: ['3B', '3A'] },
       { kind: 'mark', name: 'Marque 1, tour 2', at: [0, 200], leave: 'port', color: 'orange' },
       { kind: 'mark', name: 'Marque 2, tour 2', at: [-50, 190], leave: 'port', color: 'orange' },
-      { kind: 'gate', name: 'Porte 3, tour 2', at: [0, -150], half: 20, color: 'yellow', down: true, labels: ['3B', '3A'] },
+      { kind: 'gate', name: 'Porte 3, tour 2', at: [0, -150], half: 20, color: 'orange', down: true, labels: ['3B', '3A'] },
     ],
     finish: { at: [35, 225], half: 18, up: true },
   },
