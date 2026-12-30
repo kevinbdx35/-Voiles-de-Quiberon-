@@ -10,6 +10,7 @@ Dernière mise à jour : 30 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.18.0 | 30 décembre 2026 | Vedette de sauvetage SNS 142 au ponton de la Baie, 90 bateaux amarrés sur les pontons B et C du Porigo. Le reste de la côte et du décor est reporté (voir « 1.18.0 ») |
 | 1.16.0 | 30 décembre 2026 | Perte de mémoire au changement de plan d'eau corrigée ; écrans « Réglages », « Mon bateau », « Commandes », « À propos », « Carnet de bord » et résultats au nouveau style |
 | 1.15.0 | 30 décembre 2026 | Régate J/80 « Banane de Port-Haliguen » (pavillon Q), Fusion ouvert aux régates de l'Optimist avec ses propres records |
 | 1.14.0 | 30 décembre 2026 | 618 bateaux amarrés sur les neuf pontons de Castéro, cinq allées fermées par une ligne de flotteurs, mémoire de la flotte libérée |
@@ -50,13 +51,16 @@ Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
 
 Source des nouveaux sons : BigSoundBank (CC0), comme pour ceux déjà en place ; provenance notée dans `public/sounds/README.md` et `public/licences.txt`.
 
-État : non commencé.
+État : en cours (accord du 30 décembre 2026). Branche `sons`, dossier `OCEAN-RACE-3D-sons`.
+
+- En cours, en local : ambiance de Port-Haliguen. Vent dans les mâts des bateaux amarrés (extrait de « Masts whistling #1 »), dosé selon la distance aux pontons garnis et la force du vent ; vrais goélands dans le port (trois phrases de « Gulls on the harbor »), le cri synthétisé restant ailleurs. Chargement et dosage contrôlés dans le navigateur ; pas encore écouté par l'utilisateur.
+- À faire : clapotis contre les coques, tintement des drisses (aucun enregistrement trouvé pour l'instant), avis sur le bruit de pluie.
 
 ## 1.18.0 : côte et environnement
 
 Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et côtière ; quais, pontons, bâtiments et mobilier des ports ; couleurs, matériaux, lumière, atmosphère. Sources fiables, aucune estimation présentée comme une mesure, données géographiques validées inchangées sans accord.
 
-État : en cours, avant la 1.17.0 (ordre décidé le 30 décembre 2026). Branche `vedette-snsm`.
+État : publiée le 30 décembre 2026 avec la vedette et le Porigo, contrôlée en ligne. Non commencé et reporté à une version à part, après les sons : rochers, plages, criques, talus, végétation, bâtiments et mobilier des ports, couleurs et lumière.
 
 - Terminé, sur la branche : vedette de sauvetage SNS 142 à couple du ponton de la Baie, côté darse. Longueur 14 m et largeur 5 m d'un site de suivi AIS, non officielles ; hauteurs, tirant d'eau et place le long du ponton : choix de jeu.
 - Terminé, sur la branche : marquage « SNS 142 » et « SNSM » ; contacts par cinq disques alignés, comme les bateaux du mouillage (plus étroits que la coque : on peut l'effleurer de près d'un mètre).
@@ -126,7 +130,7 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 ## Problèmes connus
 
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
-- **Durée des tests** : avec le test des pontons étendu, `npm test` dure environ moitié plus longtemps qu'avant. À mesurer sur une machine au repos et sur le déploiement.
+- **Durée des tests** : `npm test` a duré 8 min 30 s sur le déploiement de la 1.18.0 (limite : 15 minutes ; objectif de la 2.0.0 : moins de 10). Le test des bateaux amarrés en prend environ 3.
 
 ## Idées hors feuille de route (ne pas lancer sans demande)
 
