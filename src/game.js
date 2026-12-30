@@ -619,7 +619,7 @@ export class Game {
     switch (type) {
       case 'rounded':
         if (!mine) break;
-        this.audio.play('rounded'); // la cloche, plus discrète qu'en balade
+        this.audio.play('mark');
         this.tutorial?.flag('mark');
         this.hud.toast(`${e.step.name} validée. Cap sur : ${e.next.name}`, 'good', 3, 2);
         this.showGuide();

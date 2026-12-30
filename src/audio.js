@@ -19,7 +19,7 @@ const NOISE = 7; // durée de la boucle de bruit (s)
 /** Enregistrements de `public/sounds` : toile, nylon, cordage et winch ; goélands du port ; fonds d'ambiance joués en boucle. */
 const GULLS = ['gulls-1', 'gulls-2', 'gulls-3'];
 const BEDS = ['masts', 'harbour', 'rain', 'surf', 'sea']; // vent dans les mâts, fond du port, pluie sur l'eau, petites vagues sur la plage, mer
-const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'paddle', 'mooring', 'splash', 'ratchet', 'horn', 'bell', 'bow', ...GULLS, ...BEDS];
+const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'paddle', 'mooring', 'splash', 'ratchet', 'horn', 'bow', ...GULLS, ...BEDS];
 /** Paquets d'eau isolés dans `bow` : début et durée (s). */
 const WASHES = [[0.15, 1.4], [2.25, 1.6], [4.65, 1.6], [7, 1.6]];
 /** Coups de cliquet isolés dans `ratchet` : début et durée (s). */
@@ -598,13 +598,7 @@ export class AudioEngine {
       case 'start': this.horn(1.4); break;
       case 'penalty': this.bell(415, 0, 0.35, 0.26); this.bell(311, 0.17, 0.55, 0.26); break;
       case 'missed': this.bell(392, 0, 0.35, 0.22); this.bell(330, 0.17, 0.55, 0.22); break;
-      case 'mark': // étape de balade ou de leçon
-      case 'rounded': { // bouée passée en régate : la même cloche, moins forte
-        const soft = name === 'rounded' ? 0.6 : 1;
-        if (this.takes.bell) this.take('bell', { level: 0.5 * soft }); // vraie cloche
-        else { this.bell(784, 0, 0.45, 0.2 * soft); this.bell(1175, 0.1, 0.7, 0.18 * soft); }
-        break;
-      }
+      case 'mark': this.bell(784, 0, 0.45, 0.2); this.bell(1175, 0.1, 0.7, 0.18); break;
       case 'finish':
         this.horn(1);
         [523, 659, 784, 1047].forEach((f, i) => this.bell(f, 0.9 + i * 0.12, 0.9, 0.2));

@@ -57,8 +57,8 @@ Source des nouveaux sons : BigSoundBank (CC0), comme pour ceux déjà en place ;
   - Port-Haliguen : vent dans les mâts (selon la distance aux pontons garnis et le vent), fond sonore du port, goélands, amarres qui grincent.
   - Pluie sur l'eau ; petites vagues près de la plage (non contrôlées près de la plage dans le navigateur) ; coups de pale du paddle et du kayak ; éclaboussure du dessalage.
   - Sons générés remplacés avec des enregistrements déjà présents : goélands partout sur la côte, voile qui fasseye (toile du spi), sifflement du gréement du bateau (vent dans les mâts), cliquet de l'écoute au virement et à l'empannage.
-  - Corne à gaz au départ et à l'arrivée, cloche à chaque étape de balade et de leçon, et au passage de bouée en régate, là à 60 % du niveau (demande de l'utilisateur, le 31 décembre 2026), fond de mer (vagues enregistrées au bord : à juger au large), paquets d'eau à l'étrave dans le clapot.
-  - Restent générés : vent, eau le long de la coque, écume, clapotis, bulles, chocs, échouage, grincements, redressement, bips, cloches de pénalité et de marque manquée, carillon d'arrivée, clic et lampe.
+  - Corne à gaz au départ et à l'arrivée, fond de mer (vagues enregistrées au bord : à juger au large), paquets d'eau à l'étrave dans le clapot.
+  - Restent générés : vent, eau le long de la coque, écume, clapotis, bulles, chocs, échouage, grincements, redressement, bips, carillon de marque (la vraie cloche essayée a été retirée à la demande de l'utilisateur, le 31 décembre 2026), cloches de pénalité et de marque manquée, carillon d'arrivée, clic et lampe.
 - Poids : `public/sounds` passe de 1,7 à 6,4 Mo. Les sons se chargent après le premier geste, sans retarder l'affichage ; extraits découpés sans réencodage, faute d'outil pour les compresser davantage.
 - À faire : écoute et réglage des niveaux avec l'utilisateur ; clapotis contre les coques et tintement des drisses (aucun enregistrement trouvé).
 
