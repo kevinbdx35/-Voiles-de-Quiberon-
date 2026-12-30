@@ -32,7 +32,8 @@ import { Menu } from './ui/menu.js';
 import { Results } from './ui/results.js';
 import { Report } from './ui/report.js';
 import { Outing, OUTINGS, OUTING_COURSE } from './outings.js';
-import { DEG, clamp, damp, headingOf, lerp, makeRng, wrap } from './util.js';
+import { mastsFrom } from './places/berths.js';
+import { DEG, clamp, damp, headingOf, lerp, makeRng, smoothstep, wrap } from './util.js';
 
 const INTRO_TIME = 7.5;
 const BEACH_INTRO_TIME = 12.5; // l'école, le promeneur, puis le bateau
@@ -731,7 +732,16 @@ export class Game {
     // Ressac : d'autant plus fort que l'eau est peu profonde du côté de la plage.
     const near = shore ? clamp(1.15 - Math.max(0, shore.depth(me.x - 60, me.z)) / 3.2, 0, 1) : 0;
     const look = this.world.camera.matrixWorld.elements;
-    this.audio.update(listener, this.wind, dt, this.paused, { yaw: headingOf(-look[8], -look[10]), shore: near, night: this.isNight, coast: !!shore, rain: this.showers.level });
+    const yaw = headingOf(-look[8], -look[10]);
+    // Ambiance du port : pleine parmi les pontons garnis, éteinte à 450 m, et du côté où ils se trouvent.
+    let harbour = null;
+    if (this.course.def.place) {
+      const [cx, cz] = this.course.def.center;
+      const masts = mastsFrom(me.x + cx, me.z + cz);
+      const level = 1 - smoothstep(70, 450, masts.distance);
+      if (level > 0) harbour = { near: level, pan: Math.sin(headingOf(masts.dx, masts.dz) - yaw) * smoothstep(15, 90, masts.distance) };
+    }
+    this.audio.update(listener, this.wind, dt, this.paused, { yaw, shore: near, night: this.isNight, coast: !!shore, rain: this.showers.level, harbour });
     this.world.adapt(dt);
     this.world.render(this.focus, this.wind, step);
   }

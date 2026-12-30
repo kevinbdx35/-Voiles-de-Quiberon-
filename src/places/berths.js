@@ -353,6 +353,22 @@ function layout(floor) {
  */
 export const lift = (boat, level) => Math.max(0, boat.floor + boat.draft - level);
 
+/** Points le long des pontons garnis, repère de l'école : les mâts du port. */
+const MASTS = [...BERTHED, ...PORIGO].flatMap((id) => {
+  const { path } = PONTOONS.find((p) => p.id === id);
+  return path.flatMap(([x, z], i) => (i ? [[(x + path[i - 1][0]) / 2, (z + path[i - 1][1]) / 2], [x, z]] : [[x, z]]));
+});
+
+/** Ponton garni le plus proche d'un point : distance (m) et écart vers lui. Sert à doser et à placer l'ambiance du port. */
+export function mastsFrom(x, z) {
+  let best = { distance: Infinity, dx: 0, dz: 0 };
+  for (const [px, pz] of MASTS) {
+    const distance = Math.hypot(px - x, pz - z);
+    if (distance < best.distance) best = { distance, dx: px - x, dz: pz - z };
+  }
+  return best;
+}
+
 let shared = null;
 
 /** Hauteur d'un flotteur au-dessus de l'eau du jeu (m) : il flotte, ou repose sur le fond. */

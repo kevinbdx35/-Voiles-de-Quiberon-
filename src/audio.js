@@ -1,4 +1,4 @@
-// Ambiance et effets synthétisés avec la Web Audio API, sauf la manœuvre de spi : de vrais enregistrements.
+// Ambiance et effets synthétisés avec la Web Audio API, sauf la manœuvre de spi et l'ambiance du port : de vrais enregistrements.
 import { clamp, smoothstep } from './util.js';
 
 /**
@@ -16,8 +16,9 @@ const VOICES = {
 };
 const NOISE = 7; // durée de la boucle de bruit (s)
 
-/** Enregistrements de `public/sounds` : toile, nylon, cordage et winch. */
-const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch'];
+/** Enregistrements de `public/sounds` : toile, nylon, cordage et winch ; mâts et goélands du port. */
+const GULLS = ['gulls-1', 'gulls-2', 'gulls-3'];
+const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'masts', ...GULLS];
 /** Froissements isolés dans `nylon` : début et durée (s). */
 const RUBS = [[0.33, 0.54], [1.37, 0.52], [2.55, 0.55], [4.5, 0.42], [5.04, 0.4], [6.34, 0.42], [7.84, 0.5]];
 
@@ -123,6 +124,7 @@ export class AudioEngine {
       if (!res.ok) throw new Error(res.status);
       this.takes[name] = await this.ctx.decodeAudioData(await res.arrayBuffer());
       if (name === 'flag-wind') this.flogging(this.takes[name]);
+      if (name === 'masts') this.whistling(this.takes[name]);
     } catch (err) {
       console.warn(`Son ${name} indisponible`, err);
     }
@@ -153,6 +155,52 @@ export class AudioEngine {
     this.flog = { src, g };
   }
 
+  /** Vent dans les mâts du port, en boucle sans raccord audible ; muet loin des pontons. */
+  whistling(take) {
+    const c = this.ctx;
+    const rate = take.sampleRate;
+    const skip = Math.floor(rate * 0.15); // le début d'un extrait découpé peut grésiller
+    const fade = Math.floor(rate * 1.5);
+    const from = take.getChannelData(0);
+    const len = from.length - skip * 2 - fade;
+    const buffer = c.createBuffer(1, len, rate);
+    const d = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = from[skip + i];
+    for (let i = 0; i < fade; i++) d[i] = d[i] * Math.sin((i / fade) * 1.5708) + from[skip + len + i] * Math.cos((i / fade) * 1.5708);
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const pan = c.createStereoPanner();
+    const g = c.createGain();
+    g.gain.value = 0;
+    src.connect(pan).connect(g).connect(this.ambient);
+    src.start(0, between(0, len / rate));
+    this.masts = { g, pan };
+  }
+
+  /** Goélands du port : une phrase enregistrée, tirée au sort, qui entre et sort en douceur. */
+  harbourGulls(level, pan) {
+    const buffer = this.takes[GULLS[(Math.random() * GULLS.length) | 0]];
+    if (!buffer) return false;
+    const c = this.ctx;
+    const t = c.currentTime;
+    const from = 0.15;
+    const len = buffer.duration - from - 0.1;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.6);
+    g.gain.setValueAtTime(level, t + len - 0.8);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    src.connect(p).connect(g).connect(this.ambient);
+    src.start(t, from);
+    src.stop(t + len + 0.02);
+    return true;
+  }
+
   setVolume(name, v) {
     this.volumes[name] = v;
     const node = { master: this.master, ambient: this.ambient, effects: this.effects }[name];
@@ -161,7 +209,8 @@ export class AudioEngine {
 
   /**
    * @param s état du bateau écouté (ou null), @param muted baisse l'ambiance en pause
-   * @param scene {yaw: cap du regard, shore: proximité de la plage 0..1, night, coast: vrai devant une côte}
+   * @param scene {yaw: cap du regard, shore: proximité de la plage 0..1, night, coast: vrai devant une côte,
+   *   harbour: null ou {near: proximité des pontons garnis 0..1, pan: côté où ils sont -1..1}}
    */
   update(s, wind, dt, muted, scene = {}) {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -176,7 +225,7 @@ export class AudioEngine {
     return true;
   }
 
-  tick(s, wind, dt, muted, { yaw = 0, shore = 0, night = false, coast = false, rain = 0 } = {}) {
+  tick(s, wind, dt, muted, { yaw = 0, shore = 0, night = false, coast = false, rain = 0, harbour = null } = {}) {
     const t = this.ctx.currentTime;
     const set = (p, v, slow = 0.2) => p.setTargetAtTime(v, t, slow);
     const k = muted ? 0.12 : 1;
@@ -213,6 +262,11 @@ export class AudioEngine {
     set(this.rain.g.gain, rain * 0.2 * k, 0.6);
     set(this.rain.f.frequency, 1900 + 1500 * rain, 0.6);
     set(this.wash.g.gain, run ** 2 * 0.13 * voice.water * k, 0.25);
+    // Le port : le vent siffle dans les mâts des bateaux amarrés, d'autant plus qu'il est fort et qu'on est près des pontons.
+    if (this.masts) {
+      set(this.masts.g.gain, (harbour?.near ?? 0) * (0.06 + 0.5 * smoothstep(2.5, 9, wind.speed)) * breath * k, 0.8);
+      set(this.masts.pan.pan, (harbour?.pan ?? 0) * 0.7, 0.6);
+    }
     if (muted) return;
 
     if (this.due('lap', dt, () => between(0.5, 2.2))) {
@@ -241,7 +295,12 @@ export class AudioEngine {
     this.sheet = s.sheet;
     if (this.due('sheet', dt, () => between(0.05, 0.08)) && pulled > 0.25) this.puff(between(2300, 3100), 0.022, 0.1 * clamp(pulled, 0.3, 1), { q: 6, to: this.ambient, pan: 0.15 });
     if (this.due('creak', dt, () => between(5, 14)) && w > 0.25 && !s.capsized) this.creak(voice.cloth, 0.05 + w * 0.05);
-    if (coast && !night && this.due('gull', dt, () => between(12, 34))) this.gull();
+    if (coast && !night && this.due('gull', dt, () => between(12, 34))) {
+      // Dans le port, de vrais goélands ; ailleurs, ou tant que l'enregistrement manque, le cri lointain synthétisé.
+      const real = (harbour?.near ?? 0) > 0.2 && this.harbourGulls(harbour.near * between(0.35, 0.7), clamp(harbour.pan + between(-0.5, 0.5), -1, 1));
+      if (real) this.timers.gull += 8; // la phrase dure : la suivante attend
+      else this.gull();
+    }
   }
 
   /** Coup de pagaie : la pale entre dans l'eau, puis en ressort en égouttant. */
