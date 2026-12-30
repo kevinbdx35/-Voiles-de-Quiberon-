@@ -57,7 +57,7 @@ Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et c
 État : en cours, avant la 1.17.0 (ordre décidé le 30 décembre 2026). Branche `vedette-snsm`.
 
 - Terminé, sur la branche : vedette de sauvetage SNS 142 à couple du ponton de la Baie, côté darse. Longueur 14 m et largeur 5 m d'un site de suivi AIS, non officielles ; hauteurs, tirant d'eau et place le long du ponton : choix de jeu.
-- À faire sur la vedette : marquage de coque, contacts.
+- Terminé, sur la branche : marquage « SNS 142 » et « SNSM » ; contacts par cinq disques alignés, comme les bateaux du mouillage (plus étroits que la coque : on peut l'effleurer de près d'un mètre).
 
 ### Étude : ouvrir la porte du Mané selon la marée réelle
 

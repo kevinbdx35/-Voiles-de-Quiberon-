@@ -163,6 +163,7 @@ export class World {
       this.folk = place.folk;
       this.moorings = place.moorings;
       this.fleet = place.fleet;
+      this.berthedVessels = place.vessels; // bateaux à poste hors de la flotte, heurtés comme ceux du mouillage
     } else {
       const coast = createCoast(def, this.sky, seed);
       this.land.add(...coast);
@@ -177,6 +178,7 @@ export class World {
       this.folk = null;
       this.moorings = null;
       this.fleet = null;
+      this.berthedVessels = null;
     }
   }
 
@@ -221,7 +223,7 @@ export class World {
 
   /** Position et longueur des bateaux du décor, pour les contacts en navigation libre. */
   vessels() {
-    return [...this.spectators.map((m) => ({ x: m.position.x, z: m.position.z, heading: -m.rotation.y, length: m.userData.length })), ...(this.moorings?.boats ?? [])];
+    return [...this.spectators.map((m) => ({ x: m.position.x, z: m.position.z, heading: -m.rotation.y, length: m.userData.length })), ...(this.moorings?.boats ?? []), ...(this.berthedVessels ?? [])];
   }
 
   resize(w, h) {

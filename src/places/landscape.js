@@ -605,5 +605,5 @@ export function createKerbourgnec(def, sky, quality) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes, ...fleet.meshes, fleet.floats, rescue], detail: [...detail, ...moorings.meshes, ...fleet.meshes, fleet.floats, rescue], fleet, marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center), basin: basinWater(def.center) };
+  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes, ...fleet.meshes, fleet.floats, rescue], detail: [...detail, ...moorings.meshes, ...fleet.meshes, fleet.floats, rescue], fleet, marks, moorings, perches, folk, setTide, vessels: [{ x: rescue.position.x, z: rescue.position.z, heading: -rescue.rotation.y, length: sns.length }], follow, shore: depthMap(def.center), basin: basinWater(def.center) };
 }
