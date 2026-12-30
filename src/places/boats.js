@@ -495,24 +495,39 @@ export function lifeboat() {
   const b = new Builder();
   const [L, B] = [14, 5];
   const [ORANGE, PALE, HULL] = ['#ff5216', '#eef0ec', '#23292e'];
-  // Coque relue sur les photos : fond en V, puis deux pans séparés par une arête vive sur toute la longueur. Le pan du bas s'évase
-  // en coin vers l'avant, celui du haut est presque vertical ; étrave élancée, livet droit qui monte vers l'avant.
+  // Coque relue sur les photos agrandies. Quatre lignes de l'avant à l'arrière : quille, bouchain, arête, livet.
+  // - profil d'étrave en « < » : la pointe du pont en avant, la coque rentre jusqu'à l'arête, puis ressort en coin au bouchain,
+  //   juste au-dessus de l'eau ; dessous, le fond noir en V plonge vers la quille ;
+  // - à l'avant, le pan du bas est une tablette qui regarde vers le haut (bouchain plus large que l'arête), celui du haut s'évase
+  //   jusqu'au pont ; vers l'arrière les deux pans deviennent presque verticaux ;
+  // - livet droit, haut à l'avant. Proportions à l'œil, aucune cote relevée.
   const KEEL = -0.85;
-  const sheer = (t) => 1.3 + 1.15 * (1 - t) ** 1.4;
+  const fore = (t, n) => Math.max(0, 1 - t / n);
+  const sheer = (t) => 1.25 + 1.2 * (1 - t) ** 1.3;
   const top = (z) => sheer((z + L / 2) / L);
-  const low = (t) => KEEL + (sheer(0) - KEEL) * 0.42 * Math.max(0, 1 - t / 0.3) ** 2;
-  const half = (t) => (B / 2) * Math.max(0.015, Math.sin(Math.min(1, t * 2.1) * Math.PI * 0.5) ** 0.6) * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
-  const chine = (t) => Math.max(low(t) + 0.22 * (sheer(t) - low(t)), 0.1 + 0.85 * Math.max(0, 1 - t / 0.5) ** 1.8); // bouchain : fond noir dessous
-  const edge = (t) => lerp(chine(t), sheer(t), 0.52); // arête entre les deux pans du bordé
-  const wide = (t) => half(t) * lerp(0.28, 0.78, Math.min(1, t * 2.2));
-  const full = (t) => half(t) * lerp(0.9, 0.985, Math.min(1, t * 2));
+  const chine = (t) => 0.08 + 0.34 * fore(t, 0.45) ** 1.5;
+  const edge = (t) => lerp(chine(t), sheer(t), 0.46);
+  const low = (t) => KEEL + (chine(0) - KEEL) * fore(t, 0.2) ** 2;
+  const half = (t) => (B / 2) * Math.max(0.012, Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) ** 0.62) * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
+  const near = (t) => Math.min(1, t * 2.6);
+  const lines = (t) => {
+    const z = -L / 2 + t * L;
+    const tip = fore(t, 0.3) ** 2; // les décrochements d'étrave s'effacent sur le premier tiers
+    return [
+      [0, low(t), z + 0.25 * fore(t, 0.2) ** 2],
+      [half(t) * lerp(1.02, 0.9, near(t)), chine(t), z + 0.05 * tip],
+      [half(t) * lerp(0.5, 0.975, near(t)), edge(t), z + 0.95 * tip],
+      [half(t), sheer(t), z],
+    ];
+  };
   const F = {
     L, top: sheer, low, half,
     at(t, y) {
-      const [lo, c, e, hi] = [low(t), chine(t), edge(t), sheer(t)];
-      const h = clamp(y, lo, hi);
-      const x = h <= c ? wide(t) * ((h - lo) / (c - lo)) : h <= e ? lerp(wide(t), full(t), (h - c) / (e - c)) : lerp(full(t), half(t), (h - e) / (hi - e));
-      return [x, h, -L / 2 + t * L + 2.6 * (1 - t) ** 3 * (1 - (h - lo) / (hi - lo))];
+      const P = lines(t);
+      const h = clamp(y, P[0][1], P[3][1]);
+      const i = h <= P[1][1] ? 0 : h <= P[2][1] ? 1 : 2;
+      const k = (h - P[i][1]) / Math.max(1e-6, P[i + 1][1] - P[i][1]);
+      return [lerp(P[i][0], P[i + 1][0], k), h, lerp(P[i][2], P[i + 1][2], k)];
     },
   };
   const fine = { n: 22, m: 5 };
@@ -527,8 +542,8 @@ export function lifeboat() {
   deck(b, F, 0.004, 1, '#c9cdc8', 0.06, 12);
   // Rouf avant, timonerie orange à pare-brise incliné, puis arrière de timonerie clair.
   house(b, { z0: -5.0, z1: -2.5, w0: 0.7, w1: 1.8, y: (j) => top(j ? -2.5 : -5.0) - 0.05, h: 2.42, front: 1.3, lean: 0.22, color: ORANGE, screen: 0, over: 0.02 });
-  house(b, { z0: -3.1, z1: 0.9, w0: 1.85, w1: 1.85, y: (j) => top(j ? 0.9 : -3.1) - 0.05, h: 3.42, front: 1.5, back: 0, lean: 0.3, color: ORANGE, side: [[0.3, 0.5], [0.54, 0.74], [0.78, 0.97]], screen: 3, over: 0.06, v: [0.5, 0.9] });
-  house(b, { z0: 0.9, z1: 3.1, w0: 1.85, w1: 1.75, y: (j) => top(j ? 3.1 : 0.9) - 0.05, h: 3.38, front: 0, back: 0.2, lean: 0.3, color: PALE, side: [[0.08, 0.46], [0.54, 0.9]], screen: 0, rear: true, over: 0.04, v: [0.5, 0.9] });
+  house(b, { z0: -3.1, z1: 0.9, w0: 1.85, w1: 1.85, y: (j) => top(j ? 0.9 : -3.1) - 0.05, h: 3.6, front: 1.5, back: 0, lean: 0.3, color: ORANGE, side: [[0.3, 0.5], [0.54, 0.74], [0.78, 0.97]], screen: 3, over: 0.06, v: [0.5, 0.9] });
+  house(b, { z0: 0.9, z1: 3.1, w0: 1.85, w1: 1.75, y: (j) => top(j ? 3.1 : 0.9) - 0.05, h: 3.56, front: 0, back: 0.2, lean: 0.3, color: PALE, side: [[0.08, 0.46], [0.54, 0.9]], screen: 0, rear: true, over: 0.04, v: [0.5, 0.9] });
   // Mât tripode blanc sur l'arrière de la timonerie : plate-forme, radar, feux et antennes.
   for (const s of [-1, 1]) {
     b.rod([s * 1.05, 3.4, 2.75], [s * 0.38, 5.2, 2.1], 0.07, PALE, 0.05, 6);
@@ -568,8 +583,8 @@ export function lifeboat() {
     }
   };
   for (const side of [-1, 1]) {
-    band(side, 0.13, 0.32, 0.3, 0.48, 0.5);
-    band(side, 0.5, 0.63, 0.34, 0.58, 0);
+    band(side, 0.2, 0.37, 0.24, 0.44, 0.5);
+    band(side, 0.52, 0.645, 0.22, 0.46, 0);
   }
   const marks = new THREE.BufferGeometry();
   marks.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
