@@ -23,11 +23,12 @@ Les versions antérieures sont dans l'historique Git (`chore(release)`).
 
 ## 1.14.0 : bateaux amarrés à Castéro (en cours)
 
-Branche `bateaux-castero`.
+Branche `bateaux-castero-suite`.
 
-- Terminé, sur la branche : pontons H et I, essai sur téléphone validé.
-- En cours, en local : les neuf pontons garnis ; allées D-E, E-F, F-G, J-K et K-L fermées par une ligne de flotteurs ; passage derrière la racine de H et I fermé ; G-H, H-I et I-J ouvertes avec un chenal de 20 m ; mémoire de la flotte libérée au changement de plan d'eau.
-- Reste : passage complet des tests des pontons et des allées, mesures finales (triangles, chargement), `npm test`, build, essai sur téléphone.
+- Terminé, sur la branche : 618 bateaux sur les neuf pontons (H 83, I 65, D 35, E 99, F 89, G 97, J 56, K 50, L 44), H et I inchangés ; allées D-E, E-F, F-G, J-K et K-L fermées par une ligne de flotteurs ; passage derrière la racine de H et I fermé ; G-H, H-I et I-J ouvertes avec un chenal de 20 m ; mémoire de la flotte libérée au changement de plan d'eau.
+- Places laissées vides par choix de jeu : les 20 premiers mètres de K côté quai, le début de L dans l'angle avec K, la dernière place du grand tronçon de L.
+- Contrôles passés : test des pontons (tirage par défaut, puis matrice complète), test des allées, `npm test`, build ; 1 110 000 triangles au plus dans le port.
+- Reste : essai sur un vrai téléphone, puis accord de publication.
 
 ## 1.15.0 : régates J/80 et Fusion
 
@@ -41,7 +42,7 @@ Dans l'ordre :
 
 Non commencé : changement de parcours en course.
 
-État : un travail local existe ; à reprendre après la 1.14.0.
+État : un premier travail est commité sur la branche `bateaux-castero` (`9b3685e`), pas encore relu. À reprendre après la 1.14.0.
 
 ## 1.16.0 : micro-ajustements
 
@@ -102,7 +103,7 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 
 - **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, déjà dans la 1.13.0. Correction prévue en 1.16.0.
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
-- **Durée des tests** : le test des pontons étendu dure plusieurs minutes ; à mesurer au calme avant de juger la durée de `npm test`.
+- **Durée des tests** : avec le test des pontons étendu, `npm test` dure environ moitié plus longtemps qu'avant. À mesurer sur une machine au repos et sur le déploiement.
 
 ## Idées hors feuille de route (ne pas lancer sans demande)
 
