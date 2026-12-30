@@ -105,6 +105,16 @@ export class Fleet {
     this.place(level);
   }
 
+  /**
+   * Au changement de plan d'eau : tout ce que la flotte a envoyé à la carte graphique. Les deux modèles de chaque type,
+   * dont un seul est affiché à la fois, et les données des instances (places et teintes), que la scène ne connaît pas.
+   */
+  dispose() {
+    for (const g of [...this.shapes.lite, ...this.shapes.full, this.floats.geometry]) g.dispose();
+    for (const m of [...this.meshes, this.floats]) m.dispose();
+    this.material.dispose();
+  }
+
   /** Loin du port, rien n'est dessiné ; à l'approche, le modèle allégé ; au pied des pontons, le modèle complet. */
   update(camera) {
     const { x, z } = camera.position;

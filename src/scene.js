@@ -134,6 +134,7 @@ export class World {
     const key = def.place ? `${def.place}/${def.center}` : `${def.id}/${def.windFrom}`;
     this.spectators?.forEach((m) => { this.land.remove(m); m.traverse(scrap); });
     if (key !== this.landKey) {
+      this.fleet?.dispose(); // ses modèles non affichés et ses instances échappent au parcours qui suit
       this.land.traverse(scrap);
       this.land.clear();
       this.buildGround(def, seed);
