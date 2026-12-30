@@ -10,6 +10,7 @@ Dernière mise à jour : 30 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.14.0 | 30 décembre 2026 | 618 bateaux amarrés sur les neuf pontons de Castéro, cinq allées fermées par une ligne de flotteurs, mémoire de la flotte libérée |
 | 1.13.0 | 29 décembre 2026 | Mur et porte du Mané infranchissables (règle du jeu), eau retenue dans le bassin du Mané et le vieux port, vieux phare, pontons des bassins fermés |
 | 1.12.0 | 29 décembre 2026 | Balade « De port en port », feux de la passe, « À propos » |
 
@@ -21,14 +22,9 @@ Les versions antérieures sont dans l'historique Git (`chore(release)`).
 - Ni l'école ni le téléphone ne ralentissent.
 - Avant une demande de publication : `npm test` complet, build, essai sur un vrai téléphone.
 
-## 1.14.0 : bateaux amarrés à Castéro (en cours)
+## 1.14.0 : bateaux amarrés à Castéro (publiée)
 
-Branche `bateaux-castero-suite`.
-
-- Terminé, sur la branche : 618 bateaux sur les neuf pontons (H 83, I 65, D 35, E 99, F 89, G 97, J 56, K 50, L 44), H et I inchangés ; allées D-E, E-F, F-G, J-K et K-L fermées par une ligne de flotteurs ; passage derrière la racine de H et I fermé ; G-H, H-I et I-J ouvertes avec un chenal de 20 m ; mémoire de la flotte libérée au changement de plan d'eau.
-- Places laissées vides par choix de jeu : les 20 premiers mètres de K côté quai, le début de L dans l'angle avec K, la dernière place du grand tronçon de L.
-- Contrôles passés : test des pontons (tirage par défaut, puis matrice complète), test des allées, `npm test`, build ; 1 110 000 triangles au plus dans le port.
-- Reste : essai sur un vrai téléphone, puis accord de publication.
+Publiée le 30 décembre 2026, contrôlée en ligne. Détail dans les versions publiées ci-dessus.
 
 ## 1.15.0 : régates J/80 et Fusion (en cours)
 
