@@ -495,15 +495,36 @@ export function lifeboat() {
   const b = new Builder();
   const [L, B] = [14, 5];
   const [ORANGE, PALE, HULL] = ['#ff5216', '#eef0ec', '#23292e'];
-  const F = form({ L, B, keel: -0.85, sheer: [2.35, 1.5, 1.36], plan: 0.72, stern: 0.93, hard: 0.36, rake: 1.7 });
+  // Coque relue sur les photos : fond en V, puis deux pans séparés par une arête vive sur toute la longueur. Le pan du bas s'évase
+  // en coin vers l'avant, celui du haut est presque vertical ; étrave élancée, livet droit qui monte vers l'avant.
+  const KEEL = -0.85;
+  const sheer = (t) => 1.3 + 1.15 * (1 - t) ** 1.4;
+  const top = (z) => sheer((z + L / 2) / L);
+  const low = (t) => KEEL + (sheer(0) - KEEL) * 0.42 * Math.max(0, 1 - t / 0.3) ** 2;
+  const half = (t) => (B / 2) * Math.max(0.015, Math.sin(Math.min(1, t * 2.1) * Math.PI * 0.5) ** 0.6) * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
+  const chine = (t) => Math.max(low(t) + 0.22 * (sheer(t) - low(t)), 0.1 + 0.85 * Math.max(0, 1 - t / 0.5) ** 1.8); // bouchain : fond noir dessous
+  const edge = (t) => lerp(chine(t), sheer(t), 0.52); // arête entre les deux pans du bordé
+  const wide = (t) => half(t) * lerp(0.28, 0.78, Math.min(1, t * 2.2));
+  const full = (t) => half(t) * lerp(0.9, 0.985, Math.min(1, t * 2));
+  const F = {
+    L, top: sheer, low, half,
+    at(t, y) {
+      const [lo, c, e, hi] = [low(t), chine(t), edge(t), sheer(t)];
+      const h = clamp(y, lo, hi);
+      const x = h <= c ? wide(t) * ((h - lo) / (c - lo)) : h <= e ? lerp(wide(t), full(t), (h - c) / (e - c)) : lerp(full(t), half(t), (h - e) / (hi - e));
+      return [x, h, -L / 2 + t * L + 2.6 * (1 - t) ** 3 * (1 - (h - lo) / (hi - lo))];
+    },
+  };
   const fine = { n: 22, m: 5 };
   const SPLIT = 0.66; // l'orange s'arrête un peu en arrière de la timonerie
-  skin(b, F, -9, 0.06, HULL, { ...fine, m: 4 });
-  skin(b, F, 0.06, 9, ORANGE, { ...fine, t1: SPLIT, transom: false });
-  skin(b, F, 0.06, 9, PALE, { ...fine, n: 10, t0: SPLIT });
+  // Un bordé par pan, pour que les arêtes restent vives : fond noir, pan du bas, pan du haut.
+  skin(b, F, -9, chine, HULL, { ...fine, m: 2 });
+  for (const [from, to] of [[chine, edge], [edge, 9]]) {
+    skin(b, F, from, to, ORANGE, { ...fine, m: 1, t1: SPLIT, transom: false });
+    skin(b, F, from, to, PALE, { ...fine, m: 1, n: 10, t0: SPLIT });
+  }
   skin(b, F, (t) => F.top(t) - 0.09, 9, HULL, { ...fine, m: 1, out: 0.03 });
   deck(b, F, 0.004, 1, '#c9cdc8', 0.06, 12);
-  const top = (z) => F.top((z + L / 2) / L);
   // Rouf avant, timonerie orange à pare-brise incliné, puis arrière de timonerie clair.
   house(b, { z0: -5.0, z1: -2.5, w0: 0.7, w1: 1.8, y: (j) => top(j ? -2.5 : -5.0) - 0.05, h: 2.42, front: 1.3, lean: 0.22, color: ORANGE, screen: 0, over: 0.02 });
   house(b, { z0: -3.1, z1: 0.9, w0: 1.85, w1: 1.85, y: (j) => top(j ? 0.9 : -3.1) - 0.05, h: 3.42, front: 1.5, back: 0, lean: 0.3, color: ORANGE, side: [[0.3, 0.5], [0.54, 0.74], [0.78, 0.97]], screen: 3, over: 0.06, v: [0.5, 0.9] });
