@@ -1,0 +1,109 @@
+# Voiles de Quiberon : feuille de route jusqu'à la 2.0.0
+
+Document de suivi permanent. Les règles de travail sont dans `CLAUDE.md`. Les numéros de version sont indicatifs : une version ne sort que si son contenu le justifie.
+
+Principe : améliorer peu à peu, publier souvent, ne jamais perdre ce qui fonctionne. La qualité prime sur la quantité de code.
+
+Dernière mise à jour : 30 décembre 2026.
+
+## Versions publiées
+
+| Version | Date | Contenu |
+| --- | --- | --- |
+| 1.13.0 | 29 décembre 2026 | Mur et porte du Mané infranchissables (règle du jeu), eau retenue dans le bassin du Mané et le vieux port, vieux phare, pontons des bassins fermés |
+| 1.12.0 | 29 décembre 2026 | Balade « De port en port », feux de la passe, « À propos » |
+
+Les versions antérieures sont dans l'historique Git (`chore(release)`).
+
+## Règles valables pour toutes les versions
+
+- Plafond de 1 150 000 triangles dans le port, en qualité moyenne.
+- Ni l'école ni le téléphone ne ralentissent.
+- Avant une demande de publication : `npm test` complet, build, essai sur un vrai téléphone.
+
+## 1.14.0 : bateaux amarrés à Castéro (en cours)
+
+Branche `bateaux-castero`.
+
+- Terminé, sur la branche : pontons H et I, essai sur téléphone validé.
+- En cours, en local : les neuf pontons garnis ; allées D-E, E-F, F-G, J-K et K-L fermées par une ligne de flotteurs ; passage derrière la racine de H et I fermé ; G-H, H-I et I-J ouvertes avec un chenal de 20 m ; mémoire de la flotte libérée au changement de plan d'eau.
+- Reste : passage complet des tests des pontons et des allées, mesures finales (triangles, chargement), `npm test`, build, essai sur téléphone.
+
+## 1.15.0 : régates J/80 et Fusion
+
+Aujourd'hui, toutes les régates publiées se courent en Optimist.
+
+Dans l'ordre :
+
+1. Récupérer le travail local existant sur une branche et dans un dossier à part.
+2. Proposer le parcours de la régate J/80 « Banane, pavillon Q » près de Port-Haliguen, avec un schéma et les questions ouvertes : côté de la marque 2, position de l'arrivée, côté de 3A.
+3. Ouvrir les régates de l'Optimist au Fusion, en gardant les caractéristiques propres à chaque bateau. À vérifier : départs, marques, portes, arrivées.
+
+Non commencé : changement de parcours en course.
+
+État : un travail local existe ; à reprendre après la 1.14.0.
+
+## 1.16.0 : micro-ajustements
+
+- Écrans restés à l'ancien style : « Mon bateau », « Réglages », pause, résultats.
+- Petits défauts visuels, détails des bateaux, imperfections des ports, lisibilité, petits problèmes de navigation, corrections ponctuelles. Une intervention = un défaut.
+- Correction de la perte de 27 tampons GPU à chaque changement de plan d'eau.
+
+État : non commencé.
+
+## 1.17.0 : sons
+
+En partant de ce que `src/audio.js` fait déjà : vent, eau contre la coque, clapotis, gréement, voiles, manœuvres, oiseaux marins, ambiance des ports. Sons placés dans l'espace, dosés selon la distance, la zone, la météo et l'allure. Ni boucle audible ni effet envahissant. Respect des licences.
+
+Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
+
+État : non commencé.
+
+## 1.18.0 : côte et environnement
+
+Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et côtière ; quais, pontons, bâtiments et mobilier des ports ; couleurs, matériaux, lumière, atmosphère. Sources fiables, aucune estimation présentée comme une mesure, données géographiques validées inchangées sans accord.
+
+État : non commencé.
+
+## 1.19.0 : fluidité
+
+FPS, temps de chargement, modèles, textures, triangles, ombres, eau, météo, physique, mémoire, GPU, longues sessions, ordinateurs et téléphones. Mesures avant et après. Jamais au détriment de la physique ou du rendu.
+
+État : non commencé.
+
+## 1.20.0 : navigation et physique
+
+Comportement des bateaux, réponse au vent, manœuvres, voiles, eau, sensation de vitesse. Changements ciblés, comparés au comportement antérieur. Tout changement profond demande un accord.
+
+Après tout changement de physique : rejouer toutes les régates et toutes les balades, car les adversaires en dépendent.
+
+État : non commencé.
+
+## 1.21.0 : stabilisation
+
+Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions, stabilité. Aucune fonctionnalité majeure nouvelle.
+
+État : non commencé.
+
+## 2.0.0 : critères proposés (à valider)
+
+1. Aucune erreur dans la console du navigateur, de l'accueil à la fin d'une balade et d'une régate.
+2. Toutes les balades et toutes les régates se terminent, avec chaque bateau qui y a droit.
+3. `npm test` complet et build passent ; `npm test` dure moins de 10 minutes, pour garder une marge sous la limite de 15 minutes du déploiement.
+4. Plafond de 1 150 000 triangles tenu dans le port.
+5. Fluidité mesurée sur un vrai téléphone, à l'école et dans le port : seuil à proposer après une vraie mesure.
+6. Dix changements de plan d'eau de suite sans hausse de la mémoire GPU.
+7. Une session de 30 minutes sans ralentissement ni blocage.
+8. Tous les écrans au même style, lisibles sur ordinateur et à 375 px de large.
+9. Jeu essayé sur Chrome, Firefox et Safari, dont un iPhone. Ce qui n'a pas pu l'être est indiqué.
+10. Aucune régression connue ouverte dans la liste ci-dessous.
+
+## Problèmes connus
+
+- **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, déjà dans la 1.13.0. Correction prévue en 1.16.0.
+- **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
+- **Durée des tests** : le test des pontons étendu dure plusieurs minutes ; à mesurer au calme avant de juger la durée de `npm test`.
+
+## Idées hors feuille de route (ne pas lancer sans demande)
+
+Bateaux amarrés au Porigo et au vieux port, catways, ponton devant le mur du Mané, courants de marée, moniteur qui conseille, vibrations Android, rappel manuel, course contre un fantôme, jeu à plusieurs, compteur de joueurs.
