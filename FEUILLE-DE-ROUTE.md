@@ -48,6 +48,8 @@ En partant de ce que `src/audio.js` fait déjà : vent, eau contre la coque, cla
 
 Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
 
+Source des nouveaux sons : BigSoundBank (CC0), comme pour ceux déjà en place ; provenance notée dans `public/sounds/README.md` et `public/licences.txt`.
+
 État : non commencé.
 
 ## 1.18.0 : côte et environnement
@@ -59,7 +61,7 @@ Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et c
 - Terminé, sur la branche : vedette de sauvetage SNS 142 à couple du ponton de la Baie, côté darse. Longueur 14 m et largeur 5 m d'un site de suivi AIS, non officielles ; hauteurs, tirant d'eau et place le long du ponton : choix de jeu.
 - Terminé, sur la branche : marquage « SNS 142 » et « SNSM » ; contacts par cinq disques alignés, comme les bateaux du mouillage (plus étroits que la coque : on peut l'effleurer de près d'un mètre).
 
-- Terminé, sur la branche : 132 bateaux amarrés sur les pontons A, B et C du Porigo, posés après ceux de Castéro, dont les 618 bateaux gardent leur empreinte. Aucune allée fermée au Porigo. Maximum mesuré : 1 129 642 triangles (allée I-J, milieu), sous le plafond.
+- Terminé, sur la branche : 90 bateaux amarrés sur les pontons B et C du Porigo, posés après ceux de Castéro, dont les 618 bateaux gardent leur empreinte. Aucune allée fermée au Porigo. Le ponton A reste vide : avec des bateaux, les allées môle central-A et A-B ne se remontent plus au vent. Les rangées de C s'arrêtent à 12 m de sa barre en T, pour qu'un kayak ne reste pas pris dans l'angle.
 - Test des bateaux amarrés : valeurs de Castéro gardées et vérifiées à part, valeurs du Porigo ajoutées, grille d'accès élargie au Porigo (accord du 30 décembre 2026). Il dure environ trois fois plus longtemps sur la machine chargée.
 
 ### Étude : ouvrir la porte du Mané selon la marée réelle

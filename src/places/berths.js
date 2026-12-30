@@ -16,10 +16,11 @@ import { makeRng } from '../util.js';
 export const BERTHED = ['castero-h', 'castero-i', 'castero-d', 'castero-e', 'castero-f', 'castero-g', 'castero-j', 'castero-k', 'castero-l'];
 
 /**
- * Darse du Porigo : pontons A, B et C, garnis après ceux de Castéro, pour que la suite de nombres de Castéro ne change pas.
- * Rien sur les môles, le ponton pêche, la liaison A-B-C ni le ponton de la Baie.
+ * Darse du Porigo : pontons B et C, garnis après ceux de Castéro, pour que la suite de nombres de Castéro ne change pas.
+ * A reste vide : avec des bateaux d'un côté ou de l'autre, un dériveur ne remonte plus au vent les allées môle central-A et A-B (tests/lanes.mjs).
+ * Rien non plus sur les môles, le ponton pêche, la liaison A-B-C ni le ponton de la Baie.
  */
-export const PORIGO = ['porigo-a', 'porigo-b', 'porigo-c'];
+export const PORIGO = ['porigo-b', 'porigo-c'];
 
 /**
  * Allées fermées au joueur : trop étroites pour y laisser un chenal entre deux rangées. Un choix de jeu, pas un relevé.
@@ -264,6 +265,9 @@ function layout(floor) {
           if (!row && id === 'castero-l' && side > 0 && index === 0 && alone.from < 2 * CLOSE + 1) continue;
           // Bout du grand tronçon de L, côté Mané : la dernière place reste vide, pour que le bout nu du ponton reste abordable.
           if (id === 'castero-l' && side > 0 && index === 1 && alone.to > length - CLOSE / 2) continue;
+          // Bout de C, au Porigo : sa barre en T est plus courte que les bateaux ne sont longs, aucune poche ne s'y ferme. Les rangées
+          // s'arrêtent donc à plus de CLOSE mètres de la barre, pour qu'un kayak pris dans l'angle en ressorte (choix de jeu, pas un relevé).
+          if (id === 'porigo-c' && alone.to > length - CLOSE - 2) continue;
           // Après un coude, côté extérieur, les rangées s'écartent en éventail : la première du tronçon ne commence pas à moins de
           // CLOSE mètres, le long du ponton, de la dernière du tronçon précédent. Sinon un creux trop étroit resterait au ras du ponton.
           if (!row && !shut && before && side * turn < 0 && before.run - before.to + alone.from < CLOSE) continue;

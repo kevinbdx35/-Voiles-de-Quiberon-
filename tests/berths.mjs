@@ -75,8 +75,8 @@ const onLeg = (b, k) => Math.abs(b.rect.dx * k.dx + b.rect.dz * k.dz) < 1e-9 && 
 // --- 1. Disposition : la même à chaque partie ---
 
 assert.deepEqual(BERTHED, ['castero-h', 'castero-i', 'castero-d', 'castero-e', 'castero-f', 'castero-g', 'castero-j', 'castero-k', 'castero-l'], 'seule la darse de Castéro est garnie, H et I en tête');
-assert.deepEqual(PORIGO, ['porigo-a', 'porigo-b', 'porigo-c'], 'au Porigo, seuls A, B et C sont garnis, après Castéro');
-assert.ok(boats.every((b) => BERTHED.includes(b.pontoon) || PORIGO.includes(b.pontoon)), 'un bateau est amarré ailleurs que sur un ponton de Castéro ou sur A, B, C du Porigo');
+assert.deepEqual(PORIGO, ['porigo-b', 'porigo-c'], 'au Porigo, seuls B et C sont garnis, après Castéro');
+assert.ok(boats.every((b) => BERTHED.includes(b.pontoon) || PORIGO.includes(b.pontoon)), 'un bateau est amarré ailleurs que sur un ponton de Castéro ou sur B, C du Porigo');
 assert.ok(PORIGO.every((id) => { const p = PONTOONS.find((q) => q.id === id); return p.area === 'porigo' && p.kind === 'pontoon' && p.berths.left && p.berths.right; }));
 for (const id of PORIGO) for (const side of [-1, 1]) assert.ok(boats.filter((b) => b.pontoon === id && b.side === side).length >= 10, `${id}, côté ${side} : presque vide`);
 // Rien sur le quai, le ponton de la digue ouest, les barres en T, ni au Mané ou au vieux port.
@@ -96,7 +96,7 @@ const printOf = (list) => createHash('sha256').update(JSON.stringify(list.map((b
 const first = boats.filter((b) => b.pontoon === 'castero-h' || b.pontoon === 'castero-i');
 const print = printOf(boats);
 // H et I : exactement la disposition de l'essai (51df3b6). Le reste : celle de cette version.
-const EXPECTED = { first: { count: 148, print: '8333bd0bf495ba61' }, count: 618, print: '7a16fc1e3a9c6f1a', all: { count: 750, print: 'cbda0153a880d944' } };
+const EXPECTED = { first: { count: 148, print: '8333bd0bf495ba61' }, count: 618, print: '7a16fc1e3a9c6f1a', all: { count: 708, print: '16bf9f0ecca5d857' } };
 assert.equal(first.length, EXPECTED.first.count, 'le nombre de bateaux de H et I a changé');
 assert.equal(printOf(first), EXPECTED.first.print, 'la disposition de H et I a changé');
 assert.deepEqual(boats.slice(0, first.length), first, 'H et I sont garnis les premiers');
@@ -309,7 +309,7 @@ if (process.env.EMPREINTE) console.log('fermetures', JSON.stringify(tally(closur
 else {
   // Castéro garde ses fermetures ; le Porigo ajoute les siennes, sans allée ni passage fermé.
   assert.deepEqual(tally(closures.filter((c) => !PORIGO.includes(c.pontoon))), { gap: 3, pocket: 7, end: 4, lane: 5, link: 1 }, 'les fermetures de Castéro ont changé');
-  assert.deepEqual(tally(closures.filter((c) => PORIGO.includes(c.pontoon))), { gap: 6, pocket: 4, end: 3, lane: 0, link: 0 }, 'les fermetures du Porigo ont changé');
+  assert.deepEqual(tally(closures.filter((c) => PORIGO.includes(c.pontoon))), { gap: 4, pocket: 2, end: 2, lane: 0, link: 0 }, 'les fermetures du Porigo ont changé');
 }
 for (const c of plugs) {
   assert.ok(c.along * 2 < CLOSE, `${shutName(c)} : plus large que le seuil`);
@@ -792,7 +792,7 @@ const mouth = (r) => {
 {
   const west = (list) => list.filter((k) => !PORIGO.includes(k.pontoon));
   assert.deepEqual([west(rows).length, west(open).length, west(closures).length], [50, 29, 20], 'le nombre de rangées ou de fermetures de Castéro a changé');
-  assert.deepEqual([rows.length, open.length, closures.length], [67, 46, 33], 'le nombre de rangées ou de fermetures a changé');
+  assert.deepEqual([rows.length, open.length, closures.length], [61, 40, 28], 'le nombre de rangées ou de fermetures a changé');
 }
 const dryShots = new Set();
 const struck = new Set();
