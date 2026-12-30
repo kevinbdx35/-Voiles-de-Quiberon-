@@ -65,6 +65,28 @@ Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et c
 
 État : non commencé.
 
+### Étude : ouvrir la porte du Mané selon la marée réelle
+
+À étudier seulement ; rien n'est commencé et aucun code du jeu n'a changé.
+
+Valeurs relevées, hauteurs d'eau au-dessus du zéro des cartes. Conversion vers le jeu : zéro des cartes à 3,13 m sous le niveau moyen (valeur fournie pour le projet, à relire dans le code au début de l'étude).
+
+- Ouverture de la porte basculante quand la hauteur d'eau atteint 3,00 m, soit −0,13 m dans le jeu. Source : maree.info, page 102 (Port-Haliguen), lue le 30 décembre 2026.
+- Seuil à 1,00 m porte ouverte, soit −2,13 m dans le jeu. Source : même page, qui donne au moins 2 m d'eau à l'ouverture.
+- Digue submersible à +3 m, soit −0,13 m dans le jeu. Le relevé du jeu donne −0,07 m : la mesure est gardée. Source : fiche « Port-Haliguen » du Bloc Marine (Figaro Nautisme).
+- Largeur du passage : 10 m, contre 9 m estimés dans le jeu. Source : même fiche.
+- Accès moyen : de 3 h avant à 3 h après la pleine mer. Source : même fiche.
+
+Limite de la vérification : la fiche du Bloc Marine refuse la lecture automatique. Ses trois valeurs ont été retrouvées par une recherche qui la cite, pas lues sur la page elle-même ; à relire à la main avant de s'en servir. Aucun texte ni image du livret du port n'est repris.
+
+Points à résoudre avant de coder :
+
+- contacts dans le bassin du Mané et dans le vieux port ;
+- pontons de ces bassins à rendre solides ;
+- bateau présent dans le bassin quand la porte se referme ;
+- marée du jeu, réglée par le joueur ou accélérée ;
+- message au joueur à l'ouverture et à la fermeture.
+
 ## 1.19.0 : fluidité
 
 FPS, temps de chargement, modèles, textures, triangles, ombres, eau, météo, physique, mémoire, GPU, longues sessions, ordinateurs et téléphones. Mesures avant et après. Jamais au détriment de la physique ou du rendu.
