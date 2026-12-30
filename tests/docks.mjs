@@ -123,6 +123,7 @@ function sail(cls, tide, [x, z], heading, from, knots, slip, control) {
   if (slip) addWorldVelocity(s, Math.sin(heading) * slip, -Math.cos(heading) * slip);
   const run = { s, hits: 0, inside: 0 };
   const race = (run.race = new FreeSail(course, [createRacer(s, { name: 'Vous', look: {} })], (t, e) => { if (t === 'berth' && e.dock) run.hits++; }));
+  race.berthed = null; // ce fichier éprouve les pontons seuls : les bateaux amarrés, qui en cachent certains, sont éprouvés avec eux dans tests/berths.mjs
   const sim = new Simulation({ wind, race, pilots: [{ update: (dt) => (s.capsized && !run.pilot ? startRighting(s) : control(s, run, dt)) }] });
   race.start();
   const { circles, radius } = CLASSES[cls];

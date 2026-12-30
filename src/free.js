@@ -2,6 +2,7 @@
 import { Race, buildCourse, dist, past } from './race.js';
 import { addWorldVelocity, collideRound, worldVelocity } from './physics.js';
 import { CLASSES } from './classes.js';
+import { Berthed } from './places/berths.js';
 import { Docks } from './places/docks.js';
 import { Harbour } from './places/harbour.js';
 import { Barrier } from './places/mane.js';
@@ -31,6 +32,7 @@ export class FreeSail extends Race {
     this.annex = beyond ? { x: beyond.at[0] - cx, z: beyond.at[1] - cz, radius: beyond.radius } : null;
     this.harbour = beyond ? new Harbour(course.def.center) : null; // digues, épis et quais du second plan d'eau
     this.docks = beyond ? new Docks(course.def.center) : null; // ses pontons flottants et leurs pieux
+    this.berthed = beyond ? new Berthed(course.def.center) : null; // les bateaux amarrés à ses pontons
     this.barrier = beyond ? new Barrier(course.def.center) : null; // le mur et la porte du Mané, fermés à toute marée
     this.fend = { x: 0, z: 0, nx: 0, nz: 0, since: 0, last: -9 }; // appui contre un ouvrage : où, dans quel sens, depuis quand
     this.home = course.def.place
@@ -118,11 +120,13 @@ export class FreeSail extends Race {
     const { circles, radius } = CLASSES[s.cls];
     let impact = 0;
     let dock = 0; // part du choc due aux pontons
-    let sill = 0; // et au mur du Mané
+    let sill = 0; // au mur du Mané
+    let moored = 0; // et aux bateaux amarrés
+    let shut = null; // ou à une fermeture entre eux : 'gap', 'pocket' ou 'end'
     // Disques resserrés, pour qu'aucun angle vif ne passe entre deux.
     const end = circles.at(-1);
     const n = Math.ceil((2 * end) / (radius * 0.7));
-    for (let i = 0; i <= n; i++) for (const wall of [this.harbour, this.docks, this.barrier]) {
+    for (let i = 0; i <= n; i++) for (const wall of [this.harbour, this.docks, this.barrier, this.berthed]) {
       if (!wall) continue;
       const o = end - (i * 2 * end) / n;
       const x = s.x + Math.sin(s.heading) * o;
@@ -146,6 +150,7 @@ export class FreeSail extends Race {
       impact = Math.max(impact, hit);
       if (wall === this.docks) dock = Math.max(dock, hit);
       if (wall === this.barrier) sill = Math.max(sill, hit);
+      if (wall === this.berthed && hit >= moored) [moored, shut] = [hit, p.shut];
     }
     if (impact) {
       if (this.clock - fend.last > 2) Object.assign(fend, { x: s.x, z: s.z, since: this.clock });
@@ -155,7 +160,7 @@ export class FreeSail extends Race {
     if (!impact) return;
     const fresh = !(this.contacts.get('harbour') > this.clock);
     this.contacts.set('harbour', this.clock + 1.5);
-    if (fresh) this.emit('berth', { racer: this.racers[0], impact, dock: dock > 0 && dock >= impact, sill: sill > 0 && sill >= impact });
+    if (fresh) this.emit('berth', { racer: this.racers[0], impact, dock: dock > 0 && dock >= impact, sill: sill > 0 && sill >= impact, moored: moored > 0 && moored >= impact, shut: moored > 0 && moored >= impact ? shut : null });
   }
 
   /** Coincé dans un angle, sans vitesse donc sans barre : l'équipage écarte la coque et la tourne du côté demandé. */

@@ -647,7 +647,7 @@ export class Game {
         break;
       case 'berth':
         this.audio.play('bump');
-        this.hud.toast(e.sill ? 'Digue submersible du Mané : bassin fermé' : e.dock ? 'Vous touchez un ponton : écartez-vous' : 'Vous touchez un ouvrage du port : écartez-vous', 'warn', 3, 3);
+        this.hud.toast(e.sill ? 'Digue submersible du Mané : bassin fermé' : e.shut === 'end' ? "Fond de l'allée fermé" : e.shut ? 'Emplacement fermé : écartez-vous' : e.moored ? 'Vous touchez un bateau amarré : écartez-vous' : e.dock ? 'Vous touchez un ponton : écartez-vous' : 'Vous touchez un ouvrage du port : écartez-vous', 'warn', 3, 3);
         break;
       case 'buoyHit': {
         const i = this.course.buoys.indexOf(e.buoy);

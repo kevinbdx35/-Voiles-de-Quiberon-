@@ -173,6 +173,7 @@ export class Pontoons {
   /** @param material matériau terrestre commun ; `under` : relief abaissé sous les ouvrages, de covered() */
   constructor(material, [cx, cz], under) {
     const floor = seabed(under);
+    this.floor = floor; // resservi aux bateaux amarrés (fleet.js)
     this.level = null;
     this.meshes = ['castero', 'porigo', 'mane', 'old'].map((area) => {
       const b = new Builder();

@@ -83,6 +83,7 @@ export class World {
     this.quality = q;
     this.applyQuality();
     this.water.setQuality(q);
+    this.fleet?.build(q);
     this.rain.quality = q;
     this.renderScale = 1;
     this.resize(this.width, this.height);
@@ -147,7 +148,7 @@ export class World {
 
   buildGround(def, seed) {
     if (def.place) {
-      const place = createKerbourgnec(def, this.sky);
+      const place = createKerbourgnec(def, this.sky, this.quality);
       this.land.add(...place.objects);
       this.farDetail = place.detail;
       this.water.setShore(place.shore);
@@ -159,6 +160,7 @@ export class World {
       this.gulls.setPerches(place.perches);
       this.folk = place.folk;
       this.moorings = place.moorings;
+      this.fleet = place.fleet;
     } else {
       const coast = createCoast(def, this.sky, seed);
       this.land.add(...coast);
@@ -172,6 +174,7 @@ export class World {
       this.gulls.setPerches([]);
       this.folk = null;
       this.moorings = null;
+      this.fleet = null;
     }
   }
 
@@ -282,6 +285,7 @@ export class World {
     }
     for (const s of this.spectators) s.userData.update?.(this.waves, dt);
     this.moorings?.update(this.waves, dt, this.camera);
+    this.fleet?.update(this.camera);
     for (const m of this.seamarks) m.userData.update?.(this.waves, dt);
     r.info.reset();
     this.camera.updateMatrixWorld();

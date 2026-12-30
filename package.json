@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/licences.mjs && node tests/helm.mjs && node tests/gusts.mjs && node tests/weather.mjs && node tests/tide.mjs && node tests/conditions.mjs && node tests/sun.mjs && node tests/outings.mjs && node tests/crossing.mjs && node tests/relief.mjs && node tests/pontoons.mjs && node tests/docks.mjs && node tests/lanes.mjs && node tests/harbour.mjs && node tests/mane.mjs && node tests/lighthouse.mjs && node tests/basin.mjs && node tests/pass.mjs && node tests/saves.mjs && node tests/wake.mjs && node tests/night.mjs && node tests/spi.mjs && node tests/kite.mjs && node tests/topaz.mjs && node tests/paddle.mjs && node tests/birdyfish.mjs && node tests/j80.mjs && node tests/stability.mjs && node tests/simulate.mjs"
+    "test": "node tests/licences.mjs && node tests/helm.mjs && node tests/gusts.mjs && node tests/weather.mjs && node tests/tide.mjs && node tests/conditions.mjs && node tests/sun.mjs && node tests/outings.mjs && node tests/crossing.mjs && node tests/relief.mjs && node tests/pontoons.mjs && node tests/docks.mjs && node tests/lanes.mjs && node tests/harbour.mjs && node tests/mane.mjs && node tests/lighthouse.mjs && node tests/basin.mjs && node tests/berths.mjs && node tests/pass.mjs && node tests/saves.mjs && node tests/wake.mjs && node tests/night.mjs && node tests/spi.mjs && node tests/kite.mjs && node tests/topaz.mjs && node tests/paddle.mjs && node tests/birdyfish.mjs && node tests/j80.mjs && node tests/stability.mjs && node tests/simulate.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

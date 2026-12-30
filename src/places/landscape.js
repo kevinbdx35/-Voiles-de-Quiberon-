@@ -12,6 +12,7 @@ import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, sta
 import { covered, portHaliguen } from './haliguen.js';
 import { Pontoons } from './pontoons.js';
 import { basinLevel, basinSheet } from './basin.js';
+import { Fleet } from './fleet.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { pramShell } from '../boat.js';
@@ -509,7 +510,7 @@ function basinWater([cx, cz]) {
 }
 
 /** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
-export function createKerbourgnec(def, sky) {
+export function createKerbourgnec(def, sky, quality) {
   const land = hazeMaterial(sky);
   const shoreline = hazeMaterial(sky, {}, 'sand');
   const granite = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide }, 'rock');
@@ -552,12 +553,14 @@ export function createKerbourgnec(def, sky) {
   for (const o of [ground, far]) o.position.set(-def.center[0], 0, -def.center[1]);
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
   const moorings = new Moorings(sky, def.center, def.windFrom);
+  const fleet = new Fleet(sky, def.center, quality, pontoons.floor); // bateaux amarrés de Port-Haliguen : décor, hors des reflets
   let up = null;
   let pathLevel = Infinity;
   const setTide = (level) => {
     ground.position.y = -level;
     moorings.setTide(level);
     pontoons.setTide(level);
+    fleet.setTide(level);
     for (const m of marks) if (m.userData.fixed) m.position.y = -level;
     // Le bas de la colonie, à 63 m, reste au sec.
     let dry = 63;
@@ -571,5 +574,5 @@ export function createKerbourgnec(def, sky) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes], detail: [...detail, ...moorings.meshes], marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center), basin: basinWater(def.center) };
+  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes, ...fleet.meshes, fleet.floats], detail: [...detail, ...moorings.meshes, ...fleet.meshes, fleet.floats], fleet, marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center), basin: basinWater(def.center) };
 }
