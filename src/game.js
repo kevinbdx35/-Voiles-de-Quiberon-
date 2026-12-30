@@ -620,7 +620,6 @@ export class Game {
       case 'rounded':
         if (!mine) break;
         this.tutorial?.flag('mark'); // pas de cloche en régate : le message suffit
-
         this.hud.toast(`${e.step.name} validée. Cap sur : ${e.next.name}`, 'good', 3, 2);
         this.showGuide();
         break;
