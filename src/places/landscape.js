@@ -16,7 +16,9 @@ import { Fleet } from './fleet.js';
 import { TEIGNOUSE, createTeignouse } from './teignouse.js';
 import { LEDGES, WOOD_PINES, fort, furniture, greenery, roads } from './surroundings.js';
 import { pramShell } from '../boat.js';
-import { catamaran, optimist } from './boats.js';
+import { catamaran, lifeboat, optimist } from './boats.js';
+import { PONTOONS } from './pontoons.data.js';
+import { lift } from './berths.js';
 import { Moorings, isBlock, isPort, portOrange } from './orange.js';
 import { CAMPUS_PINES, begRohu, begRohuSign, isCampus, isYard } from './begrohu.js';
 
@@ -554,9 +556,24 @@ export function createKerbourgnec(def, sky, quality) {
   const marks = shoreFor(def.center).marks.map((m) => createSeamark(m, solid));
   const moorings = new Moorings(sky, def.center, def.windFrom);
   const fleet = new Fleet(sky, def.center, quality, pontoons.floor); // bateaux amarrés de Port-Haliguen : décor, hors des reflets
+  // Vedette de sauvetage SNS 142, à couple du ponton de la Baie, côté darse (demande du projet, d'après le plan du port).
+  // Le poste le long du ponton n'est pas documenté : 40 m après son bout nord, étrave vers la passe, est un choix de jeu.
+  const rescue = new THREE.Mesh(lifeboat().hull, hazeMaterial(sky, { roughness: 0.6, side: THREE.DoubleSide }));
+  {
+    const bay = PONTOONS.find(({ id }) => id === 'porigo-bay');
+    const [[ax, az], [bx, bz]] = bay.path;
+    const [dx, dz] = [(bx - ax) / bay.length, (bz - az) / bay.length];
+    const off = bay.width.range[0] / 2 + 2.5 + 0.35; // demi-ponton, demi-largeur de la vedette, défenses
+    const [x, z] = [ax + dx * 40 - dz * off, az + dz * 40 + dx * off];
+    rescue.name = 'vedette SNS 142';
+    rescue.userData.berth = { floor: elevation(x, z), draft: 0.85 };
+    rescue.position.set(x - def.center[0], 0, z - def.center[1]);
+    rescue.rotation.y = Math.atan2(dx, dz);
+  }
   let up = null;
   let pathLevel = Infinity;
   const setTide = (level) => {
+    rescue.position.y = lift(rescue.userData.berth, level);
     ground.position.y = -level;
     moorings.setTide(level);
     pontoons.setTide(level);
@@ -574,5 +591,5 @@ export function createKerbourgnec(def, sky, quality) {
     life.geometry = b.build();
   };
   setTide(0);
-  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes, ...fleet.meshes, fleet.floats], detail: [...detail, ...moorings.meshes, ...fleet.meshes, fleet.floats], fleet, marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center), basin: basinWater(def.center) };
+  return { objects: [ground, far, ...marks, ...pontoons.meshes, ...moorings.meshes, ...fleet.meshes, fleet.floats, rescue], detail: [...detail, ...moorings.meshes, ...fleet.meshes, fleet.floats, rescue], fleet, marks, moorings, perches, folk, setTide, follow, shore: depthMap(def.center), basin: basinWater(def.center) };
 }
