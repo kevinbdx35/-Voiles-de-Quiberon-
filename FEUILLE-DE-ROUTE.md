@@ -10,6 +10,7 @@ Dernière mise à jour : 30 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.16.0 | 30 décembre 2026 | Perte de mémoire au changement de plan d'eau corrigée ; écrans « Réglages », « Mon bateau », « Commandes », « À propos », « Carnet de bord » et résultats au nouveau style |
 | 1.15.0 | 30 décembre 2026 | Régate J/80 « Banane de Port-Haliguen » (pavillon Q), Fusion ouvert aux régates de l'Optimist avec ses propres records |
 | 1.14.0 | 30 décembre 2026 | 618 bateaux amarrés sur les neuf pontons de Castéro, cinq allées fermées par une ligne de flotteurs, mémoire de la flotte libérée |
 | 1.13.0 | 29 décembre 2026 | Mur et porte du Mané infranchissables (règle du jeu), eau retenue dans le bassin du Mané et le vieux port, vieux phare, pontons des bassins fermés |
@@ -37,19 +38,9 @@ Publiée le 30 décembre 2026, contrôlée en ligne.
 - Non commencé : changement de parcours en course ; les autres parcours du schéma (pavillons R, R+S, Q+G).
 - Non vérifié avant publication : une régate jouée jusqu'à l'arrivée dans le navigateur, et l'essai sur un vrai téléphone.
 
-## 1.16.0 : micro-ajustements
+## 1.16.0 : micro-ajustements (publiée)
 
-- Écrans restés à l'ancien style : « Mon bateau », « Réglages », pause, résultats.
-- Petits défauts visuels, détails des bateaux, imperfections des ports, lisibilité, petits problèmes de navigation, corrections ponctuelles. Une intervention = un défaut.
-- Correction de la perte de 27 tampons GPU à chaque changement de plan d'eau.
-
-Branche `micro-ajustements`.
-
-- Terminé, sur la branche : perte de tampons GPU corrigée (les maillages instanciés du décor sont libérés) ; nombre de tampons stable sur cinq allers-retours.
-- Terminé, sur la branche : écran « Réglages » au nouveau style (flèche de retour, panneau opaque, plus de bouton « Terminé »).
-- Terminé, sur la branche : flèche de retour sur « Mon bateau », « Commandes », « À propos » et « Carnet de bord ».
-- À valider : audit de l'écran des résultats (panneau opaque proposé). Pause inchangée.
-- À faire : passe sur les animations, puis `npm test` complet et essai sur téléphone avant publication.
+Publiée le 30 décembre 2026, contrôlée en ligne, sans essai préalable sur un vrai téléphone. Pause inchangée ; aucune animation modifiée.
 
 ## 1.17.0 : sons
 
@@ -63,7 +54,10 @@ Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
 
 Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et côtière ; quais, pontons, bâtiments et mobilier des ports ; couleurs, matériaux, lumière, atmosphère. Sources fiables, aucune estimation présentée comme une mesure, données géographiques validées inchangées sans accord.
 
-État : non commencé.
+État : en cours, avant la 1.17.0 (ordre décidé le 30 décembre 2026). Branche `vedette-snsm`.
+
+- Terminé, sur la branche : vedette de sauvetage SNS 142 à couple du ponton de la Baie, côté darse. Longueur 14 m et largeur 5 m d'un site de suivi AIS, non officielles ; hauteurs, tirant d'eau et place le long du ponton : choix de jeu.
+- À faire sur la vedette : marquage de coque, contacts.
 
 ### Étude : ouvrir la porte du Mané selon la marée réelle
 
@@ -122,7 +116,6 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 
 ## Problèmes connus
 
-- **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, jusqu'à la 1.15.0. Corrigé sur la branche de la 1.16.0, pas encore publié.
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
 - **Durée des tests** : avec le test des pontons étendu, `npm test` dure environ moitié plus longtemps qu'avant. À mesurer sur une machine au repos et sur le déploiement.
 
