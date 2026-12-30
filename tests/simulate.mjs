@@ -17,7 +17,8 @@ import { Simulation } from '../src/simulation.js';
 import { makeRng, formatTime } from '../src/util.js';
 
 /** @param real {dir, level} : vrai vent et vraie marée, ou null pour les conditions habituelles */
-export function runRace(courseId, knots, seed, fps = 60, spy = null, real = null) {
+/** @param cls série de toute la flotte, sauf si le parcours impose la sienne */
+export function runRace(courseId, knots, seed, fps = 60, spy = null, real = null, cls = 'optimist') {
   const course = buildCourse(real ? realCourse(COURSES[courseId], real) : COURSES[courseId]);
   if (course.shore && real) course.shore.tide = real.level;
   const wind = new Wind(course.def.windFrom, knots, course.def.puff);
@@ -27,7 +28,7 @@ export function runRace(courseId, knots, seed, fps = 60, spy = null, real = null
   const stats = { collisions: 0, buoyHits: 0, missed: 0, capsize: 0, tack: 0, gybe: 0 };
   // La sixième place est tenue par un second "rapide" pour obtenir une flotte complète.
   const profiles = [...PROFILES, { ...PROFILES[2], name: 'Joueur' }];
-  const racers = profiles.map((p, i) => createRacer(createBoatState({ ...grid[i], power: p.power * 0.95, held: true }), { name: p.name }));
+  const racers = profiles.map((p, i) => createRacer(createBoatState({ cls: course.def.cls ?? cls, ...grid[i], power: p.power * 0.95, held: true }), { name: p.name }));
   const race = new Race(course, racers, (t) => {
     if (t === 'collision') stats.collisions++;
     if (t === 'buoyHit') stats.buoyHits++;
@@ -42,12 +43,12 @@ export function runRace(courseId, knots, seed, fps = 60, spy = null, real = null
   return { race, stats };
 }
 
-function report({ id, level, seed, free, real }) {
+function report({ id, level, seed, free, real, cls }) {
   if (free) return { dnf: 0, text: checkFreeSail(id, free) };
-  const { race, stats } = runRace(id, WIND_LEVELS[level].knots, seed, seed === 2 || real ? 30 : 60, null, real);
+  const { race, stats } = runRace(id, WIND_LEVELS[level].knots, seed, seed === 2 || real ? 30 : 60, null, real, cls);
   const line = race.order.map((r) => `${r.name} ${r.dnf ? 'DNF@' + r.step : formatTime(r.finishTime + r.penalty)}${r.penalty ? `(+${r.penalty})` : ''}`);
   const dnf = race.racers.filter((r) => r.dnf).length;
-  return { dnf, text: `${dnf ? 'ECHEC' : 'ok   '} ${id}/${level}#${seed}${real ? ` vent ${real.dir}°, mer ${real.level} m` : ''}  ${line.join('  ')}  ${JSON.stringify(stats)}` };
+  return { dnf, text: `${dnf ? 'ECHEC' : 'ok   '} ${id}/${level}#${seed}${cls ? ` en ${cls}` : ''}${real ? ` vent ${real.dir}°, mer ${real.level} m` : ''}  ${line.join('  ')}  ${JSON.stringify(stats)}` };
 }
 
 if (process.env.SPY) {
@@ -59,7 +60,9 @@ if (process.env.SPY) {
   const seeds = Number(process.argv[2] || 3);
   // Les parcours libres sont les plus longs : ils partent en premier.
   const jobs = [['kerbourgnec', 'optimist'], ['triangle', 'optimist'], ['kerbourgnec', 'fusion']].map(([id, free]) => ({ id, free }));
-  for (const id of process.argv[3]?.split(',') ?? ['offshore', 'baie', 'triangle', 'kerbourgnec', 'sprint']) for (const level of Object.keys(WIND_LEVELS)) for (let seed = 1; seed <= seeds; seed++) jobs.push({ id, level, seed });
+  for (const id of process.argv[3]?.split(',') ?? ['offshore', 'baie', 'triangle', 'kerbourgnec', 'sprint', 'banane']) for (const level of Object.keys(WIND_LEVELS)) for (let seed = 1; seed <= seeds; seed++) jobs.push({ id, level, seed });
+  // Les régates sans série imposée se courent aussi en Fusion, à deux ou en solo.
+  if (!process.argv[3]) for (const [id, level, cls] of [['kerbourgnec', 'medium', 'fusion'], ['baie', 'strong', 'fusion'], ['offshore', 'light', 'fusion'], ['sprint', 'medium', 'fusion1'], ['triangle', 'strong', 'fusion1']]) jobs.push({ id, level, seed: 1, cls });
   // Vrai vent, vraie marée : toutes les directions doivent rester courables, à basse mer aussi.
   if (!process.argv[3]) [[10, -3], [70, -1.5], [130, 2.5], [194, -2.5], [235, 0], [300, -3]].forEach(([dir, level], i) => jobs.push({ id: i % 2 ? 'baie' : 'kerbourgnec', level: 'medium', seed: 1, real: { dir, level } }));
   let failures = 0;
@@ -156,5 +159,15 @@ for (const id of Object.keys(COURSES)) {
     assert.ok(near.events.includes('missed'), `${id} ${s.name} : avertissement absent`);
   });
 }
+// Porte sous le vent : franchie en descendant, puis une de ses marques contournée par l'extérieur.
+const gate = (path) => track('banane', (g) => path.map(([w, d]) => ({ x: g.center.x + (g.b.x - g.a.x) / (2 * g.half) * w - g.dir.x * d, z: g.center.z + (g.b.z - g.a.z) / (2 * g.half) * w - g.dir.z * d })), 2);
+// [écart depuis le milieu de la porte, hauteur au vent de la ligne]
+assert.equal(gate([[0, 10], [0, -10], [30, -10], [30, 10]]).r.step, 3, 'banane Porte 3 : contournement de la marque refusé');
+assert.equal(gate([[0, 10], [0, -10], [-30, -10], [-30, 10]]).r.step, 3, "banane Porte 3 : contournement de l'autre marque refusé");
+assert.equal(gate([[0, -10], [0, 10], [30, 10], [30, -10]]).r.step, 2, 'banane Porte 3 : franchie en remontant');
+assert.equal(gate([[30, 10], [30, -10], [0, -10], [0, 10]]).r.step, 2, 'banane Porte 3 : passage hors de la porte accepté');
+const back = gate([[0, 10], [0, -10], [5, 10]]);
+assert.ok(back.r.step === 2 && back.events.includes('missed'), 'banane Porte 3 : remontée entre les marques acceptée');
+assert.equal(gate([[0, 10], [0, -10], [5, 10], [5, -10], [30, -10], [30, 10]]).r.step, 3, 'banane Porte 3 : reprise après une remontée refusée');
 console.log('Validation des bouées : ok');
 }

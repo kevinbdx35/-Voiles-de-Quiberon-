@@ -4,6 +4,7 @@ import { markColors } from '../seamarks.js';
 import { BARRIER, GATE } from '../places/mane.data.js';
 const RED = '#e5402f';
 const YELLOW = '#f7b90f';
+const ORANGE = '#f47a2a';
 
 function fitCanvas(canvas) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -214,7 +215,7 @@ function drawBuoys(g, course, P, next) {
       g.arc(x, y, r + 4, 0, 7);
       g.stroke();
     }
-    g.fillStyle = b.color === 'red' ? RED : YELLOW;
+    g.fillStyle = b.color === 'red' ? RED : b.color === 'orange' ? ORANGE : YELLOW;
     g.beginPath();
     g.arc(x, y, r, 0, 7);
     g.fill();

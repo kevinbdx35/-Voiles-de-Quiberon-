@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describeMark } from './seamarks.js';
 import { FreeSail, freeWaters } from './free.js';
-import { COURSES, WATERS, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
+import { COURSES, RACE_BOATS, WATERS, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
 import { LiveWeather, conditionsToast, weatherToast } from './weather.js';
 import { lowestSoon, realCourse } from './conditions.js';
 import { daySun, isDark } from './sun.js';
@@ -240,10 +240,12 @@ export class Game {
     return boat;
   }
 
-  /** Bateau choisi par le joueur. Les régates et l'entraînement se courent en Optimist. */
+  /** Bateau choisi par le joueur. Les régates et l'entraînement se courent en Optimist ou en Fusion, sauf sur un parcours qui impose sa série. */
   get playerLook() {
     const look = structuredClone(this.store.boat);
-    if (this.state !== 'menu' && this.mode !== 'free') look.type = 'optimist';
+    const { cls } = this.course.def;
+    // Au menu, le parcours qui impose sa série la montre déjà.
+    if (this.state === 'menu' ? cls && this.menu.stack.includes('courses') : this.mode !== 'free') look.type = cls ?? (RACE_BOATS.includes(look.type) ? look.type : 'optimist');
     look.hull = look[`${look.type}Hull`] ?? look.hull;
     return look;
   }
@@ -323,10 +325,11 @@ export class Game {
     this.player = createRacer(createBoatState({ cls: classOf(look), ...grid[slot], held: true, windDir: this.wind.dir }), { name: 'Vous', label: '', look });
     const racers = [this.player];
     const profiles = solo ? [] : PROFILES;
+    const SPIS = ['white', 'yellow', 'multi', 'blue', 'green']; // spi de chaque adversaire en J/80 ; le joueur garde le rouge
     profiles.forEach((p, i) => {
       const hull = p.hull.toLowerCase() === look.hull.toLowerCase() ? '#7a4fa0' : p.hull;
-      const l = { hull, number: p.number, numberColor: '#14243a', sail: look.sail, sailor: p.sailor };
-      const state = createBoatState({ ...others[i], held: true, windDir: this.wind.dir, power: p.power * DIFFICULTIES[difficulty].power });
+      const l = { type: look.type, crew: look.crew, spi: look.type === 'j80' ? SPIS[i] : null, hull, number: p.number, numberColor: '#14243a', sail: look.sail, sailor: p.sailor };
+      const state = createBoatState({ cls: classOf(l), ...others[i], held: true, windDir: this.wind.dir, power: p.power * DIFFICULTIES[difficulty].power });
       racers.push(createRacer(state, { name: p.name, label: p.label, look: l, profile: p }));
     });
     this.race = new (free ? FreeSail : Race)(this.course, racers, (t, e) => this.onRace(t, e));
@@ -338,7 +341,7 @@ export class Game {
     this.sim = new Simulation({ wind: this.wind, race: this.race, pilots: [human, ...this.pilots], onManeuver: (t, r) => this.onManeuver(t, r) });
     racers.forEach((r, i) => this.addBoat(r.look, i === 0));
 
-    this.best = this.store.getBest(mode, course, wind);
+    this.best = this.store.getBest(mode, free ? course : this.store.raceCourse(course), wind);
     this.hud.begin({ race: this.race, player: this.player, mode, best: this.best });
     this.hud.f.lamp.hidden = !this.isNight;
     this.setLamp(true);
@@ -625,7 +628,8 @@ export class Game {
         this.audio.play('missed');
         this.hud.toast(e.step.kind === 'mark'
           ? `Bouée manquée : revenez la laisser à ${e.step.leave === 'port' ? 'bâbord' : 'tribord'}`
-          : `${e.step.name} manquée : revenez passer entre les bouées`, 'warn', 5, 3);
+          : !e.back ? `${e.step.name} manquée : revenez passer entre les bouées`
+            : `${e.step.name} : on ne remonte pas entre ses marques. Redescendez, puis contournez-en une`, 'warn', 5, 3);
         break;
       case 'penalty':
         if (mine) {
@@ -685,7 +689,7 @@ export class Game {
     const { course } = this.store.selection;
     const wind = this.windLevel;
     const total = p.finishTime + p.penalty;
-    this.outcome = this.mode === 'training' ? { previous: null, record: false } : this.store.submit(this.mode, course, wind, total);
+    this.outcome = this.mode === 'training' ? { previous: null, record: false } : this.store.submit(this.mode, this.store.raceCourse(course), wind, total);
     this.state = 'finished';
     this.clock = 0;
     this.shown = false;

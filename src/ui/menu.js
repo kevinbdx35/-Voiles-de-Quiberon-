@@ -246,7 +246,7 @@ export class Menu {
             <p class="recap" data-recap hidden></p>
             <button type="button" class="btn primary" data-a="go">Prendre le départ</button>
           </div>
-          <p class="note setup-note">Toutes les épreuves se font en Optimist.</p>
+          <p class="note setup-note">Les épreuves se font en Optimist ou en Fusion, selon votre bateau. La banane de Port-Haliguen se court en J/80.</p>
           ${CREDIT}
         </div>
       </div>`);
@@ -323,7 +323,7 @@ export class Menu {
     const mode = this.event;
     const wind = WIND_LEVELS[this.store.selection.wind] ? this.store.selection.wind : LIVE_FALLBACK;
     this.screens.courses.querySelectorAll('[data-best]').forEach((b) => {
-      const t = this.store.getBest(mode, b.dataset.best, wind);
+      const t = this.store.getBest(mode, this.store.raceCourse(b.dataset.best), wind);
       b.textContent = mode === 'training' ? '' : t ? `Record : ${formatTime(t)}` : 'Pas encore de record';
       // Replié, un parcours ne montre que son temps, s'il en a un.
       this.screens.courses.querySelector(`[data-time="${b.dataset.best}"]`).textContent = mode !== 'training' && t ? formatTime(t) : '';
@@ -437,7 +437,8 @@ export class Menu {
         <h2>Mon bateau</h2>
         <div class="fields">
           <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80', birdyfish: 'Birdyfish', kayak: 'Kayak', paddle: 'Paddle' }, b.type)}
-            <p class="note" data-for="fusion topaz j80 birdyfish kayak paddle">En navigation libre et en balade. Les courses se font en Optimist.</p></div>
+            <p class="note" data-for="fusion">En navigation libre, en balade et en régate, où toute la flotte passe en Fusion.</p>
+            <p class="note" data-for="topaz j80 birdyfish kayak paddle">En navigation libre et en balade. Les courses se font en Optimist ou en Fusion, sauf la banane de Port-Haliguen, courue en J/80.</p></div>
           <div class="field" data-for="fusion topaz kayak"><span class="label" data-crew>Équipage</span>${segmented('crew', { 2: 'À deux', 1: 'En solo' }, String(b.crew))}</div>
           <div class="field"><span class="label">Couleur de coque</span>${swatches('hull', HULL_COLORS.map((c) => [c.name, c.hex]), b.hull)}</div>
           <div class="pair" data-for="optimist fusion topaz j80 birdyfish"><div class="field"><label class="label" for="sail-number">Numéro de voile</label>

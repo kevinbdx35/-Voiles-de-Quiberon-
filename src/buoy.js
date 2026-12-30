@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './geometry.js';
 import { createLabelTexture } from './textures.js';
 
-const COLORS = { red: ['#d8301f', '#f4f5f1'], yellow: ['#f7b50c', '#1d2a36'] };
+const COLORS = { red: ['#d8301f', '#f4f5f1'], yellow: ['#f7b50c', '#1d2a36'], orange: ['#f26a1b', '#f4f5f1'] };
 
 const smooth = (pts) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(36), 28);
 

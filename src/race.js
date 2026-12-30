@@ -7,6 +7,8 @@ import { CLASSES } from './classes.js';
 import { collideBoats, collideRound, speedKnots } from './physics.js';
 
 const RAY_LENGTH = 70;
+/** Échelle des distances de manœuvre d'un parcours : 1 pour les dériveurs, plus pour une série à longue coque. */
+const sizeOf = (def) => Math.max(1, CLASSES[def.cls ?? 'optimist'].length / 3.8);
 export const MARK_RADIUS = 0.62;
 
 const sub = (a, b) => ({ x: a.x - b.x, z: a.z - b.z });
@@ -24,7 +26,7 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export function buildCourse(def) {
   const up = { x: Math.sin(def.windFrom * DEG), z: -Math.cos(def.windFrom * DEG) };
   const right = rightOf(up);
-  const mid = 85; // recentre la zone de course sur l'origine
+  const mid = def.mid ?? 85; // recentre la zone de course sur l'origine
   const at = ([r, u]) => ({ x: right.x * r + up.x * (u - mid), z: right.z * r + up.z * (u - mid) });
 
   const line = (pos, half, dir) => {
@@ -36,7 +38,7 @@ export function buildCourse(def) {
   const start = { kind: 'gate', name: 'Ligne de départ', ...line([0, def.start.y], def.start.half, up) };
   const steps = def.steps.map((s) =>
     s.kind === 'gate'
-      ? { ...s, ...line(s.at, s.half, up) }
+      ? { ...s, ...line(s.at, s.half, s.down ? { x: -up.x, z: -up.z } : up) } // `down` : porte sous le vent, franchie en descendant
       : { ...s, center: at(s.at), p: at(s.at) });
   const f = def.finish;
   const finishDir = f.up ? up : f.side === 'right' ? right : { x: -up.x, z: -up.z };
@@ -68,7 +70,7 @@ export function buildCourse(def) {
   let n = 0;
   for (const s of steps) {
     if (s.kind === 'mark') s.buoys = [put(s.p, s.color, 'mark', String(++n))];
-    else if (s.kind === 'gate') s.buoys = [put(s.a, s.color, 'gate', 'P'), put(s.b, s.color, 'gate', 'P')];
+    else if (s.kind === 'gate') s.buoys = [put(s.a, s.color, 'gate', s.labels?.[0] ?? 'P'), put(s.b, s.color, 'gate', s.labels?.[1] ?? 'P')];
     else s.buoys = [put(s.a, 'red', 'finish', 'A'), put(s.b, 'yellow', 'finish', 'A')];
   }
 
@@ -78,7 +80,7 @@ export function buildCourse(def) {
   const length = after[0] + dist(start.center, steps[0].center);
 
   const shore = def.place ? shoreFor(def.center) : null;
-  return { id: def.id, shore, def, up, right, start, steps, buoys, after, length };
+  return { id: def.id, shore, def, up, right, start, steps, buoys, after, length, size: sizeOf(def) };
 }
 
 function crossSegment(p, q, a, b) {
@@ -126,7 +128,8 @@ export class Race {
     this.running = false;
     this.contacts = new Map(); // paire en contact -> instant où le contact est oublié
     this.clock = 0;
-    this.radius = RACE_RADIUS;
+    this.radius = course.def.radius ?? RACE_RADIUS;
+    this.size = course.size ?? 1;
     this.rank();
   }
 
@@ -149,7 +152,7 @@ export class Race {
         r.penaltyCooldown = Math.max(0, r.penaltyCooldown - dt);
         if (!r.finished && !r.dnf) this.track(r, previous[i], dt);
       });
-      if (this.time > MAX_RACE_TIME) {
+      if (this.time > (this.course.def.maxTime ?? MAX_RACE_TIME)) {
         for (const r of this.racers) if (!r.finished) r.dnf = true;
       }
     }
@@ -190,16 +193,28 @@ export class Race {
       return;
     }
     const h = crossSegment(prev, now, step.a, step.b);
+    if (step.down && r.phase === 1) {
+      // Porte sous le vent : après l'avoir franchie, on remonte en contournant l'une de ses deux marques, jamais entre elles.
+      if (!h || dot(sub(now, prev), step.dir) >= 0) return;
+      if (h.u < 0 || h.u > 1) return this.advance(r, step, dt * (1 - h.t));
+      r.phase = 0;
+      return this.miss(r, step, true);
+    }
     if (!h || dot(sub(now, prev), step.dir) <= 0) return;
-    if (h.u >= 0 && h.u <= 1) this.advance(r, step, dt * (1 - h.t));
+    if (h.u >= 0 && h.u <= 1 && step.down) {
+      r.phase = 1;
+      r.missed = false;
+      r.recover = false;
+    } else if (h.u >= 0 && h.u <= 1) this.advance(r, step, dt * (1 - h.t));
     else if (h.u > -2.2 && h.u < 3.2) this.miss(r, step);
   }
 
-  miss(r, step) {
+  /** @param back porte sous le vent remontée entre ses marques */
+  miss(r, step, back = false) {
     r.recover = true;
     if (r.missed) return;
     r.missed = true;
-    this.emit('missed', { racer: r, step });
+    this.emit('missed', { racer: r, step, back });
   }
 
   advance(r, step, overshoot) {
@@ -318,11 +333,12 @@ export class Race {
   target(r, radius = 3.2) {
     if (!r.started) return this.throughLine(r.state, this.course.start, radius);
     const step = this.course.steps[r.step];
-    if (step.kind !== 'mark') return this.throughLine(r.state, step, radius, r.recover);
+    if (step.kind !== 'mark') return r.phase === 1 ? this.aroundGate(r.state, step, radius) : this.throughLine(r.state, step, radius, r.recover);
+    const k = this.size;
     if (r.phase === 0) {
       // Bouée manquée : repartir franchement en amont, du bon côté, pour reprendre de l'élan.
-      if (r.recover) return add(add(step.p, step.incoming, -13), step.ray1, 7);
-      return add(add(step.p, step.ray1, radius), step.incoming, 1.4);
+      if (r.recover) return add(add(step.p, step.incoming, -13 * k), step.ray1, 7 * k);
+      return add(add(step.p, step.ray1, radius), step.incoming, 1.4 * k);
     }
     // Contournement : viser un point en avance sur le cercle autour de la bouée.
     const rel = norm(sub(r.state, step.p));
@@ -332,20 +348,31 @@ export class Race {
       return a < -0.4 ? a + Math.PI * 2 : a;
     };
     const left = angleTo(step.ray2);
-    if (left < 0.6) return add(add(step.p, step.ray2, radius), step.outgoing, 2.5);
+    if (left < 0.6) return add(add(step.p, step.ray2, radius), step.outgoing, 2.5 * k);
     const adv = Math.min(left, 0.85) * (ccw ? -1 : 1);
     const c = Math.cos(adv);
     const n = Math.sin(adv);
     return { x: step.p.x + (rel.x * c - rel.z * n) * radius * 1.1, z: step.p.z + (rel.x * n + rel.z * c) * radius * 1.1 };
   }
 
+  /** Porte sous le vent franchie : s'écarter vers la marque la plus proche, puis repartir au vent par son extérieur. */
+  aroundGate(s, gate, radius) {
+    const m = dist(s, gate.a) < dist(s, gate.b) ? gate.a : gate.b;
+    const out = norm(sub(m, gate.center));
+    const wide = dot(sub(s, m), out);
+    const clear = radius * 1.6;
+    if (wide < clear * 0.75) return add(add(m, out, clear), gate.dir, radius * 1.2);
+    return add(add(m, out, Math.max(wide, clear)), gate.dir, -6 * this.size);
+  }
+
   /** Segment à traverser pour valider l'étape en cours (null pendant un contournement). */
   opening(r) {
     const line = r.started ? this.course.steps[r.step] : this.course.start;
     if (r.recover || r.phase === 1) return null;
-    if (line.kind === 'mark') return [add(line.p, line.ray1, 1.9), add(line.p, line.ray1, 10)];
+    const k = this.size;
+    if (line.kind === 'mark') return [add(line.p, line.ray1, 1.9 * k), add(line.p, line.ray1, 10 * k)];
     const across = norm(sub(line.b, line.a));
-    return [add(line.a, across, 2.2), add(line.b, across, -2.2)];
+    return [add(line.a, across, 2.2 * k), add(line.b, across, -2.2 * k)];
   }
 
   throughLine(s, line, margin, recover = false) {
@@ -401,10 +428,11 @@ export class Race {
 
 /** Positions de départ décalées, juste sous la ligne, tribord amure au près. */
 export function startGrid(course, count, rng) {
-  const gap = Math.min(6, (course.start.half * 2 - 8) / Math.max(1, count - 1));
+  const k = course.size ?? 1; // les longues coques s'espacent davantage
+  const gap = Math.min(6 * k, (course.start.half * 2 - 8) / Math.max(1, count - 1));
   return Array.from({ length: count }, (_, i) => {
     const across = (i - (count - 1) / 2) * gap + 4;
-    const back = 6 + (i % 2) * 2.4 + rng() * 1.2;
+    const back = (6 + (i % 2) * 2.4 + rng() * 1.2) * k;
     const c = add(add(course.start.center, course.right, across), course.up, -back);
     return { x: c.x, z: c.z, heading: course.def.windFrom * DEG - 0.85 };
   });

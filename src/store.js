@@ -1,5 +1,6 @@
 // Sauvegarde locale, tolérante au mode privé et aux données abîmées.
-import { DEFAULT_BOAT, waterOf } from './config.js';
+import { COURSES, DEFAULT_BOAT, RACE_BOATS, waterOf } from './config.js';
+import { classOf } from './classes.js';
 
 const KEY = 'ocean-race-3d';
 
@@ -47,6 +48,12 @@ export class Store {
 
   bestKey(mode, course, wind) {
     return `${mode}:${course}:${wind}`;
+  }
+
+  /** Parcours d'un record de régate : sa clé d'origine pour l'Optimist et les séries imposées, une clé par autre bateau admis. */
+  raceCourse(course) {
+    const cls = COURSES[course]?.cls || !RACE_BOATS.includes(this.boat.type) ? 'optimist' : classOf(this.boat);
+    return cls === 'optimist' ? course : `${course}@${cls}`;
   }
 
   getBest(mode, course, wind) {

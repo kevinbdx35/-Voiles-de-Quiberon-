@@ -346,7 +346,7 @@ export class Boat {
     this.boom.add(this.sail.group);
     this.jib = M.jib ? new Jib(new Sail({ shape: M.jib.sail ?? 'jib' }), M.jib.sail ? M.jib : null) : null;
     if (this.jib) this.group.add(this.jib.group);
-    this.kite = M.spi && this.player ? new Gennaker(M.spi === true ? null : M.spi) : null;
+    this.kite = M.spi ? new Gennaker(M.spi === true ? null : look.spi ? { ...M.spi, tint: look.spi } : M.spi) : null;
     if (this.kite) this.group.add(this.kite.group);
     this.pennant = new Pennant(this.player ? '#f5b81c' : look.hull);
     this.vane = new THREE.Group();

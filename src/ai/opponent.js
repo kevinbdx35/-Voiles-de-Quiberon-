@@ -2,13 +2,18 @@
 // l'écoute. Il utilise exactement la même physique que le joueur.
 import { clamp, wrap } from '../util.js';
 import { startRighting } from '../physics.js';
+import { CLASSES } from '../classes.js';
 import { avoid, headingTowards, reaches, steerTo } from './navigation.js';
 import { shouldTack } from './strategy.js';
 
 export class Opponent {
   constructor(racer, profile, race, rng) {
     this.racer = racer;
-    this.p = profile;
+    // Longue coque : on contourne plus large, et on se croise de bien plus loin (réglé sur six J/80 : 2 contacts par course).
+    // Fusion, 3,6 m : mêmes contournements que l'Optimist, croisements deux fois plus larges (2 contacts par course aussi).
+    const k = race.size ?? 1;
+    const wide = k > 1 ? k * 2.2 : CLASSES[racer.state.cls].length > 3 ? 2 : 1;
+    this.p = wide === 1 ? profile : { ...profile, berth: profile.berth * wide, rounding: profile.rounding * k, corridor: profile.corridor * k, keep: k };
     this.race = race;
     this.rng = rng;
     this.nav = { tack: 1, direct: false, downSide: 0 };
@@ -18,7 +23,7 @@ export class Opponent {
     this.desired = racer.state.heading;
     this.clock = rng() * 100;
     this.delay = profile.startDelay * (0.7 + rng() * 0.6);
-    this.corridor = profile.corridor * (0.75 + rng() * 0.5);
+    this.corridor = this.p.corridor * (0.75 + rng() * 0.5);
     this.stuck = { best: Infinity, time: 0 };
     this.trimBias = 0;
   }
@@ -46,6 +51,10 @@ export class Opponent {
       this.think();
     }
     this.watchStuck(dt);
+
+    // Spi : envoyé une fois bien abattu, affalé avant de remonter au vent.
+    const { spi } = CLASSES[s.cls];
+    if (spi && !spi.code) s.spiWant = Math.abs(s.twa) > (s.spiWant ? 1.6 : 2.05) && Math.abs(s.heel) < 0.6;
 
     const wobble = Math.sin(this.clock * 0.9) * Math.sin(this.clock * 0.37 + 1) * this.p.wobble;
     s.rudderInput = steerTo(s, this.desired + wobble, this.p.helm);
