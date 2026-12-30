@@ -494,10 +494,10 @@ export function coachBoat() {
 export function lifeboat() {
   const b = new Builder();
   const [L, B] = [14, 5];
-  const [ORANGE, PALE, HULL] = ['#f4631a', '#e6e8e3', '#23292e'];
-  const F = form({ L, B, keel: -0.85, sheer: [2.55, 1.72, 1.58], plan: 0.72, stern: 0.93, hard: 0.36, rake: 1.7 });
+  const [ORANGE, PALE, HULL] = ['#ff5216', '#eef0ec', '#23292e'];
+  const F = form({ L, B, keel: -0.85, sheer: [2.35, 1.5, 1.36], plan: 0.72, stern: 0.93, hard: 0.36, rake: 1.7 });
   const fine = { n: 22, m: 5 };
-  const SPLIT = 0.7; // l'orange s'arrête un peu en arrière de la timonerie
+  const SPLIT = 0.66; // l'orange s'arrête un peu en arrière de la timonerie
   skin(b, F, -9, 0.06, HULL, { ...fine, m: 4 });
   skin(b, F, 0.06, 9, ORANGE, { ...fine, t1: SPLIT, transom: false });
   skin(b, F, 0.06, 9, PALE, { ...fine, n: 10, t0: SPLIT });
@@ -505,30 +505,30 @@ export function lifeboat() {
   deck(b, F, 0.004, 1, '#c9cdc8', 0.06, 12);
   const top = (z) => F.top((z + L / 2) / L);
   // Rouf avant, timonerie orange à pare-brise incliné, puis arrière de timonerie clair.
-  house(b, { z0: -4.3, z1: -1.9, w0: 0.75, w1: 1.5, y: (j) => top(j ? -1.9 : -4.3) - 0.05, h: 2.95, front: 0.9, lean: 0.14, color: ORANGE, screen: 0, over: 0.02 });
-  house(b, { z0: -2.3, z1: 1.5, w0: 1.5, w1: 1.62, y: (j) => top(j ? 1.5 : -2.3) - 0.05, h: 4.05, front: 1.0, back: 0, lean: 0.2, color: ORANGE, side: [[0.24, 0.46], [0.5, 0.72], [0.76, 0.97]], screen: 3, over: 0.06, v: [0.56, 0.9] });
-  house(b, { z0: 1.5, z1: 2.8, w0: 1.62, w1: 1.55, y: (j) => top(j ? 2.8 : 1.5) - 0.05, h: 3.95, front: 0, back: 0.12, lean: 0.2, color: PALE, side: [[0.2, 0.8]], screen: 0, rear: true, over: 0.04, v: [0.56, 0.9] });
-  // Portique : deux jambes, plate-forme, radar, feux et antennes.
+  house(b, { z0: -5.0, z1: -2.5, w0: 0.7, w1: 1.8, y: (j) => top(j ? -2.5 : -5.0) - 0.05, h: 2.42, front: 1.3, lean: 0.22, color: ORANGE, screen: 0, over: 0.02 });
+  house(b, { z0: -3.1, z1: 0.9, w0: 1.85, w1: 1.85, y: (j) => top(j ? 0.9 : -3.1) - 0.05, h: 3.42, front: 1.5, back: 0, lean: 0.3, color: ORANGE, side: [[0.3, 0.5], [0.54, 0.74], [0.78, 0.97]], screen: 3, over: 0.06, v: [0.5, 0.9] });
+  house(b, { z0: 0.9, z1: 3.1, w0: 1.85, w1: 1.75, y: (j) => top(j ? 3.1 : 0.9) - 0.05, h: 3.38, front: 0, back: 0.2, lean: 0.3, color: PALE, side: [[0.08, 0.46], [0.54, 0.9]], screen: 0, rear: true, over: 0.04, v: [0.5, 0.9] });
+  // Mât tripode blanc sur l'arrière de la timonerie : plate-forme, radar, feux et antennes.
   for (const s of [-1, 1]) {
-    b.rod([s * 0.95, 3.98, 2.55], [s * 0.4, 5.55, 2], 0.05, ALU, 0.04, 6);
-    b.rod([s * 0.95, 3.98, 1.55], [s * 0.4, 5.55, 2], 0.04, ALU, 0.035, 6);
-    b.rod([s * 0.32, 5.6, 2], [s * 0.38, 7.7, 2.05], 0.012, WHITE, 0.006, 4);
+    b.rod([s * 1.05, 3.4, 2.75], [s * 0.38, 5.2, 2.1], 0.07, PALE, 0.05, 6);
+    b.rod([s * 1.05, 3.4, 1.35], [s * 0.38, 5.2, 2.1], 0.06, PALE, 0.045, 6);
+    b.rod([s * 0.32, 5.25, 2.1], [s * 0.38, 7.3, 2.15], 0.012, WHITE, 0.006, 4);
   }
-  b.add(new THREE.BoxGeometry(1.0, 0.06, 0.6), ALU, { pos: [0, 5.58, 2] });
-  b.add(new THREE.CylinderGeometry(0.32, 0.34, 0.2, 14), WHITE, { pos: [0, 5.05, 1.75] });
-  b.rod([0, 5.6, 2], [0, 6.7, 2], 0.035, ALU, 0.025, 6);
-  b.add(new THREE.SphereGeometry(0.07, 8, 6), '#f4f4ee', { pos: [0, 6.76, 2] });
-  b.rod([-0.55, 6.2, 2], [0.55, 6.2, 2], 0.015, ALU, 0.015, 4);
-  b.rod([0, 4.1, -1.1], [0.02, 6.4, -1.0], 0.012, WHITE, 0.006, 4);
-  for (const x of [-0.5, 0.5]) b.add(new THREE.CylinderGeometry(0.09, 0.07, 0.12, 8), ALU, { pos: [x, 4.2, -1.15], rot: [Math.PI / 2, 0, 0] }); // projecteurs
+  b.add(new THREE.BoxGeometry(1.0, 0.07, 0.7), PALE, { pos: [0, 5.22, 2.1] });
+  b.add(new THREE.CylinderGeometry(0.34, 0.36, 0.2, 14), WHITE, { pos: [0, 4.55, 1.7] });
+  b.rod([0, 5.25, 2.1], [0, 6.5, 2.1], 0.045, PALE, 0.03, 6);
+  b.add(new THREE.SphereGeometry(0.07, 8, 6), '#f4f4ee', { pos: [0, 6.56, 2.1] });
+  b.rod([-0.6, 5.95, 2.1], [0.6, 5.95, 2.1], 0.018, PALE, 0.018, 4);
+  b.rod([0, 3.5, -0.9], [0.02, 5.9, -0.8], 0.012, WHITE, 0.006, 4);
+  for (const x of [-0.5, 0.5]) b.add(new THREE.CylinderGeometry(0.09, 0.07, 0.12, 8), ALU, { pos: [x, 3.56, -1.35], rot: [Math.PI / 2, 0, 0] }); // projecteurs
   // Rambarde continue, bouées couronne à l'arrière, radeau et défenses noires d'un bateau à poste.
   rail(b, F, [0.02, 0.08, 0.16, 0.25, 0.35, 0.46, 0.58, 0.7, 0.82, 0.93, 0.995], 0.95, { inset: 0.1, low: true, wire: 0.02, join: true });
   for (const s of [-1, 1]) {
-    b.add(new THREE.TorusGeometry(0.28, 0.07, 7, 16), '#e8622c', { pos: [s * 2.15, top(4.6) + 0.55, 4.6], rot: [0, Math.PI / 2, 0] });
-    for (const z of [-2.6, -0.6, 1.4, 3.4, 5.2]) fender(b, s * (F.half((z + L / 2) / L) + 0.16), 1.05, z, '#1d2125');
+    b.add(new THREE.TorusGeometry(0.28, 0.07, 7, 16), '#e8622c', { pos: [s * 2.15, top(5.4) + 0.55, 5.4], rot: [0, Math.PI / 2, 0] });
+    for (const z of [-2.6, -0.6, 1.4, 3.4, 5.2]) fender(b, s * (F.half((z + L / 2) / L) + 0.16), 0.9, z, '#1d2125');
   }
-  b.capsule([-0.55, top(-4.9) + 0.3, -4.9], [0.55, top(-4.9) + 0.3, -4.9], 0.28, ORANGE);
-  b.add(new THREE.BoxGeometry(1.5, 0.55, 0.9), '#c9cdc8', { pos: [0, top(4.2) + 0.28, 4.2] });
+  b.capsule([-0.5, top(-5.6) + 0.3, -5.6], [0.5, top(-5.6) + 0.3, -5.6], 0.26, ORANGE);
+  b.add(new THREE.BoxGeometry(1.5, 0.55, 0.9), '#c9cdc8', { pos: [0, top(4.6) + 0.28, 4.6] });
   // Marquage de coque : bandes posées sur le bordé, à habiller d'une image à deux lignes (« SNS 142 » en haut, « SNSM » en bas).
   const [pos, uv, idx] = [[], [], []];
   const band = (side, t0, t1, drop, tall, row) => {
@@ -547,8 +547,8 @@ export function lifeboat() {
     }
   };
   for (const side of [-1, 1]) {
-    band(side, 0.15, 0.34, 0.32, 0.5, 0.5);
-    band(side, 0.56, 0.69, 0.4, 0.62, 0);
+    band(side, 0.13, 0.32, 0.3, 0.48, 0.5);
+    band(side, 0.5, 0.63, 0.34, 0.58, 0);
   }
   const marks = new THREE.BufferGeometry();
   marks.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
