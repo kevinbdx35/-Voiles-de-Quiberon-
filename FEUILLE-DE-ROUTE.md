@@ -66,6 +66,8 @@ Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et c
 - Terminé, sur la branche : 90 bateaux amarrés sur les pontons B et C du Porigo, posés après ceux de Castéro, dont les 618 bateaux gardent leur empreinte. Aucune allée fermée au Porigo. Le ponton A reste vide : avec des bateaux, les allées môle central-A et A-B ne se remontent plus au vent. Les rangées de C s'arrêtent à 12 m de sa barre en T, pour qu'un kayak ne reste pas pris dans l'angle.
 - Test des bateaux amarrés : valeurs de Castéro gardées et vérifiées à part, valeurs du Porigo ajoutées, grille d'accès élargie au Porigo (accord du 30 décembre 2026). Il dure environ trois fois plus longtemps sur la machine chargée.
 
+- Contrôles du 30 décembre 2026 avant demande de publication : `npm test` complet et build passés ; 1 060 048 triangles dans l'avant-port en qualité moyenne (un seul point de vue) ; `npm test` 14 min 12 s sur la machine chargée, dont le test des bateaux amarrés 3 min 10 s mesuré seul. Durée sur le serveur de publication non mesurée. Reste : essai sur téléphone, accord de publication.
+
 ### Étude : ouvrir la porte du Mané selon la marée réelle
 
 À étudier seulement ; rien n'est commencé et aucun code du jeu n'a changé.
