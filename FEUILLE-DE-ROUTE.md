@@ -62,6 +62,7 @@ Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et c
 - Terminé, sur la branche : marquage « SNS 142 » et « SNSM » ; contacts par cinq disques alignés, comme les bateaux du mouillage (plus étroits que la coque : on peut l'effleurer de près d'un mètre).
 
 - Terminé, sur la branche : vedette SNSM refaite d'après les photos (coque à bouchain et arête, étrave en « < », timonerie longue et basse, mât tripode), proportions à l'œil. Forme jugée « mieux » le 30 décembre 2026 ; reste possible : nom à l'arrière, fenêtres arrondies, amarres.
+- Terminé, sur la branche : fente de l'étrave de la vedette fermée (les deux bords de la coque se rejoignent), contrôlée en image, pas encore dans le jeu sur téléphone.
 - Terminé, sur la branche : 90 bateaux amarrés sur les pontons B et C du Porigo, posés après ceux de Castéro, dont les 618 bateaux gardent leur empreinte. Aucune allée fermée au Porigo. Le ponton A reste vide : avec des bateaux, les allées môle central-A et A-B ne se remontent plus au vent. Les rangées de C s'arrêtent à 12 m de sa barre en T, pour qu'un kayak ne reste pas pris dans l'angle.
 - Test des bateaux amarrés : valeurs de Castéro gardées et vérifiées à part, valeurs du Porigo ajoutées, grille d'accès élargie au Porigo (accord du 30 décembre 2026). Il dure environ trois fois plus longtemps sur la machine chargée.
 
