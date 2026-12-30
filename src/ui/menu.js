@@ -406,7 +406,10 @@ export class Menu {
   buildLogbook() {
     this.add('logbook', `
       <div class="panel wide solid">
-        <h2>Carnet de bord</h2>
+        <header class="head">
+          <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+          <h2>Carnet de bord</h2>
+        </header>
         <p class="lede" data-total></p>
         <ol class="log"></ol>
         <div class="row sticky"><button type="button" class="btn primary" data-back>Retour</button></div>
@@ -434,7 +437,10 @@ export class Menu {
     const b = this.store.boat;
     const n = this.add('customize', `
       <div class="panel">
-        <h2>Mon bateau</h2>
+        <header class="head">
+          <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+          <h2>Mon bateau</h2>
+        </header>
         <div class="fields">
           <div class="field"><span class="label">Bateau</span>${segmented('type', { optimist: 'Optimist', fusion: 'Fusion Plus', topaz: 'Topaz 16', j80: 'J/80', birdyfish: 'Birdyfish', kayak: 'Kayak', paddle: 'Paddle' }, b.type)}
             <p class="note" data-for="fusion">En navigation libre, en balade et en régate, où toute la flotte passe en Fusion.</p>
@@ -449,7 +455,6 @@ export class Menu {
           <div class="field"><span class="label">Gilet</span>${swatches('jacket', JACKETS, b.sailor.jacket)}</div>
           <div class="field"><span class="label">Peau</span>${swatches('skin', SKINS.map((s, i) => [`Teinte ${i + 1}`, s, i]), b.sailor.skin)}</div>
         </div>
-        <div class="row"><button type="button" class="btn primary" data-back>Terminé</button></div>
       </div>
       <p class="drag-hint">Glissez pour tourner autour du bateau</p>`);
     const showType = () => {
@@ -531,7 +536,10 @@ export class Menu {
   buildCommands() {
     this.add('commands', `
       <div class="panel wide">
-        <h2>Commandes</h2>
+        <header class="head">
+          <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+          <h2>Commandes</h2>
+        </header>
         <div class="keys">
           ${COMMANDS.map(([title, list]) => `<div><h3>${title}</h3><dl>${list.map(([k, t]) => `<div><dt>${k.map((x) => `<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl></div>`).join('')}
         </div>
@@ -545,7 +553,10 @@ export class Menu {
     const link = (url, text) => `<a href="${url}" target="_blank" rel="noreferrer">${text}</a>`;
     this.add('about', `
       <div class="panel wide solid">
-        <h2>À propos</h2>
+        <header class="head">
+          <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+          <h2>À propos</h2>
+        </header>
         <p class="promise">Ce jeu est gratuit, et il le restera toujours.</p>
         <p>Voiles de Quiberon se joue sans compte, sans achat et sans publicité.</p>
         <div class="facts">
