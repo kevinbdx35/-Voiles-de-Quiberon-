@@ -46,7 +46,10 @@ Branche `regates-j80-fusion`.
 - Petits défauts visuels, détails des bateaux, imperfections des ports, lisibilité, petits problèmes de navigation, corrections ponctuelles. Une intervention = un défaut.
 - Correction de la perte de 27 tampons GPU à chaque changement de plan d'eau.
 
-État : non commencé.
+Branche `micro-ajustements`.
+
+- Terminé, sur la branche : perte de tampons GPU corrigée (les maillages instanciés du décor sont libérés) ; nombre de tampons stable sur cinq allers-retours.
+- En cours : audit des écrans « Mon bateau », « Réglages », pause et résultats, à valider avant de les modifier.
 
 ## 1.17.0 : sons
 
@@ -97,7 +100,7 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 
 ## Problèmes connus
 
-- **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, déjà dans la 1.13.0. Correction prévue en 1.16.0.
+- **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, jusqu'à la 1.15.0. Corrigé sur la branche de la 1.16.0, pas encore publié.
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
 - **Durée des tests** : avec le test des pontons étendu, `npm test` dure environ moitié plus longtemps qu'avant. À mesurer sur une machine au repos et sur le déploiement.
 
