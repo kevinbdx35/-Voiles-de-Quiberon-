@@ -10,6 +10,7 @@ Dernière mise à jour : 30 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.15.0 | 30 décembre 2026 | Régate J/80 « Banane de Port-Haliguen » (pavillon Q), Fusion ouvert aux régates de l'Optimist avec ses propres records |
 | 1.14.0 | 30 décembre 2026 | 618 bateaux amarrés sur les neuf pontons de Castéro, cinq allées fermées par une ligne de flotteurs, mémoire de la flotte libérée |
 | 1.13.0 | 29 décembre 2026 | Mur et porte du Mané infranchissables (règle du jeu), eau retenue dans le bassin du Mané et le vieux port, vieux phare, pontons des bassins fermés |
 | 1.12.0 | 29 décembre 2026 | Balade « De port en port », feux de la passe, « À propos » |
@@ -26,15 +27,15 @@ Les versions antérieures sont dans l'historique Git (`chore(release)`).
 
 Publiée le 30 décembre 2026, contrôlée en ligne. Détail dans les versions publiées ci-dessus.
 
-## 1.15.0 : régates J/80 et Fusion (en cours)
+## 1.15.0 : régates J/80 et Fusion (publiée)
 
-Branche `regates-j80-fusion`.
+Publiée le 30 décembre 2026, contrôlée en ligne.
 
-- Terminé, sur la branche : régate J/80 « Banane de Port-Haliguen » (pavillon Q : départ, marque 1, marque 2, porte 3, deux tours, arrivée au vent) ; le Fusion admis aux régates de l'Optimist, avec ses propres records ; les régates en Optimist gardent leurs réglages.
+- Terminé : régate J/80 « Banane de Port-Haliguen » (pavillon Q : départ, marque 1, marque 2, porte 3, deux tours, arrivée au vent) ; le Fusion admis aux régates de l'Optimist, avec ses propres records ; les régates en Optimist gardent leurs réglages.
 - Parcours contrôlé sur le schéma « Zone B, Région Bretagne » des instructions de course : marques 1 et 2 orange à contourner bâbord, la 2 à gauche de la 1 face au vent ; porte 3 orange, 3A à gauche et 3B à droite ; arrivée au vent. Le schéma n'est pas coté : les distances sont un choix de jeu.
 - Contrôles passés : simulation de toutes les régates, dont la banane et cinq régates en Fusion, `npm test`, build.
 - Non commencé : changement de parcours en course ; les autres parcours du schéma (pavillons R, R+S, Q+G).
-- Reste : essai sur un vrai téléphone, puis accord de publication.
+- Non vérifié avant publication : une régate jouée jusqu'à l'arrivée dans le navigateur, et l'essai sur un vrai téléphone.
 
 ## 1.16.0 : micro-ajustements
 
@@ -45,7 +46,8 @@ Branche `regates-j80-fusion`.
 Branche `micro-ajustements`.
 
 - Terminé, sur la branche : perte de tampons GPU corrigée (les maillages instanciés du décor sont libérés) ; nombre de tampons stable sur cinq allers-retours.
-- En cours : audit des écrans « Mon bateau », « Réglages », pause et résultats, à valider avant de les modifier.
+- Terminé, sur la branche : écran « Réglages » au nouveau style (flèche de retour, panneau opaque, plus de bouton « Terminé »).
+- À faire : « Mon bateau », puis « Commandes », « À propos » et « Carnet de bord » ; résultats à auditer après capture ; pause inchangée.
 
 ## 1.17.0 : sons
 
