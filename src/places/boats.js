@@ -508,7 +508,8 @@ export function lifeboat() {
   const chine = (t) => 0.08 + 0.34 * fore(t, 0.45) ** 1.5;
   const edge = (t) => lerp(chine(t), sheer(t), 0.46);
   const low = (t) => KEEL + (chine(0) - KEEL) * fore(t, 0.2) ** 2;
-  const half = (t) => (B / 2) * Math.max(0.012, Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) ** 0.95) * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
+  // Largeur nulle à l'étrave : les deux bords s'y rejoignent, sans fente.
+  const half = (t) => (B / 2) * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) ** 0.95 * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
   const near = (t) => Math.min(1, t * 2.2);
   const lines = (t) => {
     const z = -L / 2 + t * L;
