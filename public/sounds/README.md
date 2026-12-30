@@ -19,6 +19,6 @@ Source : Joseph SARDIN, [BigSoundBank.com](https://bigsoundbank.com), licence CC
 | `splash.mp3` | [Splash, Big #1](https://bigsoundbank.com/s1519.html) | dessalage, coque qui retombe |
 | `ratchet.mp3` | [Small ratchet](https://bigsoundbank.com/s0794.html), de 1,3 à 5,3 s | cliquet de l'écoute au virement et à l'empannage |
 | `horn.mp3` | [Gas fog horn #2](https://bigsoundbank.com/s1049.html) | corne de départ et d'arrivée |
-| `bell.mp3` | [Bell #3](https://bigsoundbank.com/s2115.html), de 0 à 2,5 s | cloche de passage de marque |
+| `bell.mp3` | [Bell #3](https://bigsoundbank.com/s2115.html), de 0 à 2,5 s | cloche d'étape en balade et à l'école (pas en régate) |
 | `sea.mp3` | [Sea: Waves](https://bigsoundbank.com/s0266.html), de 20 à 34 s | fond de mer |
 | `bow.mp3` | [Rowing Quickly](https://bigsoundbank.com/s1513.html), de 0 à 9 s | paquets d'eau à l'étrave dans le clapot |
