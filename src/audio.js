@@ -16,9 +16,10 @@ const VOICES = {
 };
 const NOISE = 7; // durée de la boucle de bruit (s)
 
-/** Enregistrements de `public/sounds` : toile, nylon, cordage et winch ; mâts et goélands du port. */
+/** Enregistrements de `public/sounds` : toile, nylon, cordage et winch ; goélands du port ; fonds d'ambiance joués en boucle. */
 const GULLS = ['gulls-1', 'gulls-2', 'gulls-3'];
-const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'masts', ...GULLS];
+const BEDS = ['masts', 'harbour', 'rain', 'surf']; // vent dans les mâts, fond du port, pluie sur l'eau, petites vagues sur la plage
+const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', ...GULLS, ...BEDS];
 /** Froissements isolés dans `nylon` : début et durée (s). */
 const RUBS = [[0.33, 0.54], [1.37, 0.52], [2.55, 0.55], [4.5, 0.42], [5.04, 0.4], [6.34, 0.42], [7.84, 0.5]];
 
@@ -114,6 +115,7 @@ export class AudioEngine {
     this.sheet = null;
     this.kite = { spi: 0, fill: 0 };
     this.takes = {};
+    this.beds = {};
     this.ready = Promise.all(TAKES.map((name) => this.load(name)));
   }
 
@@ -124,7 +126,7 @@ export class AudioEngine {
       if (!res.ok) throw new Error(res.status);
       this.takes[name] = await this.ctx.decodeAudioData(await res.arrayBuffer());
       if (name === 'flag-wind') this.flogging(this.takes[name]);
-      if (name === 'masts') this.whistling(this.takes[name]);
+      if (BEDS.includes(name)) this.beds[name] = this.bed(name);
     } catch (err) {
       console.warn(`Son ${name} indisponible`, err);
     }
@@ -155,18 +157,24 @@ export class AudioEngine {
     this.flog = { src, g };
   }
 
-  /** Vent dans les mâts du port, en boucle sans raccord audible ; muet loin des pontons. */
-  whistling(take) {
+  /** Fond d'ambiance : un enregistrement ramené à un canal, en boucle sans raccord audible, muet au départ. Seule la boucle reste en mémoire. */
+  bed(name) {
     const c = this.ctx;
+    const take = this.takes[name];
+    delete this.takes[name];
     const rate = take.sampleRate;
     const skip = Math.floor(rate * 0.15); // le début d'un extrait découpé peut grésiller
     const fade = Math.floor(rate * 1.5);
-    const from = take.getChannelData(0);
-    const len = from.length - skip * 2 - fade;
+    const len = take.length - skip * 2 - fade;
     const buffer = c.createBuffer(1, len, rate);
     const d = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = from[skip + i];
-    for (let i = 0; i < fade; i++) d[i] = d[i] * Math.sin((i / fade) * 1.5708) + from[skip + len + i] * Math.cos((i / fade) * 1.5708);
+    const n = take.numberOfChannels;
+    for (let ch = 0; ch < n; ch++) {
+      const from = take.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] += from[skip + i] / n;
+      // Raccord à puissance constante : la fin de l'extrait se fond dans le début de la boucle.
+      for (let i = 0; i < fade; i++) d[i] += (from[skip + len + i] * Math.cos((i / fade) * 1.5708) - from[skip + i] * (1 - Math.sin((i / fade) * 1.5708))) / n;
+    }
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
@@ -175,7 +183,7 @@ export class AudioEngine {
     g.gain.value = 0;
     src.connect(pan).connect(g).connect(this.ambient);
     src.start(0, between(0, len / rate));
-    this.masts = { g, pan };
+    return { g, pan };
   }
 
   /** Goélands du port : une phrase enregistrée, tirée au sort, qui entre et sort en douceur. */
@@ -250,7 +258,10 @@ export class AudioEngine {
     // La mer, et le ressac quand la plage est proche.
     set(this.sea.g.gain, (0.2 + (wind.strength ?? 0.4) * 0.22) * (0.8 + 0.4 * this.swell) * k, 0.9);
     const roll = 0.5 + 0.5 * Math.sin(t * 0.9 + Math.sin(t * 0.23) * 1.6);
-    set(this.surf.g.gain, shore * (0.05 + 0.3 * roll ** 2) * k, 0.35);
+    // Près de la plage, de vraies petites vagues ; le ressac synthétisé ne sert que si l'enregistrement manque.
+    const { surf, rain: drops } = this.beds;
+    if (surf) set(surf.g.gain, shore * 0.8 * k, 0.6);
+    set(this.surf.g.gain, surf ? 0 : shore * (0.05 + 0.3 * roll ** 2) * k, 0.35);
     set(this.surf.f.frequency, 380 + 500 * roll, 0.35);
 
     // L'eau sur la coque : un filet qui monte avec la vitesse, puis un pétillement d'écume.
@@ -259,13 +270,21 @@ export class AudioEngine {
     const run = clamp((speed - 0.25) / 3.4, 0, 1.2);
     set(this.hull.g.gain, run ** 1.2 * 0.5 * voice.water * (1 - 0.72 * flight) * (0.85 + 0.3 * Math.random()) * k, 0.15);
     set(this.hull.f.frequency, voice.hiss * (0.75 + run * 0.7) * (1 + 1.6 * flight), 0.3);
-    set(this.rain.g.gain, rain * 0.2 * k, 0.6);
+    // La pluie : de vraies gouttes sur l'eau ; le souffle synthétisé ne sert que si l'enregistrement manque.
+    if (drops) set(drops.g.gain, rain * 2 * k, 0.6);
+    set(this.rain.g.gain, drops ? 0 : rain * 0.2 * k, 0.6);
     set(this.rain.f.frequency, 1900 + 1500 * rain, 0.6);
     set(this.wash.g.gain, run ** 2 * 0.13 * voice.water * k, 0.25);
     // Le port : le vent siffle dans les mâts des bateaux amarrés, d'autant plus qu'il est fort et qu'on est près des pontons.
-    if (this.masts) {
-      set(this.masts.g.gain, (harbour?.near ?? 0) * (0.06 + 0.5 * smoothstep(2.5, 9, wind.speed)) * breath * k, 0.8);
-      set(this.masts.pan.pan, (harbour?.pan ?? 0) * 0.7, 0.6);
+    const { masts, harbour: port } = this.beds;
+    if (masts) {
+      set(masts.g.gain, (harbour?.near ?? 0) * (0.06 + 0.5 * smoothstep(2.5, 9, wind.speed)) * breath * k, 0.8);
+      set(masts.pan.pan, (harbour?.pan ?? 0) * 0.7, 0.6);
+    }
+    // Le fond du port : l'eau, les coques et la vie du quai, sous le vent des mâts.
+    if (port) {
+      set(port.g.gain, (harbour?.near ?? 0) * 1.3 * k, 0.8);
+      set(port.pan.pan, (harbour?.pan ?? 0) * 0.5, 0.6);
     }
     if (muted) return;
 

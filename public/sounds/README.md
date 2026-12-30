@@ -11,3 +11,6 @@ Source : Joseph SARDIN, [BigSoundBank.com](https://bigsoundbank.com), licence CC
 | `winch.mp3` | [Manual winch #1](https://bigsoundbank.com/s0901.html) | écoute reprise au winch, J/80 |
 | `masts.mp3` | [Masts whistling #1](https://bigsoundbank.com/s2443.html), de 59 à 80 s | vent dans les mâts des bateaux amarrés, Port-Haliguen |
 | `gulls-1.mp3` à `gulls-3.mp3` | [Gulls on the harbor](https://bigsoundbank.com/s2573.html), de 3,5 à 9,5 s, de 13,5 à 24,5 s et de 32,5 à 42,5 s | goélands du port |
+| `harbour.mp3` | [Small fishing port #1](https://bigsoundbank.com/s2571.html), de 64 à 88 s | fond sonore de Port-Haliguen |
+| `rain.mp3` | [Rain on puddle](https://bigsoundbank.com/s1290.html), de 10 à 21 s | pluie sur l'eau |
+| `surf.mp3` | [Beach: Small Waves](https://bigsoundbank.com/s0265.html), de 5 à 19 s | petites vagues près de la plage |
