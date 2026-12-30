@@ -352,23 +352,35 @@ export const MOORED = [
 
 // --- À quai, le long d'un ponton : formes simples, sans nom ni marque. Dimensions dans berths.js (KINDS) ---
 
-/** Voilier de croisière amarré, voiles ferlées. `lite` : sans filières ni haubans, coque à grosses facettes ; de loin, ou en qualité basse. */
+/**
+ * Voilier de croisière amarré, voiles ferlées. `lite` : sans filières ni haubans, coque à grosses facettes ; de loin, ou en qualité basse.
+ * `lite` valant 'far' : la silhouette seule (coque, rouf, mât), pour les pontons éloignés.
+ */
 function berthedYacht(L, B, draft, lite) {
   const k = L / 9.6;
+  const far = lite === 'far';
   const F = form({ L, B, keel: -0.5 * k, sheer: [1.32 * k, 1.04 * k, 1.02 * k], plan: 0.95, stern: 0.76, hard: 0.6, rake: 1.1 * k });
-  const fine = lite ? { n: 7, m: 3 } : { n: 12, m: 4 };
+  const fine = far ? { n: 4, m: 2 } : lite ? { n: 7, m: 3 } : { n: 12, m: 4 };
   const [tint, b] = [new Builder(), new Builder()];
   shell(tint, F, { bottom: null, stripe: null, rub: null, fine });
   skin(b, F, -9, 0.05, '#28384a', { ...fine, out: 0.012 });
+  const top = 1.58 * k;
+  const mast = { z: -0.1 * L, y: top, top: 1.38 * L };
+  if (far) {
+    deck(b, F, 0.004, 1, GEL, 0, 3);
+    b.add(new THREE.BoxGeometry(0.5 * B, top - 1.0 * k, 0.33 * L), GEL, { pos: [0, (top + 1.0 * k) / 2, -0.05 * L] });
+    b.add(new THREE.BoxGeometry(0.16, draft - 0.3, 0.16 * L), '#28384a', { pos: [0, -(draft + 0.3) / 2, 0.02 * L] });
+    b.rod([0, mast.y, mast.z], [0, mast.top, mast.z + 0.2], 0.085 * k, ALU, 0.06 * k, 3);
+    b.rod([0, top + 0.75, mast.z + 0.1], [0, top + 0.75, mast.z + 0.36 * L], 0.13, '#2d4f7c', 0.13, 3);
+    return { tint, b };
+  }
   deck(b, F, 0.004, 0.62, GEL, 0.06, lite ? 4 : 7);
   well(b, F, 0.62, 0.95, 0.62 * k, { inset: 0.5 * k, sole: '#b59668', n: lite ? 3 : 7 });
   deck(b, F, 0.95, 1, GEL, 0, 1);
-  const top = 1.58 * k;
   house(b, { z0: -0.22 * L, z1: 0.115 * L, w0: 0.17 * B, w1: 0.33 * B, y: 1.03 * k, h: top, front: 0.8 * k, lean: 0.13 * k, side: [[0.2, 0.44], [0.5, 0.86]], screen: 0, over: 0.01 });
   // Quille et safran : c'est sur eux que le bateau se pose.
   b.add(new THREE.BoxGeometry(0.16, draft - 0.3, 0.16 * L), '#28384a', { pos: [0, -(draft + 0.3) / 2, 0.02 * L] });
   b.add(new THREE.BoxGeometry(0.06, draft * 0.75, 0.05 * L), '#28384a', { pos: [0, -draft * 0.4, 0.43 * L] });
-  const mast = { z: -0.1 * L, y: top, top: 1.38 * L };
   if (lite) b.rod([0, mast.y, mast.z], [0, mast.top, mast.z + 0.2], 0.075 * k, ALU, 0.05 * k, 5);
   else {
     rig(b, { ...mast, beam: 0.45 * B, chain: 1.1 * k, stem: [0, 1.34 * k, -0.49 * L], stern: [0, 1.06 * k, 0.49 * L], r: 0.08 * k, wire: 0.01 });
@@ -380,14 +392,21 @@ function berthedYacht(L, B, draft, lite) {
   return { tint, b };
 }
 
-/** Vedette à timonerie amarrée. */
+/** Vedette à timonerie amarrée. Mêmes niveaux que le voilier. */
 function berthedMotor(L, B, lite) {
   const k = L / 8.2;
+  const far = lite === 'far';
   const F = form({ L, B, keel: -0.45 * k, sheer: [1.42 * k, 1.02 * k, 0.98 * k], hard: 0.38, rake: 1.0 * k, stern: 0.9 });
-  const fine = lite ? { n: 7, m: 3 } : { n: 12, m: 4 };
+  const fine = far ? { n: 4, m: 2 } : lite ? { n: 7, m: 3 } : { n: 12, m: 4 };
   const [tint, b] = [new Builder(), new Builder()];
   shell(tint, F, { bottom: null, stripe: null, rub: null, fine });
   skin(b, F, -9, 0.05, '#28384a', { ...fine, out: 0.012 });
+  if (far) {
+    deck(b, F, 0.004, 1, GEL, 0, 3);
+    b.add(new THREE.BoxGeometry(0.68 * B, 1.3 * k, 0.3 * L), GEL, { pos: [0, 1.75 * k, -0.05 * L] });
+    b.add(new THREE.BoxGeometry(0.7 * B, 0.5 * k, 0.24 * L), '#33414d', { pos: [0, 1.85 * k, -0.06 * L] });
+    return { tint, b };
+  }
   skin(b, F, (t) => F.top(t) - 0.06, 9, DARK, { ...fine, m: 1, out: 0.022 });
   deck(b, F, 0.004, 0.55, GEL, 0.05, lite ? 4 : 7);
   well(b, F, 0.55, 0.96, 0.4 * k, { inset: 0.16, n: lite ? 3 : 7 });
@@ -401,7 +420,7 @@ function berthedMotor(L, B, lite) {
   return { tint, b };
 }
 
-/** Modèles des bateaux amarrés, par type de berths.js. Coque à teinter d'un côté, pont et gréement de l'autre. */
+/** Modèles des bateaux amarrés, par type de berths.js. Coque à teinter d'un côté, pont et gréement de l'autre. `lite` : false, true ou 'far'. */
 export const BERTH_MODELS = {
   cruiser: (lite) => berthedYacht(9.6, 3.2, 1.45, lite),
   sloop: (lite) => berthedYacht(7.6, 2.7, 1.2, lite),

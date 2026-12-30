@@ -9,8 +9,34 @@ import { PONTOONS } from './pontoons.data.js';
 import { DRAWN, PILE_RADIUS, axes, legs, seabed, widthOf } from './pontoons.js';
 import { makeRng } from '../util.js';
 
-/** Pontons garnis. Un essai : les deux pontons H et I de la darse de Castéro, et rien d'autre. */
-export const BERTHED = ['castero-h', 'castero-i'];
+/**
+ * Pontons garnis : la darse de Castéro. H et I d'abord : ils ont été garnis les premiers, et la suite de nombres ne doit pas changer pour eux.
+ * Rien sur le quai, le ponton de la digue ouest, les barres en T, ni au Porigo, au Mané ou au vieux port.
+ */
+export const BERTHED = ['castero-h', 'castero-i', 'castero-d', 'castero-e', 'castero-f', 'castero-g', 'castero-j', 'castero-k', 'castero-l'];
+
+/**
+ * Allées fermées au joueur : trop étroites pour y laisser un chenal entre deux rangées. Un choix de jeu, pas un relevé.
+ * `sides` : les bords de ponton qui donnent sur l'allée (1 : à droite du sens de parcours) ; ils sont garnis sans chenal.
+ * La fermeture est une ligne droite, de `from` (point du tracé d'un ponton) à `to`, ou, sans `to`, perpendiculaire au tronçon qui arrive
+ * en `from`, à sa gauche, jusqu'à la digue. Une ligne de flotteurs la montre.
+ */
+export const SHUT = [
+  { name: 'D-E', sides: [['castero-d', 1], ['castero-e', -1]], from: ['castero-e', 2] },
+  { name: 'E-F', sides: [['castero-e', 1], ['castero-f', -1]], from: ['castero-e', 3], to: ['castero-f-bar', 0] },
+  { name: 'F-G', sides: [['castero-f', 1], ['castero-g', -1]], from: ['castero-f-bar', 2], to: ['castero-g-bar', 0] },
+  // Orientées est-ouest : même avec 20 m de chenal, un quillard n'en ressort pas contre le vent.
+  { name: 'J-K', sides: [['castero-j', 1], ['castero-k', -1]], from: ['castero-j-bar', 2], to: ['castero-k-bar', 0] },
+  // De K, seul le second tronçon borde l'allée ; le premier donne sur l'angle que K fait avec L, côté Mané.
+  { name: 'K-L', sides: [['castero-k', 1, [1]], ['castero-l', -1]], from: ['castero-k-bar', 2], to: ['castero-l', 3] },
+];
+
+/**
+ * Derrière la racine de H et I, un passage relierait le fond de l'allée G-H à celui de l'allée I-J. Or pontoons.data.js y signale une
+ * liaison de 17 m vers l'accès du quai (OpenStreetMap 810560753), non recensée, donc absente du jeu. Ce passage est fermé au contact par une
+ * ligne de flotteurs, de la racine de H et I au point le plus proche de l'accès du quai. Un choix de jeu : ni ponton dessiné, ni donnée ajoutée.
+ */
+export const LINK = { name: 'racine de H et I', from: ['castero-h', 0], to: 'castero-quay' };
 
 /**
  * Types de bateaux : longueur, largeur et tirant d'eau (m), part dans la flotte. Formes courantes, aucun modèle précis.
@@ -33,6 +59,11 @@ const AGROUND = -1; // au-dessus, le fond porterait le bateau dès la mi-marée 
 export const CHANNEL = 20; // eau laissée libre au milieu d'une allée (m) : un choix de jeu, pas un relevé. À 16 m, un J/80 ne ressort pas de l'allée H-I par vent d'est
 export const CLOSE = 10; // un creux plus étroit, entre deux rangées ou contre un ponton, est fermé au contact : aucune coque du jeu n'y fait demi-tour (m)
 const FLOATS = 0.8; // entre deux flotteurs d'une ligne qui ferme un fond d'allée (m)
+const HOOK = 12; // un tronçon plus court est un retour de bout de ponton ou une attache au quai : rien dessus, comme sur une barre en T (m)
+const BOW = 1; // entre deux étraves qui se font face dans une allée fermée (m)
+const LINE = 1.6; // entre deux flotteurs de la ligne qui ferme une allée (m)
+const WALL = 0.5; // demi-épaisseur de l'emprise d'une ligne de fermeture (m)
+const DRY = 3; // au-dessus, le fond n'est jamais couvert : la ligne de fermeture s'arrête à la digue (m)
 const SIGHT = 70; // portée du regard d'un ponton vers ce qui lui fait face (m)
 
 /** Rectangle orienté : centre, direction du grand axe, demi-longueur le long de cet axe, demi-largeur en travers. */
@@ -40,6 +71,8 @@ const corners = ({ x, z, dx, dz, along, across }) => [[1, 1], [1, -1], [-1, -1],
 
 /** Vrai si deux rectangles orientés se recouvrent (axes séparateurs). */
 function overlap(p, q) {
+  // Trop loin l'un de l'autre pour se toucher : la plupart des cas, réglés sans rien calculer d'autre.
+  if (Math.hypot(p.x - q.x, p.z - q.z) > Math.hypot(p.along, p.across) + Math.hypot(q.along, q.across)) return false;
   const [a, b] = [corners(p), corners(q)];
   for (const [ux, uz] of [[p.dx, p.dz], [-p.dz, p.dx], [q.dx, q.dz], [-q.dz, q.dx]]) {
     const span = (pts) => pts.reduce(([lo, hi], [x, z]) => [Math.min(lo, x * ux + z * uz), Math.max(hi, x * ux + z * uz)], [Infinity, -Infinity]);
@@ -63,11 +96,11 @@ const decks = DRAWN.flatMap((p) => {
   });
 });
 
-/** Distance du point (x, z), dans la direction (ux, uz), au premier ponton autre que `but` ; Infinity s'il n'y en a pas. */
-function sight(x, z, ux, uz, but) {
+/** Distance du point (x, z), dans la direction (ux, uz), au premier rectangle de `list` (les pontons, par défaut) autre que `but` ; Infinity s'il n'y en a pas. */
+function sight(x, z, ux, uz, but, list = decks) {
   let best = { d: Infinity, deck: null };
-  for (const k of decks) {
-    if (k === but) continue;
+  for (const k of list) {
+    if (k === but || Math.hypot(x - k.x, z - k.z) > SIGHT + k.along + k.across) continue;
     // Dans le repère du tronçon : le rayon traverse-t-il le rectangle ?
     const [px, pz] = [(x - k.x) * k.dx + (z - k.z) * k.dz, (z - k.z) * k.dx - (x - k.x) * k.dz];
     const [vx, vz] = [ux * k.dx + uz * k.dz, uz * k.dx - ux * k.dz];
@@ -83,21 +116,75 @@ function sight(x, z, ux, uz, but) {
   return best;
 }
 
+const pathOf = (id) => PONTOONS.find((q) => q.id === id).path;
+
+/** Les lignes qui ferment les allées de SHUT, en rectangles minces : { kind: 'lane', lane, side } et le reste comme une rangée. */
+function barriers(floor) {
+  return SHUT.map(({ name, sides, from, to }) => {
+    const [ax, az] = pathOf(from[0])[from[1]];
+    let [bx, bz] = to ? pathOf(to[0])[to[1]] : [ax, az];
+    if (!to) {
+      const [px, pz] = pathOf(from[0])[from[1] - 1];
+      const n = Math.hypot(ax - px, az - pz);
+      const [ux, uz] = [(az - pz) / n, -(ax - px) / n]; // à gauche du sens de parcours
+      let t = 1;
+      while (t < SIGHT && floor(ax + ux * t, az + uz * t) < DRY) t += 0.5;
+      [bx, bz] = [ax + ux * t, az + uz * t];
+    }
+    const n = Math.hypot(bx - ax, bz - az);
+    const [dx, dz] = [(bx - ax) / n, (bz - az) / n];
+    // Le large : à l'opposé des racines des pontons de l'allée.
+    const roots = sides.map(([id]) => pathOf(id)[0]);
+    const [rx, rz] = [roots.reduce((v, r) => v + r[0], 0) / roots.length, roots.reduce((v, r) => v + r[1], 0) / roots.length];
+    const side = Math.sign(((az + bz) / 2 - rz) * dx - ((ax + bx) / 2 - rx) * dz);
+    return { kind: 'lane', lane: name, pontoon: sides[0][0], side, x: (ax + bx) / 2, z: (az + bz) / 2, dx, dz, along: n / 2, across: WALL };
+  });
+}
+
+/** La ligne qui ferme le passage de LINK : { kind: 'link' }, franchissable d'aucun côté. */
+function link() {
+  const [ax, az] = pathOf(LINK.from[0])[LINK.from[1]];
+  let best = null;
+  const quay = pathOf(LINK.to);
+  for (let i = 1; i < quay.length; i++) {
+    const [[px, pz], [qx, qz]] = [quay[i - 1], quay[i]];
+    const t = Math.max(0, Math.min(1, ((ax - px) * (qx - px) + (az - pz) * (qz - pz)) / ((qx - px) ** 2 + (qz - pz) ** 2)));
+    const [bx, bz] = [px + (qx - px) * t, pz + (qz - pz) * t];
+    if (!best || Math.hypot(bx - ax, bz - az) < best.n) best = { bx, bz, n: Math.hypot(bx - ax, bz - az) };
+  }
+  const { bx, bz, n } = best;
+  return { kind: 'link', lane: LINK.name, pontoon: LINK.from[0], side: 1, x: (ax + bx) / 2, z: (az + bz) / 2, dx: (bx - ax) / n, dz: (bz - az) / n, along: n / 2, across: WALL };
+}
+
 function layout(floor) {
   const rng = makeRng(SEED);
+  const walls = [...barriers(floor), link()];
+  // Emprises de contact : un rectangle par rangée continue ou par fermeture, collé au ponton.
+  const shapes = new Map(); // l'emprise d'une rangée terminée ne change plus
+  const shaped = (r) => shapes.get(r) ?? shapes.set(r, shape(r)).get(r);
+  const shape = (r) => {
+    const reach = r.half + GAP + r.long;
+    const [mid, off] = [(r.from + r.to) / 2, ((r.half + reach) / 2) * r.side];
+    return { pontoon: r.pontoon, side: r.side, ...(r.kind ? { kind: r.kind } : {}), ...(r.shut ? { shut: true } : {}), x: r.x0 + r.dx * mid - r.dz * off, z: r.z0 + r.dz * mid + r.dx * off, dx: r.dx, dz: r.dz, along: (r.to - r.from) / 2, across: (reach - r.half) / 2 };
+  };
   const total = KINDS.reduce((s, k) => s + k.share, 0);
   const boats = [];
   const rows = [];
   for (const id of BERTHED) {
     const p = PONTOONS.find((q) => q.id === id);
     const half = widthOf(p) / 2;
-    for (const [x0, z0, x1, z1] of axes(p).flatMap((path) => legs(path, widthOf(p)))) {
+    for (const [index, [x0, z0, x1, z1]] of axes(p).flatMap((path) => legs(path, widthOf(p))).entries()) {
       const length = Math.hypot(x1 - x0, z1 - z0);
+      if (length < HOOK) continue;
       const [dx, dz] = [(x1 - x0) / length, (z1 - z0) / length];
       // À droite du sens de parcours : (-dz, dx), comme dans pontoons.js.
       const self = decks.find((k) => k.id === id && Math.abs(k.x - (x0 + x1) / 2) < 1e-6 && Math.abs(k.z - (z0 + z1) / 2) < 1e-6);
       for (const [side, reach] of [[-1, p.berths.left], [1, p.berths.right]]) {
+        if (!reach) continue; // des bateaux d'un seul côté
         const [ux, uz] = [-dz * side, dx * side];
+        // Dans une allée fermée, pas de chenal : les deux rangées se partagent toute la largeur.
+        const shut = SHUT.some((l) => l.sides.some(([q, e, only]) => q === id && e === side && (!only || only.includes(index))));
+        const far = shut ? SIGHT : 2 * reach + CHANNEL; // au-delà, la place a de toute façon toute la longueur de `berths`
         /**
          * Longueur de bateau que l'allée permet à l'abscisse `at` : ce qui fait face (ponton, quai, digue, haut-fond) moins le chenal.
          * Face à un ponton qui reçoit lui aussi des bateaux, le reste est partagé en deux, même s'il n'est pas encore garni.
@@ -112,10 +199,14 @@ function layout(floor) {
           const seen = sight(ex, ez, ux, uz, self);
           let d = seen.d;
           let shared = !!seen.deck && !!PONTOONS.find((q) => q.id === seen.deck.id).berths;
-          for (let t = 2; t < Math.min(d, SIGHT); t += 2) if (floor(ex + ux * t, ez + uz * t) > AGROUND) { d = t; shared = false; break; }
+          for (let t = 2; t < Math.min(d, far); t += 2) if (floor(ex + ux * t, ez + uz * t) > AGROUND) { d = t; shared = false; break; }
           if (d >= SIGHT) return Infinity;
-          return (d - CHANNEL) / (shared ? 2 : 1) - GAP;
+          return (d - (shut ? BOW : CHANNEL)) / (shared ? 2 : 1) - GAP;
         };
+        const foreign = rows.filter((q) => q.pontoon !== id).map(shaped); // emprises des autres pontons, déjà posées
+        // Dernière rangée du même bord sur le tronçon précédent, et sens du coude qui y mène (positif : il tourne à droite).
+        const before = rows.filter((q) => q.pontoon === id && q.side === side && q.leg === index - 1).at(-1);
+        const turn = before ? before.dx * dz - before.dz * dx : 0;
         let row = null;
         const close = () => { if (row) rows.push(row); row = null; };
         const end = length * (1 - ENDS);
@@ -141,7 +232,8 @@ function layout(floor) {
           const off = (half + GAP + kind.length / 2) * side;
           const rect = { x: x0 + dx * mid + ux * Math.abs(off), z: z0 + dz * mid + uz * Math.abs(off), dx: ux, dz: uz, along: kind.length / 2, across: kind.beam / 2 };
           // Ni ponton, ni barre en T, ni pieu, ni autre bateau ; et de l'eau dessous à mi-marée, donc ni digue, ni quai.
-          let ok = !decks.some((d) => overlap(grown(rect, CLEAR), d)) && !boats.some((b) => overlap(grown(rect, CLEAR), b.rect));
+          const wide = grown(rect, CLEAR);
+          let ok = !decks.some((d) => overlap(wide, d)) && !boats.some((b) => overlap(wide, b.rect)) && !walls.some((w) => overlap(wide, w));
           if (ok) ok = !PILES.some(([px, pz]) => overlap(grown(rect, CLEAR + PILE_RADIUS), { x: px, z: pz, dx: 1, dz: 0, along: 0, across: 0 }));
           let bed = -Infinity;
           if (ok) {
@@ -151,10 +243,26 @@ function layout(floor) {
           if (!ok) { close(); continue; }
           // Étrave vers le large, ou vers le ponton : le cap du jeu vaut 0 au nord (-z), et croît vers l'est.
           const [fx, fz] = turned ? [-ux, -uz] : [ux, uz];
-          boats.push({ pontoon: id, side, kind: kind.id, x: rect.x, z: rect.z, heading: Math.atan2(fx, -fz), paint: kind.paints[Math.floor(tint * kind.paints.length)], length: kind.length, beam: kind.beam, draft: kind.draft, floor: bed, rect });
           // Rangée : du ponton au bout de son plus long bateau. Elle s'arrête dès qu'elle déborderait sur le chenal d'une place plus étroite.
           if (row && Math.max(row.long, kind.length) > Math.min(row.cap, cap)) close();
-          if (!row) row = { pontoon: id, side, self, x0, z0, dx, dz, from: mid - slot / 2, to: mid + slot / 2, long: kind.length, cap, half };
+          // Dans un angle entre deux pontons, l'emprise d'une rangée ne mord pas sur celle du ponton voisin : sinon la place reste vide.
+          const fits = (r) => { const k = shape(r); return !foreign.some((q) => overlap(k, q)); };
+          const alone = { half, side, x0, z0, dx, dz, from: mid - slot / 2, to: mid + slot / 2, long: kind.length };
+          if (row && !fits({ ...row, to: mid + slot / 2, long: Math.max(row.long, kind.length) })) close();
+          if (!row && !fits(alone)) continue;
+          // Premier tronçon de K, côté quai : une rangée qui commence près du quai laisse, entre elle, le ponton d'accès et le quai, un angle
+          // d'où un J/80 ne se dégage pas en 30 s. Les 20 premiers mètres de ce côté restent vides (choix de jeu, pas un relevé).
+          if (!row && id === 'castero-k' && side > 0 && index === 0 && alone.from < 2 * CLOSE) continue;
+          // Angle rentrant entre K et L, côté quai : la rangée de L ne commence qu'à CLOSE mètres de la fermeture posée au bout de la
+          // rangée de K, pour que celle-ci garde une bouche où tourner. Sinon deux fermetures s'y masqueraient l'une l'autre.
+          if (!row && id === 'castero-l' && side > 0 && index === 0 && alone.from < 2 * CLOSE + 1) continue;
+          // Bout du grand tronçon de L, côté Mané : la dernière place reste vide, pour que le bout nu du ponton reste abordable.
+          if (id === 'castero-l' && side > 0 && index === 1 && alone.to > length - CLOSE / 2) continue;
+          // Après un coude, côté extérieur, les rangées s'écartent en éventail : la première du tronçon ne commence pas à moins de
+          // CLOSE mètres, le long du ponton, de la dernière du tronçon précédent. Sinon un creux trop étroit resterait au ras du ponton.
+          if (!row && !shut && before && side * turn < 0 && before.run - before.to + alone.from < CLOSE) continue;
+          boats.push({ pontoon: id, side, kind: kind.id, x: rect.x, z: rect.z, heading: Math.atan2(fx, -fz), paint: kind.paints[Math.floor(tint * kind.paints.length)], length: kind.length, beam: kind.beam, draft: kind.draft, floor: bed, rect });
+          if (!row) row = { pontoon: id, side, self, shut, room, leg: index, run: length, x0, z0, dx, dz, from: mid - slot / 2, to: mid + slot / 2, long: kind.length, cap, half };
           else Object.assign(row, { to: mid + slot / 2, long: Math.max(row.long, kind.length), cap: Math.min(row.cap, cap) });
         }
         close();
@@ -170,33 +278,39 @@ function layout(floor) {
   const closures = [];
   const groups = new Map();
   for (const r of rows) {
+    if (r.shut) continue; // hors d'atteinte, derrière la ligne de son allée
     const key = `${decks.indexOf(r.self)}:${r.side}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
   }
   for (const list of groups.values()) {
     list.sort((a, b) => a.from - b.from);
+    const ends = [[list[0], -1], [list.at(-1), 1]];
     for (let i = 1; i < list.length; i++) {
       const [a, b] = [list[i - 1], list[i]];
-      if (b.from - a.to > 1e-6 && b.from - a.to < CLOSE) closures.push({ ...a, kind: 'gap', from: a.to, to: b.from, long: Math.min(a.long, b.long) });
+      // Une barre en T entre deux rangées : pas de creux à cheval sur elle, mais une poche de chaque côté, comme en bout de rangée.
+      const [ux, uz] = [-a.dz * a.side, a.dx * a.side];
+      const barred = [a.half + 1, a.half + GAP + Math.min(a.long, b.long) - 0.5].some((o) => sight(a.x0 + a.dx * a.to + ux * o, a.z0 + a.dz * a.to + uz * o, a.dx, a.dz, a.self).d < b.from - a.to - 1e-6);
+      if (barred) ends.push([a, 1], [b, -1]);
+      else if (b.from - a.to > 1e-6 && b.from - a.to < CLOSE) closures.push({ ...a, kind: 'gap', from: a.to, to: b.from, long: Math.min(a.long, b.long) });
     }
-    for (const [r, way] of [[list[0], -1], [list.at(-1), 1]]) {
+    for (const [r, way] of ends) {
       const s = way < 0 ? r.from : r.to;
       const [ux, uz] = [-r.dz * r.side, r.dx * r.side];
       // Le long du ponton, au pied et au bout des bateaux : que rencontre-t-on, et à quelle distance ?
-      const seen = [r.half + 1, r.half + GAP + r.long - 0.5].map((o) => sight(r.x0 + r.dx * s + ux * o, r.z0 + r.dz * s + uz * o, r.dx * way, r.dz * way, r.self));
+      // Un ponton, ou l'emprise déjà posée d'un autre ponton : dans un angle, la fermeture s'arrête à elle.
+      const taken = [...rows.filter((q) => q.pontoon !== r.pontoon).map(shaped), ...closures.filter((q) => q.pontoon !== r.pontoon).map(shape)];
+      const look = (o, list) => sight(r.x0 + r.dx * s + ux * o, r.z0 + r.dz * s + uz * o, r.dx * way, r.dz * way, r.self, list);
+      const seen = [r.half + 1, r.half + GAP + r.long - 0.5].map((o) => look(o, [...decks, ...taken]));
       if (seen.some((q) => q.d >= CLOSE)) continue;
-      const far = Math.max(...seen.map((q) => q.d));
-      const bar = seen.some((q) => PONTOONS.find((k) => k.id === q.deck.id).kind === 'bar');
+      // Jusqu'au ponton, mais pas plus loin que la première emprise voisine, sur toute la profondeur de la rangée.
+      let far = Math.max(...seen.map((q) => q.d));
+      for (let o = r.half + 0.05; o <= r.half + GAP + r.long; o += 0.25) far = Math.min(far, look(o, taken).d - 0.05);
+      if (far < 0.05) continue; // déjà bouchée par l'emprise voisine
+      const bar = seen.some((q) => q.deck?.id && PONTOONS.find((k) => k.id === q.deck.id).kind === 'bar');
       closures.push({ ...r, kind: bar ? 'pocket' : 'end', from: way < 0 ? s - far : s, to: way < 0 ? s : s + far });
     }
   }
-  // Emprises de contact : un rectangle par rangée continue ou par fermeture, collé au ponton.
-  const span = (r) => {
-    const reach = r.half + GAP + r.long;
-    const [mid, off] = [(r.from + r.to) / 2, ((r.half + reach) / 2) * r.side];
-    return { pontoon: r.pontoon, side: r.side, ...(r.kind ? { kind: r.kind } : {}), x: r.x0 + r.dx * mid - r.dz * off, z: r.z0 + r.dz * mid + r.dx * off, dx: r.dx, dz: r.dz, along: (r.to - r.from) / 2, across: (reach - r.half) / 2 };
-  };
   // Flotteurs : en travers de l'eau, sur la face de chaque fermeture de fond d'allée.
   const floats = closures.filter((c) => c.kind === 'end').flatMap((c) => {
     const o = (c.half + GAP + c.long) * c.side;
@@ -212,7 +326,15 @@ function layout(floor) {
       return { x, z, floor: floor(x, z) };
     });
   });
-  return { boats, spans: rows.map(span), closures: closures.map(span), floats };
+  // Et le long de chaque ligne de fermeture d'allée, là où il y a de l'eau à un moment de la marée.
+  for (const w of walls) {
+    const n = Math.round((w.along * 2) / LINE);
+    for (let i = 0; i <= n; i++) {
+      const [x, z] = [w.x + w.dx * w.along * ((i / n) * 2 - 1), w.z + w.dz * w.along * ((i / n) * 2 - 1)];
+      if (floor(x, z) < DRY - 0.5 && !decks.some((d) => overlap({ x, z, dx: 1, dz: 0, along: CLEAR, across: CLEAR }, d))) floats.push({ x, z, floor: floor(x, z), lane: w.lane });
+    }
+  }
+  return { boats, spans: rows.map(shape), closures: [...closures.map(shape), ...walls], floats };
 }
 
 /**
@@ -280,7 +402,9 @@ export class Berthed {
       // Déjà dedans : le bord le plus proche, pourvu qu'il donne sur l'eau. Ni une autre emprise, ni un ponton ne libèrent.
       for (const k of under) {
         const [s, o] = local(k, x, z);
-        for (const [p, q] of [[world(k, s, k.side * k.across), world(k, s, k.side * (k.across + 0.1))], [world(k, -k.along, o), world(k, -k.along - 0.1, o)], [world(k, k.along, o), world(k, k.along + 0.1, o)]]) {
+        // Une ligne d'allée fermée ne rend que du côté du large ; celle d'un passage, des deux côtés.
+        if (k.kind === 'link') { for (const e of [-1, 1]) { const p = world(k, s, e * k.across); keep(k, p, Math.hypot(p.x - x, p.z - z), true); } continue; }
+        for (const [p, q] of [[world(k, s, k.side * k.across), world(k, s, k.side * (k.across + 0.1))], [world(k, -k.along, o), world(k, -k.along - 0.1, o)], [world(k, k.along, o), world(k, k.along + 0.1, o)]].slice(0, k.kind === 'lane' ? 1 : 3)) {
           if (!pieces.some((m) => m !== k && within(m, q.x, q.z)) && !decks.some((m) => within(m, q.x, q.z))) keep(k, p, Math.hypot(p.x - x, p.z - z), true);
         }
       }

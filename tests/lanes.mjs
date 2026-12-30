@@ -34,14 +34,21 @@ const LANES = {
   'C-pêche': [[2055, 2845], [2075, 2885], [2162, 3015], [2150, 3050], [2133, 3092]],
 };
 
-/** Digues, quais et pontons vus par le barreur comme un seul obstacle. */
+/**
+ * Allées fermées au joueur par une ligne de flotteurs (berths.js) : ce test y éprouve les pontons seuls, bateaux amarrés désactivés.
+ * Dans les autres (G-H, H-I, I-J et celles du Porigo), ils restent actifs et le barreur les voit, comme les pontons.
+ */
+const PONTOONS_ONLY = ['D-E', 'E-F', 'F-G', 'J-K', 'K-L'];
+
+/** Digues, quais, pontons et bateaux amarrés vus par le barreur comme un seul obstacle. */
 function lookout(race) {
-  const { harbour, docks } = race;
+  const { harbour } = race;
+  const walls = [harbour, race.docks, race.berthed].filter(Boolean);
   const rank = (p) => (p ? (p.inside ? -1 : p.d) : Infinity);
   return Object.create(race, { harbour: { value: {
     cx: harbour.cx, cz: harbour.cz,
-    touch: (...a) => { const [p, q] = [harbour.touch(...a), docks.touch(...a)]; return rank(q) < rank(p) ? q : p; },
-    solid: (x, z) => harbour.solid(x, z) || docks.solid(x, z),
+    touch: (...a) => walls.map((w) => w.touch(...a)).reduce((p, q) => (rank(q) < rank(p) ? q : p)),
+    solid: (x, z) => walls.some((w) => w.solid(x, z)),
   } } });
 }
 
@@ -55,6 +62,7 @@ function tour(cls, lane, from, tide) {
   const s = createBoatState({ cls, x: START[0] - CX, z: START[1] - CZ, heading: wind.dir + 1.4, windDir: wind.dir });
   let hits = 0;
   const race = new FreeSail(course, [createRacer(s, { name: 'Vous', look: {} })], (t) => { if (t === 'berth') hits++; });
+  if (PONTOONS_ONLY.includes(Object.keys(LANES).find((k) => LANES[k] === lane))) race.berthed = null;
   const route = [...lane, ...lane.slice(0, -1).reverse()];
   const pilot = new PassPilot(lookout(race), route, route.map(() => 9));
   const sim = new Simulation({ wind, race, pilots: [{ update: (dt) => pilot.update(s, dt) }] });
