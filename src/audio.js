@@ -18,8 +18,10 @@ const NOISE = 7; // durée de la boucle de bruit (s)
 
 /** Enregistrements de `public/sounds` : toile, nylon, cordage et winch ; goélands du port ; fonds d'ambiance joués en boucle. */
 const GULLS = ['gulls-1', 'gulls-2', 'gulls-3'];
-const BEDS = ['masts', 'harbour', 'rain', 'surf']; // vent dans les mâts, fond du port, pluie sur l'eau, petites vagues sur la plage
-const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'paddle', 'mooring', 'splash', 'ratchet', ...GULLS, ...BEDS];
+const BEDS = ['masts', 'harbour', 'rain', 'surf', 'sea']; // vent dans les mâts, fond du port, pluie sur l'eau, petites vagues sur la plage, mer
+const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'paddle', 'mooring', 'splash', 'ratchet', 'horn', 'bell', 'bow', ...GULLS, ...BEDS];
+/** Paquets d'eau isolés dans `bow` : début et durée (s). */
+const WASHES = [[0.15, 1.4], [2.25, 1.6], [4.65, 1.6], [7, 1.6]];
 /** Coups de cliquet isolés dans `ratchet` : début et durée (s). */
 const CLICKS = [[0.85, 0.45], [1.65, 0.45], [2.65, 0.4], [3.55, 0.35]];
 /** Coups de pale isolés dans `paddle` : début et durée (s). */
@@ -283,7 +285,9 @@ export class AudioEngine {
     set(this.rig.f.frequency, 900 + aws * 75 + this.swell * 60, 0.6);
 
     // La mer, et le ressac quand la plage est proche.
-    set(this.sea.g.gain, (0.2 + (wind.strength ?? 0.4) * 0.22) * (0.8 + 0.4 * this.swell) * k, 0.9);
+    const swell = (0.2 + (wind.strength ?? 0.4) * 0.22) * (0.8 + 0.4 * this.swell) * k;
+    if (this.beds.sea) set(this.beds.sea.g.gain, swell * 0.9, 0.9); // de vraies vagues ; le fond synthétisé ne sert que sans elles
+    set(this.sea.g.gain, this.beds.sea ? 0 : swell, 0.9);
     const roll = 0.5 + 0.5 * Math.sin(t * 0.9 + Math.sin(t * 0.23) * 1.6);
     // Près de la plage, de vraies petites vagues ; le ressac synthétisé ne sert que si l'enregistrement manque.
     const { surf, rain: drops } = this.beds;
@@ -520,6 +524,11 @@ export class AudioEngine {
 
   slap(force, hiss) {
     if (force < 0.04) return;
+    if (this.takes.bow) { // un vrai paquet d'eau brassée
+      const [from, dur] = WASHES[(Math.random() * WASHES.length) | 0];
+      this.drift('bow', { from, dur: dur * between(0.6, 1), level: force * 0.8, pan: between(-0.4, 0.4), fade: 0.08 });
+      return;
+    }
     this.tone(hiss * 0.2, 0, 0.13, { peak: force * 0.3, end: hiss * 0.1, attack: 0.005, hold: 0, to: this.ambient });
     this.puff(hiss * 1.1, 0.16, force * 0.55, { q: 0.6, to: this.ambient });
     this.puff(2600, 0.45, force * 0.14, { q: 0.4, start: 0.05, attack: 0.05, end: 1500, to: this.ambient, pan: between(-0.5, 0.5) });
@@ -560,6 +569,10 @@ export class AudioEngine {
 
   /** Corne à air : timbre plein, attaque soufflée. */
   horn(dur = 1.3) {
+    if (this.takes.horn) { // vraie corne à gaz : le premier coup pour le départ, le second, plus court, pour l'arrivée
+      this.take('horn', dur > 1.2 ? { from: 0.03, dur: 1.3, level: 0.5 } : { from: 2.08, dur: 1.1, level: 0.5 });
+      return;
+    }
     for (const [f, p, pan] of [[311, 0.16, -0.15], [313.5, 0.13, 0.15], [392, 0.12, 0.1], [466, 0.06, -0.1]]) this.tone(f * 0.97, 0, dur, { type: 'sawtooth', peak: p, attack: 0.06, end: f, hold: 0.88, cut: 1900, pan });
     this.puff(1500, dur * 0.9, 0.12, { q: 0.5, attack: 0.03 });
   }
@@ -585,7 +598,10 @@ export class AudioEngine {
       case 'start': this.horn(1.4); break;
       case 'penalty': this.bell(415, 0, 0.35, 0.26); this.bell(311, 0.17, 0.55, 0.26); break;
       case 'missed': this.bell(392, 0, 0.35, 0.22); this.bell(330, 0.17, 0.55, 0.22); break;
-      case 'mark': this.bell(784, 0, 0.45, 0.2); this.bell(1175, 0.1, 0.7, 0.18); break;
+      case 'mark':
+        if (this.takes.bell) this.take('bell', { level: 0.5 }); // vraie cloche
+        else { this.bell(784, 0, 0.45, 0.2); this.bell(1175, 0.1, 0.7, 0.18); }
+        break;
       case 'finish':
         this.horn(1);
         [523, 659, 784, 1047].forEach((f, i) => this.bell(f, 0.9 + i * 0.12, 0.9, 0.2));
