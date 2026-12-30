@@ -11,9 +11,15 @@ import { makeRng } from '../util.js';
 
 /**
  * Pontons garnis : la darse de Castéro. H et I d'abord : ils ont été garnis les premiers, et la suite de nombres ne doit pas changer pour eux.
- * Rien sur le quai, le ponton de la digue ouest, les barres en T, ni au Porigo, au Mané ou au vieux port.
+ * Rien sur le quai, le ponton de la digue ouest, les barres en T, ni au Mané ou au vieux port. Le Porigo vient ensuite (PORIGO).
  */
 export const BERTHED = ['castero-h', 'castero-i', 'castero-d', 'castero-e', 'castero-f', 'castero-g', 'castero-j', 'castero-k', 'castero-l'];
+
+/**
+ * Darse du Porigo : pontons A, B et C, garnis après ceux de Castéro, pour que la suite de nombres de Castéro ne change pas.
+ * Rien sur les môles, le ponton pêche, la liaison A-B-C ni le ponton de la Baie.
+ */
+export const PORIGO = ['porigo-a', 'porigo-b', 'porigo-c'];
 
 /**
  * Allées fermées au joueur : trop étroites pour y laisser un chenal entre deux rangées. Un choix de jeu, pas un relevé.
@@ -170,7 +176,7 @@ function layout(floor) {
   const total = KINDS.reduce((s, k) => s + k.share, 0);
   const boats = [];
   const rows = [];
-  for (const id of BERTHED) {
+  for (const id of [...BERTHED, ...PORIGO]) {
     const p = PONTOONS.find((q) => q.id === id);
     const half = widthOf(p) / 2;
     for (const [index, [x0, z0, x1, z1]] of axes(p).flatMap((path) => legs(path, widthOf(p))).entries()) {

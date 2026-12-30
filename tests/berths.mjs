@@ -13,7 +13,7 @@ import { createRacer, startGrid } from '../src/race.js';
 import { Simulation } from '../src/simulation.js';
 import { Wind } from '../src/wind.js';
 import { inBasin } from '../src/places/basin.js';
-import { BERTHED, Berthed, CHANNEL, CLOSE, GAP, KINDS, LINK, SHUT, SLIP, afloat, lift, moored } from '../src/places/berths.js';
+import { BERTHED, PORIGO, Berthed, CHANNEL, CLOSE, GAP, KINDS, LINK, SHUT, SLIP, afloat, lift, moored } from '../src/places/berths.js';
 import { BERTH_MODELS } from '../src/places/boats.js';
 import { Docks } from '../src/places/docks.js';
 import { BUDGET, Fleet } from '../src/places/fleet.js';
@@ -75,8 +75,11 @@ const onLeg = (b, k) => Math.abs(b.rect.dx * k.dx + b.rect.dz * k.dz) < 1e-9 && 
 // --- 1. Disposition : la même à chaque partie ---
 
 assert.deepEqual(BERTHED, ['castero-h', 'castero-i', 'castero-d', 'castero-e', 'castero-f', 'castero-g', 'castero-j', 'castero-k', 'castero-l'], 'seule la darse de Castéro est garnie, H et I en tête');
-assert.ok(boats.every((b) => BERTHED.includes(b.pontoon)), 'un bateau est amarré ailleurs que sur un ponton de Castéro');
-// Rien sur le quai, le ponton de la digue ouest, les barres en T, ni au Porigo, au Mané ou au vieux port.
+assert.deepEqual(PORIGO, ['porigo-a', 'porigo-b', 'porigo-c'], 'au Porigo, seuls A, B et C sont garnis, après Castéro');
+assert.ok(boats.every((b) => BERTHED.includes(b.pontoon) || PORIGO.includes(b.pontoon)), 'un bateau est amarré ailleurs que sur un ponton de Castéro ou sur A, B, C du Porigo');
+assert.ok(PORIGO.every((id) => { const p = PONTOONS.find((q) => q.id === id); return p.area === 'porigo' && p.kind === 'pontoon' && p.berths.left && p.berths.right; }));
+for (const id of PORIGO) for (const side of [-1, 1]) assert.ok(boats.filter((b) => b.pontoon === id && b.side === side).length >= 10, `${id}, côté ${side} : presque vide`);
+// Rien sur le quai, le ponton de la digue ouest, les barres en T, ni au Mané ou au vieux port.
 assert.ok(BERTHED.every((id) => { const p = PONTOONS.find((q) => q.id === id); return p.area === 'castero' && p.kind === 'pontoon' && p.berths; }));
 assert.ok(!BERTHED.includes('castero-breakwater') && !BERTHED.includes('castero-quay'));
 for (const id of BERTHED) for (const [side, reach] of [[-1, PONTOONS.find((q) => q.id === id).berths.left], [1, PONTOONS.find((q) => q.id === id).berths.right]]) {
@@ -93,14 +96,19 @@ const printOf = (list) => createHash('sha256').update(JSON.stringify(list.map((b
 const first = boats.filter((b) => b.pontoon === 'castero-h' || b.pontoon === 'castero-i');
 const print = printOf(boats);
 // H et I : exactement la disposition de l'essai (51df3b6). Le reste : celle de cette version.
-const EXPECTED = { first: { count: 148, print: '8333bd0bf495ba61' }, count: 618, print: '7a16fc1e3a9c6f1a' };
+const EXPECTED = { first: { count: 148, print: '8333bd0bf495ba61' }, count: 618, print: '7a16fc1e3a9c6f1a', all: { count: 750, print: 'cbda0153a880d944' } };
 assert.equal(first.length, EXPECTED.first.count, 'le nombre de bateaux de H et I a changé');
 assert.equal(printOf(first), EXPECTED.first.print, 'la disposition de H et I a changé');
 assert.deepEqual(boats.slice(0, first.length), first, 'H et I sont garnis les premiers');
 if (process.env.EMPREINTE) console.log('empreinte', boats.length, print);
 else {
-  assert.equal(boats.length, EXPECTED.count, 'le nombre de bateaux a changé');
-  assert.equal(print, EXPECTED.print, 'la disposition a changé');
+  // Castéro : la disposition de la 1.14.0, inchangée par l'ajout du Porigo, qui vient après elle.
+  const castero = boats.filter((b) => BERTHED.includes(b.pontoon));
+  assert.deepEqual(boats.slice(0, castero.length), castero, 'Castéro est garni avant le Porigo');
+  assert.equal(castero.length, EXPECTED.count, 'le nombre de bateaux de Castéro a changé');
+  assert.equal(printOf(castero), EXPECTED.print, 'la disposition de Castéro a changé');
+  assert.equal(boats.length, EXPECTED.all.count, 'le nombre de bateaux a changé');
+  assert.equal(print, EXPECTED.all.print, 'la disposition a changé');
 }
 assert.equal(moored(), moored(), 'la disposition est calculée une seule fois');
 assert.equal(moored(seabed(covered())).boats, boats, 'un autre fond ne la recalcule pas');
@@ -298,7 +306,11 @@ const tally = (list) => Object.fromEntries(Object.keys(KIND).map((k) => [k, list
 // H et I gardent leurs sept fermetures de l'essai ; les autres pontons ouverts ont les leurs, par la même règle.
 assert.deepEqual(tally(closures.filter((c) => c.pontoon === 'castero-h' || c.pontoon === 'castero-i')), { gap: 2, pocket: 3, end: 2, lane: 0, link: 1 }, 'les fermetures de H et I ont changé');
 if (process.env.EMPREINTE) console.log('fermetures', JSON.stringify(tally(closures)));
-else assert.deepEqual(tally(closures), { gap: 3, pocket: 7, end: 4, lane: 5, link: 1 }, 'les fermetures ont changé');
+else {
+  // Castéro garde ses fermetures ; le Porigo ajoute les siennes, sans allée ni passage fermé.
+  assert.deepEqual(tally(closures.filter((c) => !PORIGO.includes(c.pontoon))), { gap: 3, pocket: 7, end: 4, lane: 5, link: 1 }, 'les fermetures de Castéro ont changé');
+  assert.deepEqual(tally(closures.filter((c) => PORIGO.includes(c.pontoon))), { gap: 6, pocket: 4, end: 3, lane: 0, link: 0 }, 'les fermetures du Porigo ont changé');
+}
 for (const c of plugs) {
   assert.ok(c.along * 2 < CLOSE, `${shutName(c)} : plus large que le seuil`);
   assert.ok(!boats.some((b) => apart(b.rect, c) < 0), `${shutName(c)} : un bateau dedans`);
@@ -522,7 +534,7 @@ lap('allées ouvertes');
 // --- 5 bis. Accès : ce que l'on atteint depuis l'avant-port, ce qui reste fermé, et où partent les sorties ---
 // La darse est découpée en cases de 0,5 m ; on la remplit de proche en proche depuis l'avant-port, sans jamais passer en diagonale.
 const OUTER = [2046, 2778]; // avant-port : arrivée de la balade « De port en port » (outings.js)
-const BOX = [1660, 2600, 2080, 3000];
+const BOX = [1660, 2600, 2200, 3150]; // Castéro et le Porigo
 const CELL = 0.5;
 const [GW, GH] = [Math.round((BOX[2] - BOX[0]) / CELL), Math.round((BOX[3] - BOX[1]) / CELL)];
 const cellOf = (x, z) => (x < BOX[0] || z < BOX[1] || x >= BOX[2] || z >= BOX[3] ? -1 : Math.floor((z - BOX[1]) / CELL) * GW + Math.floor((x - BOX[0]) / CELL));
@@ -777,7 +789,11 @@ const mouth = (r) => {
 };
 
 // Chocs lancés sur chacune des rangées et sur chacune des fermetures, de face, vite et de biais une fois sur deux.
-assert.deepEqual([rows.length, open.length, closures.length], [50, 29, 20], 'le nombre de rangées ou de fermetures a changé');
+{
+  const west = (list) => list.filter((k) => !PORIGO.includes(k.pontoon));
+  assert.deepEqual([west(rows).length, west(open).length, west(closures).length], [50, 29, 20], 'le nombre de rangées ou de fermetures de Castéro a changé');
+  assert.deepEqual([rows.length, open.length, closures.length], [67, 46, 33], 'le nombre de rangées ou de fermetures a changé');
+}
 const dryShots = new Set();
 const struck = new Set();
 const launched = new Set(); // emprises devant lesquelles une coque a pu être posée

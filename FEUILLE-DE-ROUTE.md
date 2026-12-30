@@ -59,6 +59,9 @@ Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et c
 - Terminé, sur la branche : vedette de sauvetage SNS 142 à couple du ponton de la Baie, côté darse. Longueur 14 m et largeur 5 m d'un site de suivi AIS, non officielles ; hauteurs, tirant d'eau et place le long du ponton : choix de jeu.
 - Terminé, sur la branche : marquage « SNS 142 » et « SNSM » ; contacts par cinq disques alignés, comme les bateaux du mouillage (plus étroits que la coque : on peut l'effleurer de près d'un mètre).
 
+- Terminé, sur la branche : 132 bateaux amarrés sur les pontons A, B et C du Porigo, posés après ceux de Castéro, dont les 618 bateaux gardent leur empreinte. Aucune allée fermée au Porigo. Maximum mesuré : 1 129 642 triangles (allée I-J, milieu), sous le plafond.
+- Test des bateaux amarrés : valeurs de Castéro gardées et vérifiées à part, valeurs du Porigo ajoutées, grille d'accès élargie au Porigo (accord du 30 décembre 2026). Il dure environ trois fois plus longtemps sur la machine chargée.
+
 ### Étude : ouvrir la porte du Mané selon la marée réelle
 
 À étudier seulement ; rien n'est commencé et aucun code du jeu n'a changé.
