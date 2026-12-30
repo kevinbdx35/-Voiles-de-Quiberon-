@@ -14,3 +14,6 @@ Source : Joseph SARDIN, [BigSoundBank.com](https://bigsoundbank.com), licence CC
 | `harbour.mp3` | [Small fishing port #1](https://bigsoundbank.com/s2571.html), de 64 à 88 s | fond sonore de Port-Haliguen |
 | `rain.mp3` | [Rain on puddle](https://bigsoundbank.com/s1290.html), de 10 à 21 s | pluie sur l'eau |
 | `surf.mp3` | [Beach: Small Waves](https://bigsoundbank.com/s0265.html), de 5 à 19 s | petites vagues près de la plage |
+| `paddle.mp3` | [Rowing slowly](https://bigsoundbank.com/s1514.html), de 0 à 7 s | coups de pale du paddle et du kayak |
+| `mooring.mp3` | [Rope](https://bigsoundbank.com/s0554.html), de 14,25 à 18,25 s | amarres qui grincent parmi les pontons |
+| `splash.mp3` | [Splash, Big #1](https://bigsoundbank.com/s1519.html) | dessalage, coque qui retombe |

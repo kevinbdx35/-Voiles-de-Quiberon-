@@ -19,7 +19,9 @@ const NOISE = 7; // durée de la boucle de bruit (s)
 /** Enregistrements de `public/sounds` : toile, nylon, cordage et winch ; goélands du port ; fonds d'ambiance joués en boucle. */
 const GULLS = ['gulls-1', 'gulls-2', 'gulls-3'];
 const BEDS = ['masts', 'harbour', 'rain', 'surf']; // vent dans les mâts, fond du port, pluie sur l'eau, petites vagues sur la plage
-const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', ...GULLS, ...BEDS];
+const TAKES = ['flag-wind', 'flag-4', 'flag-6', 'nylon', 'rope-1', 'rope-2', 'rope-3', 'winch', 'paddle', 'mooring', 'splash', ...GULLS, ...BEDS];
+/** Coups de pale isolés dans `paddle` : début et durée (s). */
+const STROKES = [[0.1, 1.25], [2.95, 1.3], [5.5, 1.35]];
 /** Froissements isolés dans `nylon` : début et durée (s). */
 const RUBS = [[0.33, 0.54], [1.37, 0.52], [2.55, 0.55], [4.5, 0.42], [5.04, 0.4], [6.34, 0.42], [7.84, 0.5]];
 
@@ -110,7 +112,7 @@ export class AudioEngine {
     this.hull = layer('bandpass', 700, 0.7, 5.2, 1.17);
     this.wash = layer('highpass', 2400, 0.4, 0.9, 1.31); // pétillement de l'écume
     this.rain = layer('bandpass', 2600, 0.35, 2.1, 1.13); // pluie sur l'eau et le ciré
-    this.timers = { flap: 0, lap: 1, bubble: 0.5, slap: 1, gull: 6, swell: 0, sheet: 0, creak: 4, haul: 0, stow: 0 };
+    this.timers = { flap: 0, lap: 1, bubble: 0.5, slap: 1, gull: 6, swell: 0, sheet: 0, creak: 4, haul: 0, stow: 0, moor: 3 };
     this.swell = 0.5;
     this.sheet = null;
     this.kite = { spi: 0, fill: 0 };
@@ -186,20 +188,19 @@ export class AudioEngine {
     return { g, pan };
   }
 
-  /** Goélands du port : une phrase enregistrée, tirée au sort, qui entre et sort en douceur. */
-  harbourGulls(level, pan) {
-    const buffer = this.takes[GULLS[(Math.random() * GULLS.length) | 0]];
+  /** Joue dans l'ambiance un passage d'enregistrement, qui entre et sort en douceur. Faux si l'enregistrement manque. */
+  drift(name, { from = 0.15, dur = 0, level = 1, pan = 0, fade = 0.6 } = {}) {
+    const buffer = this.takes[name];
     if (!buffer) return false;
     const c = this.ctx;
     const t = c.currentTime;
-    const from = 0.15;
-    const len = buffer.duration - from - 0.1;
+    const len = dur || buffer.duration - from - 0.1;
     const src = c.createBufferSource();
     src.buffer = buffer;
     const g = c.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.6);
-    g.gain.setValueAtTime(level, t + len - 0.8);
+    g.gain.linearRampToValueAtTime(level, t + fade);
+    g.gain.setValueAtTime(level, t + len - fade);
     g.gain.linearRampToValueAtTime(0, t + len);
     const p = c.createStereoPanner();
     p.pan.value = pan;
@@ -288,6 +289,11 @@ export class AudioEngine {
     }
     if (muted) return;
 
+    // Parmi les pontons, une amarre se tend et grince de temps en temps, plus souvent quand le vent secoue les bateaux.
+    if ((harbour?.near ?? 0) > 0.45 && this.due('moor', dt, () => between(4, 12) / (0.6 + w))) {
+      this.drift('mooring', { from: between(0.2, 2.2), dur: between(1, 1.6), level: harbour.near * between(0.25, 0.55), pan: between(-0.8, 0.8), fade: 0.25 });
+    }
+
     if (this.due('lap', dt, () => between(0.5, 2.2))) {
       this.puff(between(320, 760), between(0.25, 0.7), between(0.05, 0.16), { to: this.ambient, pan: between(-0.8, 0.8), attack: 0.12 });
     }
@@ -316,7 +322,7 @@ export class AudioEngine {
     if (this.due('creak', dt, () => between(5, 14)) && w > 0.25 && !s.capsized) this.creak(voice.cloth, 0.05 + w * 0.05);
     if (coast && !night && this.due('gull', dt, () => between(12, 34))) {
       // Dans le port, de vrais goélands ; ailleurs, ou tant que l'enregistrement manque, le cri lointain synthétisé.
-      const real = (harbour?.near ?? 0) > 0.2 && this.harbourGulls(harbour.near * between(0.35, 0.7), clamp(harbour.pan + between(-0.5, 0.5), -1, 1));
+      const real = (harbour?.near ?? 0) > 0.2 && this.drift(GULLS[(Math.random() * GULLS.length) | 0], { level: harbour.near * between(0.35, 0.7), pan: clamp(harbour.pan + between(-0.5, 0.5), -1, 1) });
       if (real) this.timers.gull += 8; // la phrase dure : la suivante attend
       else this.gull();
     }
@@ -330,6 +336,13 @@ export class AudioEngine {
     this.blade = stage;
     const force = 0.5 + 0.5 * Math.abs(s.pace);
     const pan = 0.35 * s.blade;
+    if (this.takes.paddle) {
+      // Vrai coup de pale : l'entrée, la traction et la sortie tiennent dans un seul passage.
+      if (stage !== 1) return;
+      const [from, dur] = STROKES[(Math.random() * STROKES.length) | 0];
+      this.take('paddle', { from, dur, rate: between(1.05, 1.2), level: 1.1 * force, pan, cut: 7000 });
+      return;
+    }
     if (stage === 1) {
       this.puff(between(520, 680), 0.16, 0.5 * force, { q: 0.7, attack: 0.03, end: 300, pan });
       this.puff(between(1300, 1800), 0.1, 0.16 * force, { q: 0.6, attack: 0.02, pan });
@@ -502,6 +515,7 @@ export class AudioEngine {
   }
 
   splash(force) {
+    if (this.takes.splash) { this.take('splash', { level: 1.3 * force, pan: between(-0.2, 0.2) }); return; }
     this.tone(85, 0, 0.35, { peak: 0.5 * force, end: 38, attack: 0.008, hold: 0 });
     this.puff(480, 0.5, 1.5 * force, { q: 0.4, end: 260 });
     this.puff(1700, 0.9, 0.75 * force, { q: 0.4, start: 0.05, attack: 0.05, end: 900, pan: -0.3 });
