@@ -129,7 +129,8 @@ export class World {
   }
 
   buildLand(def, seed) {
-    const scrap = (o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); };
+    // Un maillage instancié garde ses places et ses teintes dans des tampons à lui : seul son propre dispose() les rend.
+    const scrap = (o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); if (o.isInstancedMesh) o.dispose(); };
     // Même terre, autre vent : seuls les bateaux au mouillage changent de place.
     const key = def.place ? `${def.place}/${def.center}` : `${def.id}/${def.windFrom}`;
     this.spectators?.forEach((m) => { this.land.remove(m); m.traverse(scrap); });
