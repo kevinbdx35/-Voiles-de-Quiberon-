@@ -16,6 +16,9 @@ export const WIND_LEVELS = {
   strong: { label: 'Bonne brise', knots: 16.5 },
 };
 
+/** Bateaux admis aux régates sans série imposée : toute la flotte prend celui du joueur. */
+export const RACE_BOATS = ['optimist', 'fusion'];
+
 /** Épreuves de « Régater ». La navigation libre a sa propre entrée au menu. */
 export const EVENTS = { race: 'Course', trial: 'Contre-la-montre', training: 'Entraînement' };
 /** Épreuve à proposer pour un mode sauvegardé : un ancien profil peut dire « free », ou n'importe quoi. */
@@ -132,6 +135,33 @@ export const COURSES = {
       { kind: 'mark', name: 'Dernière bouée', at: [58, 20], leave: 'starboard', color: 'red' },
     ],
     finish: { at: [-26, 104], half: 11, up: true },
+  },
+  // Régate J/80 n° 1 : banane « pavillon Q », deux tours, arrivée au vent. Au nord-est de Port-Haliguen, à 785 m de la passe :
+  // quel que soit le vent, les marques gardent plus de 4,5 m d'eau à la plus basse mer et restent à 200 m des balises.
+  banane: {
+    id: 'banane',
+    name: 'Banane de Port-Haliguen',
+    summary: 'En J/80, devant Port-Haliguen : deux tours entre deux marques orange et une porte, arrivée au vent.',
+    place: 'kerbourgnec',
+    center: [2700, 2250],
+    cls: 'j80', // série imposée à toute la flotte
+    radius: 400, // zone de course (m)
+    maxTime: 25 * 60, // s
+    mid: 0, // coordonnées déjà centrées
+    windFrom: 250,
+    puff: 1,
+    sun: { azimuth: -70, elevation: 34 },
+    sky: 'brittany',
+    start: { y: -200, half: 40 },
+    steps: [
+      { kind: 'mark', name: 'Marque 1', at: [0, 200], leave: 'port', color: 'orange' },
+      { kind: 'mark', name: 'Marque 2', at: [-50, 190], leave: 'port', color: 'orange' },
+      { kind: 'gate', name: 'Porte 3', at: [0, -150], half: 20, color: 'yellow', down: true, labels: ['3B', '3A'] },
+      { kind: 'mark', name: 'Marque 1, tour 2', at: [0, 200], leave: 'port', color: 'orange' },
+      { kind: 'mark', name: 'Marque 2, tour 2', at: [-50, 190], leave: 'port', color: 'orange' },
+      { kind: 'gate', name: 'Porte 3, tour 2', at: [0, -150], half: 20, color: 'yellow', down: true, labels: ['3B', '3A'] },
+    ],
+    finish: { at: [35, 225], half: 18, up: true },
   },
 };
 

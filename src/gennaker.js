@@ -61,15 +61,29 @@ function blackTexture() {
   return t;
 }
 
-/** Grand spi du J/80 : tout rouge, laizes rayonnant depuis les trois coins. */
-function redTexture() {
+// Spis de la flotte de J/80 : une teinte, ou des bandes de la têtière à la bordure [couleur, bas de la bande].
+const J80_SPIS = {
+  red: '#e23a2a', white: '#f1f0ea', yellow: '#f6c21c', blue: '#2466b4', green: '#2c9a62',
+  multi: [['#2466b4', 0.35], ['#f6c21c', 0.5], ['#f1f0ea', 0.6], ['#e23a2a', 1]],
+};
+
+/** Grand spi du J/80 : laizes rayonnant depuis les trois coins. `fill` : voir J80_SPIS. */
+function plainTexture(fill) {
   const c = document.createElement('canvas');
   c.width = 768;
   c.height = 1280;
   const g = c.getContext('2d');
   const [W, H] = [c.width, c.height];
-  g.fillStyle = '#e23a2a';
-  g.fillRect(0, 0, W, H);
+  // Les bandes suivent les coutures horizontales, peintes du bas vers le haut.
+  for (const [color, y] of typeof fill === 'string' ? [[fill, 1]] : [...fill].reverse()) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, H * y);
+    g.quadraticCurveTo(W / 2, H * (y + 0.05), W, H * y);
+    g.lineTo(W, 0);
+    g.fill();
+  }
   g.strokeStyle = 'rgba(40,40,50,0.2)';
   g.lineWidth = 2;
   for (const [x, y, from, to, r] of [[0, H, -1.5, -0.08, 640], [W, H, Math.PI + 0.08, Math.PI + 1.5, 640], [W / 2, -20, 0.35, Math.PI - 0.35, 420]]) for (let i = 0; i < 11; i++) {
@@ -123,7 +137,7 @@ function membraneTexture() {
   return t;
 }
 
-const LOOKS = { membrane: membraneTexture, black: blackTexture, red: redTexture, lime: texture };
+const LOOKS = { membrane: membraneTexture, black: blackTexture, lime: texture, ...Object.fromEntries(Object.entries(J80_SPIS).map(([k, fill]) => [k, () => plainTexture(fill)])) };
 
 function texture() {
   const c = document.createElement('canvas');
@@ -199,7 +213,7 @@ export class Gennaker {
     this.geometry.setAttribute('position', this.position);
     this.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     this.geometry.setIndex(index);
-    const map = LOOKS[o.look]();
+    const map = (LOOKS[o.tint] ?? LOOKS[o.look])(); // `tint` : couleur propre à un bateau de la flotte
     // Nylon léger : la lumière traverse largement.
     this.material = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, transparent: !!o.clear, depthWrite: !o.clear, roughness: 0.6, emissive: '#dfe9f2', emissiveMap: map, emissiveIntensity: 0.45, envMapIntensity: 0.6 });
     this.mesh = new THREE.Mesh(this.geometry, this.material);

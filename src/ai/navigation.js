@@ -73,7 +73,7 @@ export function avoid(s, desired, others, buoys, p, rounding) {
       }
       for (const b of buoys) {
         const d = Math.hypot(x - b.x, z - b.z);
-        const keep = b === rounding ? 1.9 : 2.5;
+        const keep = (b === rounding ? 1.9 : 2.5) * (p.keep ?? 1);
         if (d < keep) {
           // Déjà collé à la bouée : seul compte le fait de s'en éloigner.
           const now = Math.hypot(s.x - b.x, s.z - b.z);
