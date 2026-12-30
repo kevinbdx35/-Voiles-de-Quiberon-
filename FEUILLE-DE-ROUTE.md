@@ -56,7 +56,9 @@ Source des nouveaux sons : BigSoundBank (CC0), comme pour ceux déjà en place ;
 - Terminé, sur la branche, contrôlé dans le navigateur (chargement, dosage, console) mais pas encore écouté par l'utilisateur : de vrais enregistrements de BigSoundBank remplacent ou complètent les sons synthétisés, qui restent en secours si un fichier manque.
   - Port-Haliguen : vent dans les mâts (selon la distance aux pontons garnis et le vent), fond sonore du port, goélands, amarres qui grincent.
   - Pluie sur l'eau ; petites vagues près de la plage (non contrôlées près de la plage dans le navigateur) ; coups de pale du paddle et du kayak ; éclaboussure du dessalage.
-- Poids : `public/sounds` passe de 1,7 à 5,0 Mo. Les sons se chargent après le premier geste, sans retarder l'affichage ; extraits découpés sans réencodage, faute d'outil pour les compresser davantage.
+  - Sons générés remplacés avec des enregistrements déjà présents : goélands partout sur la côte, voile qui fasseye (toile du spi), sifflement du gréement du bateau (vent dans les mâts), cliquet de l'écoute au virement et à l'empannage.
+  - Restent générés : vent, fond de mer, eau sur la coque, clapotis, chocs, échouage, grincements, signaux de course.
+- Poids : `public/sounds` passe de 1,7 à 5,2 Mo. Les sons se chargent après le premier geste, sans retarder l'affichage ; extraits découpés sans réencodage, faute d'outil pour les compresser davantage.
 - À faire : écoute et réglage des niveaux avec l'utilisateur ; clapotis contre les coques et tintement des drisses (aucun enregistrement trouvé).
 
 ## 1.18.0 : côte et environnement
