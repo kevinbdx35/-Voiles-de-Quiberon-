@@ -4,12 +4,13 @@ Document de suivi permanent. Les règles de travail sont dans `CLAUDE.md`. Les n
 
 Principe : améliorer peu à peu, publier souvent, ne jamais perdre ce qui fonctionne. La qualité prime sur la quantité de code.
 
-Dernière mise à jour : 30 décembre 2026.
+Dernière mise à jour : 31 décembre 2026.
 
 ## Versions publiées
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.18.1 | 31 décembre 2026 | Sons (contenu prévu sous le nom « 1.17.0 ») : vrais enregistrements pour l'ambiance de Port-Haliguen, la mer, la pluie, les vagues près de la plage, les goélands, la voile qui fasseye, le gréement, le cliquet, la corne, les coups de pale, l'étrave et le dessalage |
 | 1.18.0 | 30 décembre 2026 | Vedette de sauvetage SNS 142 au ponton de la Baie, 90 bateaux amarrés sur les pontons B et C du Porigo. Le reste de la côte et du décor est reporté (voir « 1.18.0 ») |
 | 1.16.0 | 30 décembre 2026 | Perte de mémoire au changement de plan d'eau corrigée ; écrans « Réglages », « Mon bateau », « Commandes », « À propos », « Carnet de bord » et résultats au nouveau style |
 | 1.15.0 | 30 décembre 2026 | Régate J/80 « Banane de Port-Haliguen » (pavillon Q), Fusion ouvert aux régates de l'Optimist avec ses propres records |
@@ -51,16 +52,16 @@ Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
 
 Source des nouveaux sons : BigSoundBank (CC0), comme pour ceux déjà en place ; provenance notée dans `public/sounds/README.md` et `public/licences.txt`.
 
-État : en cours (accord du 30 décembre 2026). Branche `sons`, dossier `OCEAN-RACE-3D-sons`.
+État : publiée le 31 décembre 2026 sous le numéro 1.18.1 (le numéro doit augmenter à chaque mise en ligne), contrôlée en ligne. Écoutée par l'utilisateur sur ordinateur, pas sur téléphone. Il signalera en jouant les sons à reprendre. Branche `sons`, dossier `OCEAN-RACE-3D-sons`.
 
-- Terminé, sur la branche, contrôlé dans le navigateur (chargement, dosage, console) mais pas encore écouté par l'utilisateur : de vrais enregistrements de BigSoundBank remplacent ou complètent les sons synthétisés, qui restent en secours si un fichier manque.
+- Publié : de vrais enregistrements de BigSoundBank remplacent ou complètent les sons synthétisés, qui restent en secours si un fichier manque.
   - Port-Haliguen : vent dans les mâts (selon la distance aux pontons garnis et le vent), fond sonore du port, goélands, amarres qui grincent.
   - Pluie sur l'eau ; petites vagues près de la plage (non contrôlées près de la plage dans le navigateur) ; coups de pale du paddle et du kayak ; éclaboussure du dessalage.
   - Sons générés remplacés avec des enregistrements déjà présents : goélands partout sur la côte, voile qui fasseye (toile du spi), sifflement du gréement du bateau (vent dans les mâts), cliquet de l'écoute au virement et à l'empannage.
   - Corne à gaz au départ et à l'arrivée, fond de mer (vagues enregistrées au bord : à juger au large), paquets d'eau à l'étrave dans le clapot.
   - Restent générés : vent, eau le long de la coque, écume, clapotis, bulles, chocs, échouage, grincements, redressement, bips, carillon de marque (la vraie cloche essayée a été retirée à la demande de l'utilisateur, le 31 décembre 2026), cloches de pénalité et de marque manquée, carillon d'arrivée, clic et lampe.
 - Poids : `public/sounds` passe de 1,7 à 6,4 Mo. Les sons se chargent après le premier geste, sans retarder l'affichage ; extraits découpés sans réencodage, faute d'outil pour les compresser davantage.
-- À faire : écoute et réglage des niveaux avec l'utilisateur ; clapotis contre les coques et tintement des drisses (aucun enregistrement trouvé).
+- Reste possible : réglages selon ses retours ; clapotis contre les coques et tintement des drisses (aucun enregistrement trouvé).
 
 ## 1.18.0 : côte et environnement
 
@@ -136,7 +137,7 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 ## Problèmes connus
 
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
-- **Durée des tests** : `npm test` a duré 8 min 30 s sur le déploiement de la 1.18.0 (limite : 15 minutes ; objectif de la 2.0.0 : moins de 10). Le test des bateaux amarrés en prend environ 3.
+- **Durée des tests** : `npm test` a duré 8 min 30 s sur le déploiement de la 1.18.0 et 7 min sur celui de la 1.18.1 (limite : 15 minutes ; objectif de la 2.0.0 : moins de 10). Le test des bateaux amarrés en prend environ 3.
 
 ## Idées hors feuille de route (ne pas lancer sans demande)
 
