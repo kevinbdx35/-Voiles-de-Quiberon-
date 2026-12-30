@@ -485,7 +485,11 @@ export class Menu {
         <input id="vol-${k}" type="range" min="0" max="1" step="0.05" value="${s.volumes[k]}" data-vol="${k}" /></div>`;
     const n = this.add('options', `
       <div class="panel">
-        <h2>Réglages</h2>
+        <header class="head">
+          <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
+          <h2>Réglages</h2>
+          <button type="button" class="btn small head-link" data-go="commands">Commandes</button>
+        </header>
         <div class="fields">
           ${slider('master', 'Volume général')}
           ${slider('ambient', 'Vent et vagues')}
@@ -498,10 +502,6 @@ export class Menu {
           ${TOUCH_ONLY ? `<div class="field"><span class="label">Barre</span>${segmented('helm', { slider: 'Progressive', arrows: 'Flèches' }, s.helm)}</div>` : ''}
           ${canFill ? `<div class="field"><span class="label">Plein écran</span>${segmented('fullscreen', { true: 'Oui', false: 'Non' }, String(s.fullscreen))}</div>` : ''}
           ${needsIcon ? `<div class="field"><span class="label">Plein écran</span><p class="note">Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». Ouvrez ensuite le jeu avec son icône.</p></div>` : ''}
-        </div>
-        <div class="row">
-          <button type="button" class="btn primary" data-back>Terminé</button>
-          <button type="button" class="btn" data-go="commands">Commandes</button>
         </div>
       </div>`);
     n.querySelectorAll('[data-vol]').forEach((i) => {
@@ -612,7 +612,7 @@ export class Menu {
     this.stack.push(name);
     this.from[this.stack.length - 1] = document.activeElement;
     this.sync();
-    this.screens[name].querySelector('.btn.primary')?.focus({ preventScroll: true });
+    (this.screens[name].querySelector('.btn.primary') ?? this.screens[name].querySelector('.back'))?.focus({ preventScroll: true });
   }
 
   back() {

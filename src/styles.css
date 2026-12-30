@@ -554,6 +554,8 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 .back:active { transform: scale(0.94); }
 @media (hover: hover) and (pointer: fine) { .back:hover { background: rgb(243 245 241 / 0.1); } }
 .head-link { flex: none; margin-left: auto; }
+/* Réglages : panneau opaque, comme les écrans de choix ; chaque réglage s'applique aussitôt, sans bouton de fin. */
+.screen.options .panel { background: var(--ink); }
 /* Ligne de choix : la valeur à gauche, l'action et son chevron à droite. */
 .line {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 10px 0 14px; text-align: left; font-size: 15px; font-weight: 650; white-space: nowrap;
