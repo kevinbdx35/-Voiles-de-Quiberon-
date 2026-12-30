@@ -508,15 +508,15 @@ export function lifeboat() {
   const chine = (t) => 0.08 + 0.34 * fore(t, 0.45) ** 1.5;
   const edge = (t) => lerp(chine(t), sheer(t), 0.46);
   const low = (t) => KEEL + (chine(0) - KEEL) * fore(t, 0.2) ** 2;
-  const half = (t) => (B / 2) * Math.max(0.012, Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) ** 0.62) * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
-  const near = (t) => Math.min(1, t * 2.6);
+  const half = (t) => (B / 2) * Math.max(0.012, Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) ** 0.95) * (t > 0.6 ? 1 - 0.05 * ((t - 0.6) / 0.4) ** 2 : 1);
+  const near = (t) => Math.min(1, t * 2.2);
   const lines = (t) => {
     const z = -L / 2 + t * L;
     const tip = fore(t, 0.3) ** 2; // les décrochements d'étrave s'effacent sur le premier tiers
     return [
       [0, low(t), z + 0.25 * fore(t, 0.2) ** 2],
-      [half(t) * lerp(1.02, 0.9, near(t)), chine(t), z + 0.05 * tip],
-      [half(t) * lerp(0.5, 0.975, near(t)), edge(t), z + 0.95 * tip],
+      [half(t) * lerp(0.86, 0.9, near(t)), chine(t), z + 0.05 * tip],
+      [half(t) * lerp(0.42, 0.975, near(t)), edge(t), z + 0.95 * tip],
       [half(t), sheer(t), z],
     ];
   };
@@ -565,6 +565,12 @@ export function lifeboat() {
   }
   b.capsule([-0.5, top(-5.6) + 0.3, -5.6], [0.5, top(-5.6) + 0.3, -5.6], 0.26, ORANGE);
   b.add(new THREE.BoxGeometry(1.5, 0.55, 0.9), '#c9cdc8', { pos: [0, top(4.6) + 0.28, 4.6] });
+  // Vus sur les photos : radeau blanc en conteneur sur la plage avant, défenses blanches rangées le long de la timonerie,
+  // touret et caisses sur le pont arrière.
+  b.capsule([1.05, top(-4.3) + 0.32, -4.6], [1.05, top(-4.3) + 0.32, -3.9], 0.3, WHITE);
+  for (const z of [-1.2, 0.6, 2.2]) b.capsule([2.05, top(z) + 0.2, z - 0.4], [2.05, top(z) + 0.2, z + 0.4], 0.14, WHITE);
+  b.add(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 14), '#9aa1a3', { pos: [-0.9, top(5.6) + 0.45, 5.6], rot: [0, 0, Math.PI / 2] });
+  b.add(new THREE.BoxGeometry(0.7, 0.6, 0.7), '#e8622c', { pos: [1.1, top(5.7) + 0.3, 5.7] });
   // Marquage de coque : bandes posées sur le bordé, à habiller d'une image à deux lignes (« SNS 142 » en haut, « SNSM » en bas).
   const [pos, uv, idx] = [[], [], []];
   const band = (side, t0, t1, drop, tall, row) => {
