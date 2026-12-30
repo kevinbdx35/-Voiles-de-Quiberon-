@@ -30,19 +30,15 @@ Branche `bateaux-castero-suite`.
 - Contrôles passés : test des pontons (tirage par défaut, puis matrice complète), test des allées, `npm test`, build ; 1 110 000 triangles au plus dans le port.
 - Reste : essai sur un vrai téléphone, puis accord de publication.
 
-## 1.15.0 : régates J/80 et Fusion
+## 1.15.0 : régates J/80 et Fusion (en cours)
 
-Aujourd'hui, toutes les régates publiées se courent en Optimist.
+Branche `regates-j80-fusion`.
 
-Dans l'ordre :
-
-1. Récupérer le travail local existant sur une branche et dans un dossier à part.
-2. Proposer le parcours de la régate J/80 « Banane, pavillon Q » près de Port-Haliguen, avec un schéma et les questions ouvertes : côté de la marque 2, position de l'arrivée, côté de 3A.
-3. Ouvrir les régates de l'Optimist au Fusion, en gardant les caractéristiques propres à chaque bateau. À vérifier : départs, marques, portes, arrivées.
-
-Non commencé : changement de parcours en course.
-
-État : un premier travail est commité sur la branche `bateaux-castero` (`9b3685e`), pas encore relu. À reprendre après la 1.14.0.
+- Terminé, sur la branche : régate J/80 « Banane de Port-Haliguen » (pavillon Q : départ, marque 1, marque 2, porte 3, deux tours, arrivée au vent) ; le Fusion admis aux régates de l'Optimist, avec ses propres records ; les régates en Optimist gardent leurs réglages.
+- Parcours contrôlé sur le schéma « Zone B, Région Bretagne » des instructions de course : marques 1 et 2 orange à contourner bâbord, la 2 à gauche de la 1 face au vent ; porte 3 orange, 3A à gauche et 3B à droite ; arrivée au vent. Le schéma n'est pas coté : les distances sont un choix de jeu.
+- Contrôles passés : simulation de toutes les régates, dont la banane et cinq régates en Fusion, `npm test`, build.
+- Non commencé : changement de parcours en course ; les autres parcours du schéma (pavillons R, R+S, Q+G).
+- Reste : essai sur un vrai téléphone, puis accord de publication.
 
 ## 1.16.0 : micro-ajustements
 
