@@ -10,6 +10,8 @@ Dernière mise à jour : 30 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.15.0 | 30 décembre 2026 | Régate J/80 « Banane de Port-Haliguen » (pavillon Q), Fusion ouvert aux régates de l'Optimist avec ses propres records |
+| 1.14.0 | 30 décembre 2026 | 618 bateaux amarrés sur les neuf pontons de Castéro, cinq allées fermées par une ligne de flotteurs, mémoire de la flotte libérée |
 | 1.13.0 | 29 décembre 2026 | Mur et porte du Mané infranchissables (règle du jeu), eau retenue dans le bassin du Mané et le vieux port, vieux phare, pontons des bassins fermés |
 | 1.12.0 | 29 décembre 2026 | Balade « De port en port », feux de la passe, « À propos » |
 
@@ -21,24 +23,19 @@ Les versions antérieures sont dans l'historique Git (`chore(release)`).
 - Ni l'école ni le téléphone ne ralentissent.
 - Avant une demande de publication : `npm test` complet, build, essai sur un vrai téléphone.
 
-## 1.14.0 : bateaux amarrés à Castéro (en cours)
+## 1.14.0 : bateaux amarrés à Castéro (publiée)
 
-Branche `bateaux-castero-suite`.
+Publiée le 30 décembre 2026, contrôlée en ligne. Détail dans les versions publiées ci-dessus.
 
-- Terminé, sur la branche : 618 bateaux sur les neuf pontons (H 83, I 65, D 35, E 99, F 89, G 97, J 56, K 50, L 44), H et I inchangés ; allées D-E, E-F, F-G, J-K et K-L fermées par une ligne de flotteurs ; passage derrière la racine de H et I fermé ; G-H, H-I et I-J ouvertes avec un chenal de 20 m ; mémoire de la flotte libérée au changement de plan d'eau.
-- Places laissées vides par choix de jeu : les 20 premiers mètres de K côté quai, le début de L dans l'angle avec K, la dernière place du grand tronçon de L.
-- Contrôles passés : test des pontons (tirage par défaut, puis matrice complète), test des allées, `npm test`, build ; 1 110 000 triangles au plus dans le port.
-- Reste : essai sur un vrai téléphone, puis accord de publication.
+## 1.15.0 : régates J/80 et Fusion (publiée)
 
-## 1.15.0 : régates J/80 et Fusion (en cours)
+Publiée le 30 décembre 2026, contrôlée en ligne.
 
-Branche `regates-j80-fusion`.
-
-- Terminé, sur la branche : régate J/80 « Banane de Port-Haliguen » (pavillon Q : départ, marque 1, marque 2, porte 3, deux tours, arrivée au vent) ; le Fusion admis aux régates de l'Optimist, avec ses propres records ; les régates en Optimist gardent leurs réglages.
+- Terminé : régate J/80 « Banane de Port-Haliguen » (pavillon Q : départ, marque 1, marque 2, porte 3, deux tours, arrivée au vent) ; le Fusion admis aux régates de l'Optimist, avec ses propres records ; les régates en Optimist gardent leurs réglages.
 - Parcours contrôlé sur le schéma « Zone B, Région Bretagne » des instructions de course : marques 1 et 2 orange à contourner bâbord, la 2 à gauche de la 1 face au vent ; porte 3 orange, 3A à gauche et 3B à droite ; arrivée au vent. Le schéma n'est pas coté : les distances sont un choix de jeu.
 - Contrôles passés : simulation de toutes les régates, dont la banane et cinq régates en Fusion, `npm test`, build.
 - Non commencé : changement de parcours en course ; les autres parcours du schéma (pavillons R, R+S, Q+G).
-- Reste : essai sur un vrai téléphone, puis accord de publication.
+- Non vérifié avant publication : une régate jouée jusqu'à l'arrivée dans le navigateur, et l'essai sur un vrai téléphone.
 
 ## 1.16.0 : micro-ajustements
 
@@ -46,7 +43,13 @@ Branche `regates-j80-fusion`.
 - Petits défauts visuels, détails des bateaux, imperfections des ports, lisibilité, petits problèmes de navigation, corrections ponctuelles. Une intervention = un défaut.
 - Correction de la perte de 27 tampons GPU à chaque changement de plan d'eau.
 
-État : non commencé.
+Branche `micro-ajustements`.
+
+- Terminé, sur la branche : perte de tampons GPU corrigée (les maillages instanciés du décor sont libérés) ; nombre de tampons stable sur cinq allers-retours.
+- Terminé, sur la branche : écran « Réglages » au nouveau style (flèche de retour, panneau opaque, plus de bouton « Terminé »).
+- Terminé, sur la branche : flèche de retour sur « Mon bateau », « Commandes », « À propos » et « Carnet de bord ».
+- À valider : audit de l'écran des résultats (panneau opaque proposé). Pause inchangée.
+- À faire : passe sur les animations, puis `npm test` complet et essai sur téléphone avant publication.
 
 ## 1.17.0 : sons
 
@@ -61,6 +64,28 @@ Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
 Rochers, plages, criques, talus, raccords terre-mer ; végétation bretonne et côtière ; quais, pontons, bâtiments et mobilier des ports ; couleurs, matériaux, lumière, atmosphère. Sources fiables, aucune estimation présentée comme une mesure, données géographiques validées inchangées sans accord.
 
 État : non commencé.
+
+### Étude : ouvrir la porte du Mané selon la marée réelle
+
+À étudier seulement ; rien n'est commencé et aucun code du jeu n'a changé.
+
+Valeurs relevées, hauteurs d'eau au-dessus du zéro des cartes. Conversion vers le jeu : zéro des cartes à 3,13 m sous le niveau moyen (valeur fournie pour le projet, à relire dans le code au début de l'étude).
+
+- Ouverture de la porte basculante quand la hauteur d'eau atteint 3,00 m, soit −0,13 m dans le jeu. Source : maree.info, page 102 (Port-Haliguen), lue le 30 décembre 2026.
+- Seuil à 1,00 m porte ouverte, soit −2,13 m dans le jeu. Source : même page, qui donne au moins 2 m d'eau à l'ouverture.
+- Digue submersible à +3 m, soit −0,13 m dans le jeu. Le relevé du jeu donne −0,07 m : la mesure est gardée. Source : fiche « Port-Haliguen » du Bloc Marine (Figaro Nautisme).
+- Largeur du passage : 10 m, contre 9 m estimés dans le jeu. Source : même fiche.
+- Accès moyen : de 3 h avant à 3 h après la pleine mer. Source : même fiche.
+
+Limite de la vérification : la fiche du Bloc Marine refuse la lecture automatique. Ses trois valeurs ont été retrouvées par une recherche qui la cite, pas lues sur la page elle-même ; à relire à la main avant de s'en servir. Aucun texte ni image du livret du port n'est repris.
+
+Points à résoudre avant de coder :
+
+- contacts dans le bassin du Mané et dans le vieux port ;
+- pontons de ces bassins à rendre solides ;
+- bateau présent dans le bassin quand la porte se referme ;
+- marée du jeu, réglée par le joueur ou accélérée ;
+- message au joueur à l'ouverture et à la fermeture.
 
 ## 1.19.0 : fluidité
 
@@ -97,7 +122,7 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 
 ## Problèmes connus
 
-- **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, déjà dans la 1.13.0. Correction prévue en 1.16.0.
+- **Mémoire** : 27 tampons GPU perdus à chaque aller-retour entre plans d'eau, jusqu'à la 1.15.0. Corrigé sur la branche de la 1.16.0, pas encore publié.
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
 - **Durée des tests** : avec le test des pontons étendu, `npm test` dure environ moitié plus longtemps qu'avant. À mesurer sur une machine au repos et sur le déploiement.
 
