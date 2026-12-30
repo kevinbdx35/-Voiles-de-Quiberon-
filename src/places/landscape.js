@@ -558,8 +558,22 @@ export function createKerbourgnec(def, sky, quality) {
   const fleet = new Fleet(sky, def.center, quality, pontoons.floor); // bateaux amarrés de Port-Haliguen : décor, hors des reflets
   // Vedette de sauvetage SNS 142, à couple du ponton de la Baie, côté darse (demande du projet, d'après le plan du port).
   // Le poste le long du ponton n'est pas documenté : 40 m après son bout nord, étrave vers la passe, est un choix de jeu.
-  const rescue = new THREE.Mesh(lifeboat().hull, hazeMaterial(sky, { roughness: 0.6, side: THREE.DoubleSide }));
+  const sns = lifeboat();
+  const rescue = new THREE.Mesh(sns.hull, hazeMaterial(sky, { roughness: 0.6, side: THREE.DoubleSide }));
   {
+    // Lettres blanches de la coque, dessinées une fois : numéro en haut de l'image, sigle en bas.
+    const sheet = document.createElement('canvas');
+    [sheet.width, sheet.height] = [512, 256];
+    const pen = sheet.getContext('2d');
+    Object.assign(pen, { fillStyle: '#ffffff', textAlign: 'center', textBaseline: 'middle' });
+    pen.font = '700 96px Archivo, Arial, sans-serif';
+    pen.fillText('SNS 142', 256, 66, 490);
+    pen.font = '800 112px Archivo, Arial, sans-serif';
+    pen.fillText('SNSM', 256, 194, 490);
+    const map = new THREE.CanvasTexture(sheet);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    rescue.add(new THREE.Mesh(sns.marks, hazeMaterial(sky, { roughness: 0.6, side: THREE.DoubleSide, map, transparent: true, alphaTest: 0.4 })));
     const bay = PONTOONS.find(({ id }) => id === 'porigo-bay');
     const [[ax, az], [bx, bz]] = bay.path;
     const [dx, dz] = [(bx - ax) / bay.length, (bz - az) / bay.length];

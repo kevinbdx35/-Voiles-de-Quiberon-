@@ -529,7 +529,34 @@ export function lifeboat() {
   }
   b.capsule([-0.55, top(-4.9) + 0.3, -4.9], [0.55, top(-4.9) + 0.3, -4.9], 0.28, ORANGE);
   b.add(new THREE.BoxGeometry(1.5, 0.55, 0.9), '#c9cdc8', { pos: [0, top(4.2) + 0.28, 4.2] });
-  return { hull: b.build(), length: L };
+  // Marquage de coque : bandes posées sur le bordé, à habiller d'une image à deux lignes (« SNS 142 » en haut, « SNSM » en bas).
+  const [pos, uv, idx] = [[], [], []];
+  const band = (side, t0, t1, drop, tall, row) => {
+    const n = 6;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      const t = side > 0 ? lerp(t1, t0, u) : lerp(t0, t1, u); // l'image se lit de gauche à droite sur chaque bord
+      for (const k of [0, 1]) {
+        const [x, y, z] = F.at(t, F.top(t) - drop - (1 - k) * tall);
+        pos.push(side * (x + 0.035), y, z);
+        uv.push(u, row + k * 0.5);
+      }
+      if (!i) continue;
+      const o = pos.length / 3 - 4;
+      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    }
+  };
+  for (const side of [-1, 1]) {
+    band(side, 0.15, 0.34, 0.32, 0.5, 0.5);
+    band(side, 0.56, 0.69, 0.4, 0.62, 0);
+  }
+  const marks = new THREE.BufferGeometry();
+  marks.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  marks.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  marks.setAttribute('color', new THREE.Float32BufferAttribute(pos.map(() => 1), 3));
+  marks.setIndex(idx);
+  marks.computeVertexNormals();
+  return { hull: b.build(), marks, length: L };
 }
 
 /** Voilier de croisière en route sous grand-voile et génois. */
