@@ -47,7 +47,9 @@ Branche `micro-ajustements`.
 
 - Terminé, sur la branche : perte de tampons GPU corrigée (les maillages instanciés du décor sont libérés) ; nombre de tampons stable sur cinq allers-retours.
 - Terminé, sur la branche : écran « Réglages » au nouveau style (flèche de retour, panneau opaque, plus de bouton « Terminé »).
-- À faire : « Mon bateau », puis « Commandes », « À propos » et « Carnet de bord » ; résultats à auditer après capture ; pause inchangée.
+- Terminé, sur la branche : flèche de retour sur « Mon bateau », « Commandes », « À propos » et « Carnet de bord ».
+- À valider : audit de l'écran des résultats (panneau opaque proposé). Pause inchangée.
+- À faire : passe sur les animations, puis `npm test` complet et essai sur téléphone avant publication.
 
 ## 1.17.0 : sons
 
