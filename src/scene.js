@@ -216,8 +216,8 @@ export class World {
     this.gulls.tide = shore.tide;
     this.night.setTide(shore.tide);
     for (const { userData: { mooring: m } } of this.spectators) {
-      if (underway && shore.offshore(m.x, m.z, 0.6, m.r) === m.x) continue;
-      m.x = shore.offshore(m.x0, m.z, 1.5, m.r);
+      if (underway && shore.searoom(m.x, m.z, 0.6, m.r) === m.x) continue;
+      m.x = shore.searoom(m.x0, m.z, 1.5, m.r);
     }
   }
 

@@ -207,6 +207,25 @@ export function shoreFor([cx, cz]) {
       while (px - x < 900 && !ok(px)) px += 4;
       return px;
     },
+    /**
+     * Comme `offshore`, pour un bateau du décor : il lui faut aussi une eau sans rochers, sur tout le cercle qu'il parcourt.
+     * Le vent réel fait tourner ces bateaux autour du parcours : sans cela, par vent de nord, l'un d'eux tournait dans les roches de Beg Rohu.
+     */
+    searoom(x, z, need, radius = 0) {
+      const reef = (px, pz) => rockyAt(px + cx, pz + cz) > 0.15; // dès le bord des roches, pas seulement en leur cœur
+      const ok = (px) => {
+        if (this.depth(px, z) < need || reef(px, z)) return false;
+        for (let a = 0; radius && a < 6.29; a += 2 / radius) { // un point tous les 2 m
+          const [qx, qz] = [px + Math.cos(a) * radius, z + Math.sin(a) * radius];
+          // Les roches se tiennent à une longueur de bateau du cercle : le voilier ne les frôle pas.
+          if (this.depth(qx, qz) < need || reef(qx, qz) || reef(px + Math.cos(a) * (radius + 14), z + Math.sin(a) * (radius + 14))) return false;
+        }
+        return true;
+      };
+      let px = x;
+      while (px - x < 1600 && !ok(px)) px += 4; // parti de l'intérieur des terres, il faut pouvoir traverser la presqu'île
+      return px;
+    },
     marks: MARKS.map(([x, z, kind, category, name]) => ({ x: x - cx, z: z - cz, kind, category, name: name.replace('Kerbougnec', 'Kerbourgnec') })),
     origin: { x: -cx, z: -cz },
   };
