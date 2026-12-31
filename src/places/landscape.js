@@ -703,8 +703,10 @@ export function createKerbourgnec(def, sky, quality) {
   const { height } = relief.userData;
   const town = new Builder();
   houses(town);
-  harbourTown(town);
-  pavilions(town);
+  // Le bourg de Port-Haliguen a son propre objet : hors champ, il n'est pas dessiné. Fusionné aux maisons de l'école, il l'était toujours.
+  const harbour = new Builder();
+  harbourTown(harbour);
+  pavilions(harbour);
   begRohu(town, groundAt);
   fort(town, height);
   furniture(town, height);
@@ -735,7 +737,7 @@ export function createKerbourgnec(def, sky, quality) {
     for (let i = 0; i < HOUSES.length; i += 6) if (Math.hypot(x - HOUSES[i], z - HOUSES[i + 1]) < Math.hypot(HOUSES[i + 2], HOUSES[i + 3]) / 2 + 1.5) return false;
     return true;
   };
-  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), new THREE.Mesh(town.build(), solid), new THREE.Mesh(harbour.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
   const under = covered();
