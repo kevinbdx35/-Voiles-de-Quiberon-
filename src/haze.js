@@ -26,6 +26,10 @@ const SURFACES = {
     float damp = strand * smoothstep(0.42, 0.68, texture2D(uClouds, vGround.xz * 0.019).g * 0.7 + fine * 0.3);
     float ripple = sin((vGround.x * 0.82 + vGround.z * 0.57) * 5.2 + grain * 9.0) * smoothstep(70.0, 12.0, vHazeDist);
     diffuseColor.rgb *= 1.0 - damp * 0.2 + strand * ripple * 0.045;
+    // Au pied des blocs de granit : sable resté dans l'ombre et l'humidité.
+    vec2 foot = (vGround.xz - uContactRect.xy) * uContactRect.zw;
+    float contact = min(foot.x, foot.y) > 0.0 && max(foot.x, foot.y) < 1.0 ? texture2D(uContact, foot).r : 0.0;
+    diffuseColor.rgb *= 1.0 - contact * (0.34 + 0.12 * fine);
     float gloss = max(max(soaked * 0.45, film * 0.75), damp * 0.4) * (1.0 - froth);`,
   // Étagement de la roche bretonne : goémon, bande noire, granit nu, puis lichen jaune hors d'atteinte des vagues.
   rock: /* glsl */ `
@@ -41,12 +45,12 @@ const SURFACES = {
     float gloss = soaked * 0.3;`,
 };
 
-/** Matériau terrestre avec perspective aérienne accordée au ciel et ombres des nuages. @param surface 'sand', 'rock' ou null */
-export function hazeMaterial(sky, extra = {}, surface = null) {
+/** Matériau terrestre avec perspective aérienne accordée au ciel et ombres des nuages. @param surface 'sand', 'rock' ou null @param more uniformes propres à la surface */
+export function hazeMaterial(sky, extra = {}, surface = null, more = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5, ...extra });
   m.onBeforeCompile = (sh) => {
     const { uHorizon, uMist, uClouds, uCloudShift, uCloudShade, uCover, uTime, uTide } = sky.uniforms;
-    Object.assign(sh.uniforms, { uHaze: uHorizon, uMist, uClouds, uCloudShift, uCloudShade, uCover, uTime, uTide });
+    Object.assign(sh.uniforms, { uHaze: uHorizon, uMist, uClouds, uCloudShift, uCloudShade, uCover, uTime, uTide }, more);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHazeDist;\nvarying vec3 vGround;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         vHazeDist = length(mvPosition.xyz);
@@ -69,7 +73,7 @@ export function hazeMaterial(sky, extra = {}, surface = null) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 1.0 - exp(-pow(vHazeDist * 0.00036 * uMist, 1.15)));`);
     if (surface === 'sand') {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 turf;\nvarying vec4 vTurf;').replace('#include <project_vertex>', '#include <project_vertex>\nvTurf = turf;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTurf;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTurf;\nuniform sampler2D uContact;\nuniform vec4 uContactRect;');
     }
     if (surface) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${SURFACES[surface]}`)

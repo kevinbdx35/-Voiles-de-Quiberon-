@@ -335,7 +335,7 @@ function boulder(rng) {
   return g;
 }
 
-/** @returns sommets des blocs du rivage, où les goélands se posent */
+/** @returns `perches` : sommets des blocs du rivage, où les goélands se posent ; `feet` : emprise des blocs de Beg Rohu */
 function rocks(b) {
   const rng = makeRng(17);
   const perches = [];
@@ -392,15 +392,26 @@ function rocks(b) {
       b.add(chips[(r() * 5) | 0], color, { pos: [px, h + 0.02, pz], rot: [(r() - 0.5) * 0.3, r() * 6, (r() - 0.5) * 0.3], scale: [s * 1.25, 0.35 + r() * 0.5, s] });
     }
   }
+  const feet = []; // emprise au sol des blocs de la pointe : x, z, demi-longueur, demi-largeur, orientation
   // Pointe de Beg Rohu et criques rocheuses.
   for (let i = 0; i < 1500; i++) {
     const x = 300 + rng() * 420;
     const z = 300 + rng() * 500;
     const c = coast(x, z);
-    if (c.sand < 0.5 && c.d > -7 && c.d < 7) put(x, z, 1.4 + rng() * 3);
+    if (c.sand < 0.5 && c.d > -7 && c.d < 7) {
+      const s = 1.4 + rng() * 3;
+      put(x, z, s);
+      feet.push([x, z, s * 0.95, s * 0.95, 0]);
+    }
   }
-  for (const [x, z, s] of LEDGES) b.add(shapes[(rng() * 6) | 0], ['#93897a', '#857c6e', '#a09584'][(rng() * 3) | 0], { pos: [x, groundAt(x, z) - s * 0.12, z], rot: [(rng() - 0.5) * 0.36, rng() * 6, (rng() - 0.5) * 0.36], scale: [s * 1.7, s * 0.42, s * 1.25] });
-  return perches;
+  for (const [x, z, s] of LEDGES) {
+    const shape = shapes[(rng() * 6) | 0];
+    const tint = ['#93897a', '#857c6e', '#a09584'][(rng() * 3) | 0];
+    const rot = [(rng() - 0.5) * 0.36, rng() * 6, (rng() - 0.5) * 0.36];
+    b.add(shape, tint, { pos: [x, groundAt(x, z) - s * 0.12, z], rot, scale: [s * 1.7, s * 0.42, s * 1.25] });
+    feet.push([x, z, s * 1.45, s * 1.05, rot[1]]);
+  }
+  return { perches, feet };
 }
 
 /** Pin maritime : tronc nu et houppier étalé, hauteur 2 pour une largeur de 2. */
@@ -508,6 +519,30 @@ function depthMap([cx, cz]) {
   return { texture, rect: [x0 - cx, z0 - cz, 1 / w, 1 / h] };
 }
 
+/**
+ * Ombre de contact des blocs de Beg Rohu sur le sable : sans elle, le granit semble posé sur la plage.
+ * Une maille d'un mètre, 1 sous un bloc, qui s'efface à deux mètres de son bord.
+ */
+function contactMap(feet, [cx, cz]) {
+  const [x0, z0, w, h] = [290, 290, 448, 520];
+  const data = new Uint8Array(w * h);
+  for (const [x, z, long, wide, turn] of feet) {
+    const reach = Math.max(long, wide) + 2.5;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    for (let j = Math.max(0, Math.floor(z - reach - z0)); j < Math.min(h, z + reach - z0); j++) for (let i = Math.max(0, Math.floor(x - reach - x0)); i < Math.min(w, x + reach - x0); i++) {
+      const [dx, dz] = [x0 + i + 0.5 - x, z0 + j + 0.5 - z];
+      const q = Math.hypot((dx * cos - dz * sin) / long, (dx * sin + dz * cos) / wide);
+      const v = smoothstep(2, -0.5, (q - 1) * Math.min(long, wide)) * 255;
+      if (v > data[j * w + i]) data[j * w + i] = v;
+    }
+  }
+  const texture = new THREE.DataTexture(data, w, h, THREE.RedFormat);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return { texture, rect: new THREE.Vector4(x0 - cx, z0 - cz, 1 / w, 1 / h) };
+}
+
 /** Nappe d'eau retenue du Mané et du vieux port : géométrie à plat, place dans le repère du parcours, hauteur au-dessus de la mer. */
 function basinWater([cx, cz]) {
   const { points, index } = basinSheet();
@@ -524,7 +559,8 @@ function basinWater([cx, cz]) {
 /** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
 export function createKerbourgnec(def, sky, quality) {
   const land = hazeMaterial(sky);
-  const shoreline = hazeMaterial(sky, {}, 'sand');
+  const contact = { uContact: { value: null }, uContactRect: { value: new THREE.Vector4() } };
+  const shoreline = hazeMaterial(sky, {}, 'sand', contact);
   const granite = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide }, 'rock');
   const solid = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide });
   const relief = terrain(shoreline);
@@ -536,7 +572,14 @@ export function createKerbourgnec(def, sky, quality) {
   furniture(town, height);
   const reef = new Builder();
   portOrange(town, reef, height);
-  const perches = rocks(reef).map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
+  const stones = rocks(reef);
+  const perches = stones.perches.map((p) => ({ x: p.x - def.center[0], y: p.y, z: p.z - def.center[1] }));
+  {
+    const { texture, rect } = contactMap(stones.feet, def.center);
+    contact.uContact.value = texture;
+    contact.uContactRect.value.copy(rect);
+    shoreline.addEventListener('dispose', () => texture.dispose()); // rendue avec le relief, au changement de plan d'eau
+  }
   landmarks(town);
   const club = new Builder();
   const { y, poles } = school(club);
