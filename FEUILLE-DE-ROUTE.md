@@ -10,6 +10,7 @@ Dernière mise à jour : 31 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.19.0 | 31 décembre 2026 | Bourg de Port-Haliguen (933 bâtiments, 131 arbres), terre-plein clair derrière les quais, rues et parkings, capitainerie et pavillon des commerces au bord du bassin du Mané, station de carburant sur son ponton |
 | 1.18.6 | 31 décembre 2026 | Ombre de contact sur le sable au pied des blocs de la pointe de Beg Rohu |
 | 1.18.5 | 31 décembre 2026 | Sable de basse mer varié : plaques humides plus sombres et luisantes, rides de sable visibles de près |
 | 1.18.4 | 31 décembre 2026 | Haut de plage en sable sec plus chaud ; oyats sur les plages de sable autres que celle de l'école |
@@ -108,7 +109,9 @@ Points à résoudre avant de coder :
 - marée du jeu, réglée par le joueur ou accélérée ;
 - message au joueur à l'ouverture et à la fermeture.
 
-## Côte et décor, suite (en cours)
+## Côte et décor, suite (publiée en 1.19.0)
+
+Publiée le 31 décembre 2026 sous le numéro 1.19.0, contrôlée en ligne (numéro de version affiché sur ordinateur et à 375 px, aucune erreur en console à l'accueil, ponton carburant présent dans le code servi ; 7 min 5 s sur le déploiement). Avant publication : tous les scripts de `npm test` passés (en deux fois), build, au pire 1 083 069 triangles en qualité moyenne sur 24 points de vue du port. Pas d'essai sur un vrai téléphone ; le port n'a pas été regardé dans la version en ligne elle-même. Les étapes suivantes se décalent d'un numéro.
 
 Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateur, par les rochers et les raccords terre-mer. Branche `cote-decor`, dossier `OCEAN-RACE-3D-cote`.
 
@@ -132,13 +135,13 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Terminé, sur la branche, non publié : station de carburant du port, à la demande de l'utilisateur. Un ponton flottant de 29 m contre le môle central, côté ouest (tracé et position de la station d'OpenStreetMap, extrait gardé hors Git), avec une guérite et deux pompes (84 triangles, un appel de dessin de plus). Le ponton est solide, comme les autres : un obstacle de plus dans l'avant-port. Dessiné 3 m vers l'eau, comme les pontons qui longent un quai, pour ne pas monter sur le talus du môle. Largeur non relevée : fourchette de la zone (estimation) ; formes et teintes de la station interprétées. Avec l'accord de l'utilisateur, quatre assertions changent : dans `tests/pontoons.mjs`, 33 → 34 pontons dessinés et 29 → 30 solides ; dans `tests/basin.mjs`, 67 → 69 tronçons solides et leur empreinte (les 67 anciens tronçons sont inchangés au bit près, vérifié).
 - Pistes : sentiers et chemins de l'extrait, végétation du talus, mobilier des ports, aire de jeux devant les commerces.
 
-## 1.19.0 : fluidité
+## 1.20.0 : fluidité
 
 FPS, temps de chargement, modèles, textures, triangles, ombres, eau, météo, physique, mémoire, GPU, longues sessions, ordinateurs et téléphones. Mesures avant et après. Jamais au détriment de la physique ou du rendu.
 
 État : non commencé.
 
-## 1.20.0 : navigation et physique
+## 1.21.0 : navigation et physique
 
 Comportement des bateaux, réponse au vent, manœuvres, voiles, eau, sensation de vitesse. Changements ciblés, comparés au comportement antérieur. Tout changement profond demande un accord.
 
@@ -146,7 +149,7 @@ Après tout changement de physique : rejouer toutes les régates et toutes les b
 
 État : non commencé.
 
-## 1.21.0 : stabilisation
+## 1.22.0 : stabilisation
 
 Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions, stabilité. Aucune fonctionnalité majeure nouvelle.
 
