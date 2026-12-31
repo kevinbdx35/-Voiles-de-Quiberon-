@@ -278,7 +278,7 @@ export class AudioEngine {
     // Le gréement siffle : le vrai vent dans les mâts, ou le sifflement synthétisé si l'enregistrement manque.
     const whistle = s ? smoothstep(6.5, 13, aws) * voice.rig * breath * k : 0;
     if (this.shrouds) {
-      set(this.shrouds.g.gain, whistle * 0.3, 0.5);
+      set(this.shrouds.g.gain, whistle * 0.1, 0.5); // l'enregistrement est bien plus fort que le sifflement synthétisé : 0,1 le ramène près de son niveau mesuré
       set(this.shrouds.pan.pan, from * 0.3, 0.4);
     }
     set(this.rig.g.gain, this.shrouds ? 0 : whistle * 0.16, 0.5);
