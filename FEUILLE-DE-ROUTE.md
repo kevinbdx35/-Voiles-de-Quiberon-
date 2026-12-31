@@ -115,7 +115,9 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Écarté : le « carré d'écume » sur le sable est la langue d'une vague qui monte sur la plage, pas un objet égaré. Le corriger demanderait d'amortir les vagues en eau très peu profonde, dans l'affichage et dans la physique : changement profond, non engagé.
 - Publié en 1.18.4 le 31 décembre 2026, contrôlé en ligne : haut de plage en sable sec plus chaud (`#d8cba8` au lieu du gris `#bdb5a3`), contrôlé sur captures à Beg Rohu et devant l'école.
 - Publié en 1.18.4 le 31 décembre 2026, contrôlé en ligne : 1 294 touffes d'oyat semées le long des autres plages de sable du relevé de Kerbourgnec (2 194 avec celles de l'école, inchangées), hors maisons, terre-plein de Beg Rohu et Port d'Orange ; végétation interprétée. Environ 11 600 triangles de plus, toujours dans le même appel de dessin. Mesuré dans le port en qualité moyenne : 915 109 et 923 453 triangles sur deux points de vue (autres que celui de la mesure à 1 060 048). `npm test` complet et build passés (14 min 9 s en local, 4 min 58 s sur le déploiement) ; pas d'essai sur téléphone.
-- À faire, un par un : pied des rochers posé net sur le sable ; sable de basse mer uniforme.
+- Terminé, sur la branche, non publié : sable de l'estran varié, par le matériau du relief : grandes plaques restées humides, plus sombres et luisantes, et rides visibles de près, sous la laisse de haute mer seulement. Contrôlé sur captures à basse mer (Beg Rohu, plage de l'école, côte nord) et à mi-marée ; build passé ; `npm test` non relancé, fluidité non mesurée, pas d'essai sur téléphone.
+- Essayé puis retiré : petites pierres au pied des blocs de Beg Rohu. Peu visibles à côté de blocs de près de 10 m, et d'aspect artificiel. Le pied des rochers reste posé net sur le sable ; une vraie amélioration demanderait d'assombrir le sable à leur contact dans le matériau du relief.
+- À faire : rien d'engagé. Pistes : contact des rochers avec le sable, végétation du talus, mobilier des ports.
 
 ## 1.19.0 : fluidité
 
