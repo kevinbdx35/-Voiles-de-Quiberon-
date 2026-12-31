@@ -10,6 +10,7 @@ Dernière mise à jour : 31 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.18.4 | 31 décembre 2026 | Haut de plage en sable sec plus chaud ; oyats sur les plages de sable autres que celle de l'école |
 | 1.18.3 | 31 décembre 2026 | Bord net et irrégulier de l'herbe au-dessus des plages, sur toute la côte |
 | 1.18.2 | 31 décembre 2026 | Sons continus adoucis à la demande de l'utilisateur, qui coupait le son : souffle du vent dans les oreilles (0,42 à 0,15), eau sur la coque (0,5 à 0,2), enregistrement de mer (0,9 à 0,3), sifflement du gréement (0,3 à 0,1) |
 | 1.18.1 | 31 décembre 2026 | Sons (contenu prévu sous le nom « 1.17.0 ») : vrais enregistrements pour l'ambiance de Port-Haliguen, la mer, la pluie, les vagues près de la plage, les goélands, la voile qui fasseye, le gréement, le cliquet, la corne, les coups de pale, l'étrave et le dessalage |
@@ -112,8 +113,8 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Fait : état des lieux sur douze captures (plage de l'école, plateau rocheux au nord, pointe de Beg Rohu ; mi-marée et basse mer). Aucun code modifié.
 - Publié en 1.18.3 le 31 décembre 2026, contrôlé en ligne (`npm test` complet et build passés, côte de Port-Haliguen contrôlée sur captures, 7 min 10 s sur le déploiement) : l'herbe a un bord net et irrégulier au-dessus des plages, posé par le matériau du relief au lieu du fondu sur une maille. Aux sommets du relief, les teintes sont inchangées. Contrôlé sur captures (Beg Rohu, plage de l'école, côte nord), build passé ; pas de mesure de fluidité (une lecture de texture de plus par pixel de terrain), pas d'essai sur téléphone.
 - Écarté : le « carré d'écume » sur le sable est la langue d'une vague qui monte sur la plage, pas un objet égaré. Le corriger demanderait d'amortir les vagues en eau très peu profonde, dans l'affichage et dans la physique : changement profond, non engagé.
-- Terminé, sur la branche, non publié : haut de plage en sable sec plus chaud (`#d8cba8` au lieu du gris `#bdb5a3`), contrôlé sur captures à Beg Rohu et devant l'école.
-- Terminé, sur la branche, non publié : 1 294 touffes d'oyat semées le long des autres plages de sable du relevé de Kerbourgnec (2 194 avec celles de l'école, inchangées), hors maisons, terre-plein de Beg Rohu et Port d'Orange ; végétation interprétée. Environ 11 600 triangles de plus, toujours dans le même appel de dessin. Mesuré dans le port en qualité moyenne : 915 109 et 923 453 triangles sur deux points de vue (autres que celui de la mesure à 1 060 048). Build passé ; `npm test` non relancé, pas d'essai sur téléphone.
+- Publié en 1.18.4 le 31 décembre 2026, contrôlé en ligne : haut de plage en sable sec plus chaud (`#d8cba8` au lieu du gris `#bdb5a3`), contrôlé sur captures à Beg Rohu et devant l'école.
+- Publié en 1.18.4 le 31 décembre 2026, contrôlé en ligne : 1 294 touffes d'oyat semées le long des autres plages de sable du relevé de Kerbourgnec (2 194 avec celles de l'école, inchangées), hors maisons, terre-plein de Beg Rohu et Port d'Orange ; végétation interprétée. Environ 11 600 triangles de plus, toujours dans le même appel de dessin. Mesuré dans le port en qualité moyenne : 915 109 et 923 453 triangles sur deux points de vue (autres que celui de la mesure à 1 060 048). `npm test` complet et build passés (14 min 9 s en local, 4 min 58 s sur le déploiement) ; pas d'essai sur téléphone.
 - À faire, un par un : pied des rochers posé net sur le sable ; sable de basse mer uniforme.
 
 ## 1.19.0 : fluidité
