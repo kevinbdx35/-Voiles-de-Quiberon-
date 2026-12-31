@@ -701,6 +701,26 @@ function basinWater([cx, cz]) {
   return { geometry, at: [-cx, -cz], lift: (tide) => basinLevel(tide) - tide };
 }
 
+/**
+ * Fusionne les pièces d'un assembleur par carrés de `size` m, un objet par carré : un carré hors champ n'est pas dessiné.
+ * D'un seul tenant, tout l'ensemble l'était à chaque image, d'un bout à l'autre de la côte.
+ */
+function tiles(builder, material, size = 1200) {
+  const cells = new Map();
+  const at = new THREE.Vector3();
+  for (const g of builder.parts) {
+    g.computeBoundingBox();
+    g.boundingBox.getCenter(at);
+    const key = `${Math.floor(at.x / size)}/${Math.floor(at.z / size)}`;
+    if (!cells.has(key)) cells.set(key, new Builder());
+    cells.get(key).parts.push(g);
+  }
+  builder.parts = [];
+  const group = new THREE.Group();
+  for (const b of cells.values()) group.add(new THREE.Mesh(b.build(), material));
+  return group;
+}
+
 /** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
 export function createKerbourgnec(def, sky, quality) {
   const land = hazeMaterial(sky);
@@ -746,7 +766,7 @@ export function createKerbourgnec(def, sky, quality) {
     for (let i = 0; i < HOUSES.length; i += 6) if (Math.hypot(x - HOUSES[i], z - HOUSES[i + 1]) < Math.hypot(HOUSES[i + 2], HOUSES[i + 3]) / 2 + 1.5) return false;
     return true;
   };
-  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), new THREE.Mesh(town.build(), solid), new THREE.Mesh(harbour.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), tiles(town, solid), new THREE.Mesh(harbour.build(), solid), new THREE.Mesh(club.build(), solid), tiles(reef, granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
   const under = covered();
