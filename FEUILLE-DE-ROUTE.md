@@ -135,11 +135,19 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Terminé, sur la branche, non publié : station de carburant du port, à la demande de l'utilisateur. Un ponton flottant de 29 m contre le môle central, côté ouest (tracé et position de la station d'OpenStreetMap, extrait gardé hors Git), avec une guérite et deux pompes (84 triangles, un appel de dessin de plus). Le ponton est solide, comme les autres : un obstacle de plus dans l'avant-port. Dessiné 3 m vers l'eau, comme les pontons qui longent un quai, pour ne pas monter sur le talus du môle. Largeur non relevée : fourchette de la zone (estimation) ; formes et teintes de la station interprétées. Avec l'accord de l'utilisateur, quatre assertions changent : dans `tests/pontoons.mjs`, 33 → 34 pontons dessinés et 29 → 30 solides ; dans `tests/basin.mjs`, 67 → 69 tronçons solides et leur empreinte (les 67 anciens tronçons sont inchangés au bit près, vérifié).
 - Pistes : sentiers et chemins de l'extrait, végétation du talus, mobilier des ports, aire de jeux devant les commerces.
 
-## 1.20.0 : fluidité
+## 1.20.0 : fluidité (en cours)
 
 FPS, temps de chargement, modèles, textures, triangles, ombres, eau, météo, physique, mémoire, GPU, longues sessions, ordinateurs et téléphones. Mesures avant et après. Jamais au détriment de la physique ou du rendu.
 
-État : non commencé.
+Commencée le 31 décembre 2026 avec l'accord de l'utilisateur. Branche `fluidite`, dossier `OCEAN-RACE-3D-fluidite`.
+
+- Mesure de référence (1.19.0, qualité moyenne, carte Intel HD 620 d'un ordinateur portable, machine chargée, une seule série : ordre de grandeur, pas une mesure sur téléphone). En 1280 × 720 : 70 images/s à l'accueil de l'école, 57 depuis le ponton H, 53 depuis la station de carburant, 64 en survol du port. En 390 × 844 : 48, 57, 51 et 57. Calcul du jeu par image : 5 à 7 ms. Changement de plan d'eau : 3,5 à 4,2 s. La résolution dynamique ne s'est pas déclenchée.
+- Où partent les triangles (874 000 dans la scène à l'école) : maisons, écoles, fort et mobilier fusionnés en un objet de 194 000 triangles ; un objet instancié de 116 000, jamais écarté du champ ; rochers 89 000 ; relief 69 000 et 21 000 ; mer 56 000 ; deux autres objets instanciés de 30 000 et 20 000 ; personnages de la plage 24 000.
+- Terminé, sur la branche : le bourg de Port-Haliguen (28 000 triangles) est sorti de l'objet des maisons de l'école (166 000) : celui des deux qui est hors champ n'est plus dessiné. Rendu identique. Triangles dessinés, avant → après : régate vers le large 539 725 → 345 758 ; régate vers le port 814 449 → 648 628 ; ponton H 830 873 → 665 052 ; école vers la plage 822 671 → 794 525 ; inchangé quand les deux sont dans le champ (pire vue du port : 1 080 321). Un appel de dessin de plus au pire. Mémoire stable sur quatre allers-retours à caméra fixe (une géométrie de plus, sans dérive).
+- Pistes mesurées, non engagées : les maisons de l'école restent dessinées en entier à 3 km, vues du port (166 000 triangles) ; l'objet instancié de 116 000 triangles n'est jamais écarté ; les rochers de toute la côte forment un seul objet.
+- À faire par l'utilisateur : une mesure sur un vrai téléphone, à l'école et dans le port.
+
+État : en cours.
 
 ## 1.21.0 : navigation et physique
 
