@@ -701,23 +701,40 @@ function basinWater([cx, cz]) {
   return { geometry, at: [-cx, -cz], lift: (tide) => basinLevel(tide) - tide };
 }
 
+/** Distance (m) au-delà de laquelle les petites pièces d'un carré ne sont plus dessinées : à 1,5 km, une fenêtre fait moins d'un pixel. */
+const FINE_RANGE = 1500;
+
 /**
  * Fusionne les pièces d'un assembleur par carrés de `size` m, un objet par carré : un carré hors champ n'est pas dessiné.
  * D'un seul tenant, tout l'ensemble l'était à chaque image, d'un bout à l'autre de la côte.
+ * `fine` : les pièces plus petites que cette diagonale (fenêtres, souches, haies, mobilier) forment un objet à part dans chaque carré,
+ * qui disparaît quand la plus proche d'entre elles est à plus de FINE_RANGE de la caméra. Les murs et les toits restent.
  */
-function tiles(builder, material, size = 1200) {
+function tiles(builder, material, size = 1200, fine = 0) {
   const cells = new Map();
   const at = new THREE.Vector3();
   for (const g of builder.parts) {
     g.computeBoundingBox();
     g.boundingBox.getCenter(at);
-    const key = `${Math.floor(at.x / size)}/${Math.floor(at.z / size)}`;
-    if (!cells.has(key)) cells.set(key, new Builder());
+    const small = g.boundingBox.getSize(new THREE.Vector3()).length() < fine;
+    const key = `${Math.floor(at.x / size)}/${Math.floor(at.z / size)}/${small}`;
+    if (!cells.has(key)) cells.set(key, Object.assign(new Builder(), { small }));
     cells.get(key).parts.push(g);
   }
   builder.parts = [];
   const group = new THREE.Group();
-  for (const b of cells.values()) group.add(new THREE.Mesh(b.build(), material));
+  for (const b of cells.values()) {
+    const mesh = new THREE.Mesh(b.build(), material);
+    if (!b.small) { group.add(mesh); continue; }
+    mesh.geometry.computeBoundingSphere();
+    const { center, radius } = mesh.geometry.boundingSphere;
+    const lod = new THREE.LOD();
+    lod.position.copy(center);
+    mesh.position.copy(center).negate(); // la géométrie reste dans le repère du lieu
+    lod.addLevel(mesh, 0);
+    lod.addLevel(new THREE.Object3D(), FINE_RANGE + radius, 0.03);
+    group.add(lod);
+  }
   return group;
 }
 
@@ -766,7 +783,7 @@ export function createKerbourgnec(def, sky, quality) {
     for (let i = 0; i < HOUSES.length; i += 6) if (Math.hypot(x - HOUSES[i], z - HOUSES[i + 1]) < Math.hypot(HOUSES[i + 2], HOUSES[i + 3]) / 2 + 1.5) return false;
     return true;
   };
-  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), tiles(town, solid), new THREE.Mesh(harbour.build(), solid), new THREE.Mesh(club.build(), solid), tiles(reef, granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
+  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), tiles(town, solid, 1200, 3), new THREE.Mesh(harbour.build(), solid), new THREE.Mesh(club.build(), solid), tiles(reef, granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
   const under = covered();
