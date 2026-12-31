@@ -76,7 +76,7 @@ function sheet(material, xs, zs, keep = () => true, under = null) {
   const kelp = new THREE.Color('#57533a');
   const grass = new THREE.Color('#7d9158');
   const lawn = new THREE.Color('#5f7a45');
-  const path = new THREE.Color('#bdb5a3');
+  const path = new THREE.Color('#d8cba8'); // haut de plage : sable sec, plus pâle que l'estran, sans tirer sur le gris
   const tar = new THREE.Color('#99968e');
   for (const z of zs) for (const x of xs) {
     const h = elevation(x, z);
