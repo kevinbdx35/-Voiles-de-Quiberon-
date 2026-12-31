@@ -79,6 +79,7 @@ function sheet(material, xs, zs, keep = () => true, under = null) {
   const lawn = new THREE.Color('#5f7a45');
   const path = new THREE.Color('#d8cba8'); // haut de plage : sable sec, plus pâle que l'estran, sans tirer sur le gris
   const tar = new THREE.Color('#99968e');
+  const paved = new THREE.Color('#c9c0ad');
   for (const z of zs) for (const x of xs) {
     const h = elevation(x, z);
     const { d, sand } = coast(x, z);
@@ -94,11 +95,17 @@ function sheet(material, xs, zs, keep = () => true, under = null) {
     c.lerp(path, smoothstep(5, 8, d) * sand);
     // L'herbe n'entre pas dans la couleur du sommet : le matériau la pose avec un bord net et irrégulier,
     // au lieu du fondu large d'une maille. Aux sommets, la teinte reste exactement celle d'avant.
+    // Terre-plein de Port-Haliguen : derrière les quais, le sol est revêtu sur une centaine de mètres, puis l'herbe reprend
+    // entre les maisons. Largeur et teinte interprétées d'après les vues aériennes, sans mesure.
+    const apron = x > PORT_GRID[0] && x < PORT_GRID[0] + PORT_GRID[2] * (PORT_GRID[3] - 1) && z > PORT_GRID[1] && z < PORT_GRID[1] + PORT_GRID[2] * (PORT_GRID[4] - 1) ? (1 - sand) * smoothstep(95, 70, d) * smoothstep(2700, 2760, z) : 0; // pas au nord de la digue de Castéro : la côte y est naturelle
+    c.lerp(paved, apron * smoothstep(2, 8, d));
     bare.copy(c);
-    c.lerp(grass, smoothstep(12, 17, d)).lerp(lawn, smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1));
+    const green = smoothstep(12, 17, d) * (1 - apron);
+    const mown = smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1) * (1 - apron);
+    c.lerp(grass, green).lerp(lawn, mown);
     const knoll = x > 628 && x < 705 && z > 402 && z < 480 ? smoothstep(5.5, 8, h) : 0; // butte du fort
     c.lerp(grass, knoll);
-    const cover = isYard(x, z) ? 0 : 1 - (1 - smoothstep(12, 17, d)) * (1 - knoll);
+    const cover = isYard(x, z) ? 0 : 1 - (1 - green) * (1 - mown) * (1 - knoll);
     if (isYard(x, z)) bare.copy(tar);
     colors.push(bare.r, bare.g, bare.b);
     if (cover > 0.001) turf.push((c.r - bare.r * (1 - cover)) / cover, (c.g - bare.g * (1 - cover)) / cover, (c.b - bare.b * (1 - cover)) / cover, cover);
