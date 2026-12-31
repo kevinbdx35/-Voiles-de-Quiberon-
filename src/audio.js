@@ -272,7 +272,8 @@ export class AudioEngine {
     set(this.body.g.gain, (0.1 + w * 0.42) * breath * k, 0.7);
     set(this.body.f.frequency, 170 + w * 300, 0.5);
     set(this.body.pan.pan, from * 0.35, 0.4);
-    set(this.air.g.gain, (0.03 + w ** 1.4 * 0.42) * breath * k, 0.4);
+    // Souffle dans les oreilles : jugé trop présent (« un ventilateur »), ramené à environ un tiers de son niveau.
+    set(this.air.g.gain, (0.01 + w ** 1.4 * 0.15) * breath * k, 0.4);
     set(this.air.f.frequency, 430 + w * 620 + this.swell * 90, 0.6);
     set(this.air.pan.pan, from * 0.65, 0.4);
     // Le gréement siffle : le vrai vent dans les mâts, ou le sifflement synthétisé si l'enregistrement manque.
