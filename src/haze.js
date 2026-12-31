@@ -20,7 +20,13 @@ const SURFACES = {
     diffuseColor.rgb *= 1.0 + ((fine - 0.45) * 0.3 + (grain - 0.45) * 0.26) * smoothstep(1.2, 4.0, vGround.y);
     float froth = smoothstep(0.045, 0.0, abs(vGround.y - level)) * (0.35 + 0.65 * lace);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), froth * 0.85);
-    float gloss = max(soaked * 0.45, film * 0.75) * (1.0 - froth);`,
+    // Estran découvert : grandes plaques restées humides, plus sombres et luisantes, et rides de sable visibles de près.
+    // vGround.y + uTide est la hauteur du sol par rapport à la mi-marée : au-dessus de la laisse de haute mer, le sable reste uni.
+    float strand = smoothstep(2.2, 1.2, vGround.y + uTide) * (1.0 - sward);
+    float damp = strand * smoothstep(0.42, 0.68, texture2D(uClouds, vGround.xz * 0.019).g * 0.7 + fine * 0.3);
+    float ripple = sin((vGround.x * 0.82 + vGround.z * 0.57) * 5.2 + grain * 9.0) * smoothstep(70.0, 12.0, vHazeDist);
+    diffuseColor.rgb *= 1.0 - damp * 0.2 + strand * ripple * 0.045;
+    float gloss = max(max(soaked * 0.45, film * 0.75), damp * 0.4) * (1.0 - froth);`,
   // Étagement de la roche bretonne : goémon, bande noire, granit nu, puis lichen jaune hors d'atteinte des vagues.
   rock: /* glsl */ `
     float grain = texture2D(uClouds, vGround.xz * 0.083 + vGround.y * 0.11).g;
