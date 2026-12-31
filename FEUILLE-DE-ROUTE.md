@@ -10,6 +10,7 @@ Dernière mise à jour : 31 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.18.6 | 31 décembre 2026 | Ombre de contact sur le sable au pied des blocs de la pointe de Beg Rohu |
 | 1.18.5 | 31 décembre 2026 | Sable de basse mer varié : plaques humides plus sombres et luisantes, rides de sable visibles de près |
 | 1.18.4 | 31 décembre 2026 | Haut de plage en sable sec plus chaud ; oyats sur les plages de sable autres que celle de l'école |
 | 1.18.3 | 31 décembre 2026 | Bord net et irrégulier de l'herbe au-dessus des plages, sur toute la côte |
@@ -118,8 +119,10 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Publié en 1.18.4 le 31 décembre 2026, contrôlé en ligne : 1 294 touffes d'oyat semées le long des autres plages de sable du relevé de Kerbourgnec (2 194 avec celles de l'école, inchangées), hors maisons, terre-plein de Beg Rohu et Port d'Orange ; végétation interprétée. Environ 11 600 triangles de plus, toujours dans le même appel de dessin. Mesuré dans le port en qualité moyenne : 915 109 et 923 453 triangles sur deux points de vue (autres que celui de la mesure à 1 060 048). `npm test` complet et build passés (14 min 9 s en local, 4 min 58 s sur le déploiement) ; pas d'essai sur téléphone.
 - Publié en 1.18.5 le 31 décembre 2026, contrôlé en ligne (`npm test` complet et build passés, 7 min 2 s sur le déploiement) : sable de l'estran varié, par le matériau du relief : grandes plaques restées humides, plus sombres et luisantes, et rides visibles de près, sous la laisse de haute mer seulement. Contrôlé sur captures à basse mer (Beg Rohu, plage de l'école, côte nord) et à mi-marée ; fluidité non mesurée, pas d'essai sur téléphone.
 - Essayé puis retiré : petites pierres au pied des blocs de Beg Rohu. Peu visibles à côté de blocs de près de 10 m, et d'aspect artificiel. Le pied des rochers reste posé net sur le sable ; une vraie amélioration demanderait d'assombrir le sable à leur contact dans le matériau du relief.
-- Terminé, sur la branche, non publié : ombre de contact sur le sable au pied des 194 blocs de la pointe de Beg Rohu, par une carte d'un mètre de maille (448 × 520, un octet par maille) lue par le matériau du relief et rendue avec lui au changement de plan d'eau. Effet discret, contrôlé sur captures ; les positions des blocs sont inchangées. Build passé ; `npm test` non relancé, mémoire au changement de plan d'eau non mesurée, pas d'essai sur téléphone. Les blocs du reste de la côte n'ont pas cette ombre.
-- À faire : rien d'engagé. Pistes : végétation du talus, mobilier des ports.
+- Publié en 1.18.6 le 31 décembre 2026, contrôlé en ligne (`npm test` complet passé, 9 min 2 s sur le déploiement ; mémoire stable sur trois allers-retours entre plans d'eau : 16 textures et 46 géométries dans la baie) : ombre de contact sur le sable au pied des 194 blocs de la pointe de Beg Rohu, par une carte d'un mètre de maille (448 × 520, un octet par maille) lue par le matériau du relief et rendue avec lui au changement de plan d'eau. Effet discret, contrôlé sur captures ; les positions des blocs sont inchangées. Pas d'essai sur téléphone. Les blocs du reste de la côte n'ont pas cette ombre.
+- Constat du 31 décembre 2026 à Port-Haliguen (captures, puis photos de l'utilisateur pour contrôle) : la terre autour du port était nue, sans bâtiment, arbre ni rue. Accord de l'utilisateur pour bâtir le bourg d'après OpenStreetMap, par étapes.
+- Terminé, sur la branche, non publié : 240 bâtiments à moins de 130 m du rivage de Port-Haliguen (218 maisons, 20 immeubles, 2 hangars). Emprises d'OpenStreetMap (`tools/haliguen-town.py`, extrait gardé hors Git) ; hauteurs et teintes interprétées. Moins de 12 000 triangles ; 760 000 au plus sur quatre vues du port en qualité moyenne. Build et test des licences passés ; `npm test` non relancé, pas d'essai sur téléphone.
+- À faire, dans l'ordre : reste du bourg (environ 690 bâtiments) et 131 arbres déjà dans les données ; terre-plein clair, parkings et rues autour des quais ; capitainerie. Pistes : végétation du talus, mobilier des ports.
 
 ## 1.19.0 : fluidité
 
