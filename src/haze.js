@@ -6,6 +6,10 @@ const SURFACES = {
   // Bande mouillée, puis va-et-vient de la dernière vague avec son liseré d'écume. Même rythme que le shader de l'eau.
   sand: /* glsl */ `
     float grain = texture2D(uClouds, vGround.xz * 0.11).g;
+    // Herbe : sa limite suit un bruit au lieu de se fondre sur toute une maille du relief.
+    float ragged = grain * 0.6 + texture2D(uClouds, vGround.xz * 0.37).g * 0.4;
+    float sward = smoothstep(0.4, 0.6, vTurf.a * 1.6 - 0.3 + (ragged - 0.5) * 0.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vTurf.rgb, sward);
     float level = 0.1 - 0.1 * sin(uTime * 0.8 + vGround.z * 0.07 + vGround.x * 0.05) + (grain - 0.5) * 0.14;
     float soaked = smoothstep(0.62, 0.26, vGround.y + (grain - 0.5) * 0.3);
     float film = smoothstep(level + 0.012, level - 0.02, vGround.y);
@@ -57,6 +61,10 @@ export function hazeMaterial(sky, extra = {}, surface = null) {
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         gl_FragColor.rgb *= cloudShade(vGround.xz);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 1.0 - exp(-pow(vHazeDist * 0.00036 * uMist, 1.15)));`);
+    if (surface === 'sand') {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 turf;\nvarying vec4 vTurf;').replace('#include <project_vertex>', '#include <project_vertex>\nvTurf = turf;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTurf;');
+    }
     if (surface) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${SURFACES[surface]}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= 1.0 - gloss;');

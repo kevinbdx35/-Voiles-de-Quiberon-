@@ -65,7 +65,9 @@ function sheet(material, xs, zs, keep = () => true, under = null) {
   const nx = xs.length;
   const pos = [];
   const colors = [];
+  const turf = []; // teinte de l'herbe et part d'herbe, par sommet
   const c = new THREE.Color();
+  const bare = new THREE.Color();
   const wet = new THREE.Color('#a8946c');
   const weed = new THREE.Color('#6f6f4c');
   const dry = new THREE.Color('#eadcb6');
@@ -89,10 +91,17 @@ function sheet(material, xs, zs, keep = () => true, under = null) {
     // Plateaux rocheux : granit clair en haut, goémon brun en bas.
     c.lerp(ledge, rockyAt(x, z) * 0.85 * smoothstep(-1.6, -0.2, h)).lerp(kelp, rockyAt(x, z) * 0.8 * smoothstep(-0.2, -1.6, h));
     c.lerp(path, smoothstep(5, 8, d) * sand);
+    // L'herbe n'entre pas dans la couleur du sommet : le matériau la pose avec un bord net et irrégulier,
+    // au lieu du fondu large d'une maille. Aux sommets, la teinte reste exactement celle d'avant.
+    bare.copy(c);
     c.lerp(grass, smoothstep(12, 17, d)).lerp(lawn, smoothstep(18, 60, d) * clamp(0.5 + n * 0.7, 0, 1));
-    if (x > 628 && x < 705 && z > 402 && z < 480) c.lerp(grass, smoothstep(5.5, 8, h)); // butte du fort
-    if (isYard(x, z)) c.copy(tar);
-    colors.push(c.r, c.g, c.b);
+    const knoll = x > 628 && x < 705 && z > 402 && z < 480 ? smoothstep(5.5, 8, h) : 0; // butte du fort
+    c.lerp(grass, knoll);
+    const cover = isYard(x, z) ? 0 : 1 - (1 - smoothstep(12, 17, d)) * (1 - knoll);
+    if (isYard(x, z)) bare.copy(tar);
+    colors.push(bare.r, bare.g, bare.b);
+    if (cover > 0.001) turf.push((c.r - bare.r * (1 - cover)) / cover, (c.g - bare.g * (1 - cover)) / cover, (c.b - bare.b * (1 - cover)) / cover, cover);
+    else turf.push(grass.r, grass.g, grass.b, 0);
   }
   const index = [];
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -103,6 +112,7 @@ function sheet(material, xs, zs, keep = () => true, under = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('turf', new THREE.Float32BufferAttribute(turf, 4));
   g.setIndex(index);
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, material);
