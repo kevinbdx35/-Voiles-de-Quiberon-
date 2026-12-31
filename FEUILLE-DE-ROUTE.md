@@ -10,6 +10,7 @@ Dernière mise à jour : 31 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.20.0 | 31 décembre 2026 | Fluidité : ce qui est hors champ n'est plus dessiné (bourg, maisons, rochers, arbres, buissons, oyats, personnages), petites pièces des maisons de l'école masquées au-delà de 1,5 km |
 | 1.19.0 | 31 décembre 2026 | Bourg de Port-Haliguen (933 bâtiments, 131 arbres), terre-plein clair derrière les quais, rues et parkings, capitainerie et pavillon des commerces au bord du bassin du Mané, station de carburant sur son ponton |
 | 1.18.6 | 31 décembre 2026 | Ombre de contact sur le sable au pied des blocs de la pointe de Beg Rohu |
 | 1.18.5 | 31 décembre 2026 | Sable de basse mer varié : plaques humides plus sombres et luisantes, rides de sable visibles de près |
@@ -135,7 +136,7 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Terminé, sur la branche, non publié : station de carburant du port, à la demande de l'utilisateur. Un ponton flottant de 29 m contre le môle central, côté ouest (tracé et position de la station d'OpenStreetMap, extrait gardé hors Git), avec une guérite et deux pompes (84 triangles, un appel de dessin de plus). Le ponton est solide, comme les autres : un obstacle de plus dans l'avant-port. Dessiné 3 m vers l'eau, comme les pontons qui longent un quai, pour ne pas monter sur le talus du môle. Largeur non relevée : fourchette de la zone (estimation) ; formes et teintes de la station interprétées. Avec l'accord de l'utilisateur, quatre assertions changent : dans `tests/pontoons.mjs`, 33 → 34 pontons dessinés et 29 → 30 solides ; dans `tests/basin.mjs`, 67 → 69 tronçons solides et leur empreinte (les 67 anciens tronçons sont inchangés au bit près, vérifié).
 - Pistes : sentiers et chemins de l'extrait, végétation du talus, mobilier des ports, aire de jeux devant les commerces.
 
-## 1.20.0 : fluidité (en cours)
+## 1.20.0 : fluidité (première partie publiée)
 
 FPS, temps de chargement, modèles, textures, triangles, ombres, eau, météo, physique, mémoire, GPU, longues sessions, ordinateurs et téléphones. Mesures avant et après. Jamais au détriment de la physique ou du rendu.
 
@@ -150,10 +151,11 @@ Commencée le 31 décembre 2026 avec l'accord de l'utilisateur. Branche `fluidit
 - Terminé, sur la branche, avec l'accord de l'utilisateur (changement de rendu) : du côté de l'école, les petites pièces des maisons (fenêtres, volets, souches, haies, mobilier : tout ce dont la diagonale fait moins de 3 m, 72 000 triangles) ne sont plus dessinées quand la plus proche est à plus de 1,5 km de la caméra ; murs et toits restent. Pire vue du port (depuis la station de carburant, vers le nord) : 1 080 321 → 1 008 243 triangles, 152 appels de dessin contre 135 en 1.19.0. Près de l'école : 1 à 4 appels de plus, triangles inchangés. Captures avant/après à 2 km : aucune différence vue, même au zoom ×4. Non vérifié : le moment où les détails disparaissent quand on s'éloigne en bateau. Mémoire stable sur quatre allers-retours.
 - Terminé, sur la branche : buissons de Beg Rohu (30 000 triangles) et oyats (20 000) répartis par carrés de 1 200 m, personnages de la plage (24 000) entourés d'une sphère refaite à chaque image : hors champ, ils ne sont plus dessinés. Triangles dessinés, avant → après : ponton H 564 852 → 490 596 ; survol du port 512 532 → 438 276 ; régate vers le port 548 428 → 474 172 ; régate vers le large 229 838 → 155 582 ; école vers le nord 607 947 → 574 812. Pire vue du port inchangée (1 008 243), 157 appels de dessin. Image de l'école comparée à la 1.19.0 : l'écart se limite au bord des ombres de nuages et à la ligne d'eau, qui bougent d'une prise à l'autre ; maisons, plantes et personnages identiques. Mémoire stable sur quatre allers-retours.
 - Contrôles du 31 décembre 2026 : `npm test` complet passé d'une traite après la quatrième étape (10 min 33 s en local) et après la cinquième (9 min 53 s) ; build passé.
-- Reste à faire avant publication : mesure sur un vrai téléphone, à l'école et dans le port.
+- Publié en 1.20.0 le 31 décembre 2026, contrôlé en ligne (numéro de version affiché sur ordinateur et à 375 px, aucune erreur en console à l'accueil, code du découpage présent dans la version servie). Pas d'essai sur un vrai téléphone ; images par seconde non remesurées.
+- Suite possible, à décider après une mesure sur un vrai téléphone, à l'école et dans le port : bateaux amarrés vus de près, reflet de la mer, ombres.
 - À faire par l'utilisateur : une mesure sur un vrai téléphone, à l'école et dans le port.
 
-État : en cours.
+État : première partie publiée ; la suite attend une mesure sur téléphone.
 
 ## 1.21.0 : navigation et physique
 
