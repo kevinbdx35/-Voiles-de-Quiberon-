@@ -511,13 +511,24 @@ function pine() {
   return b.build();
 }
 
-/** Arbres, par carrés de 1 200 m : un carré hors champ n'est pas dessiné. D'un seul tenant, les 966 arbres l'étaient toujours. */
+/** Arbre vu de loin : la masse du houppier seule, 20 triangles au lieu de 120. Le tronc et les touffes n'y font plus un pixel. */
+function pineFar() {
+  const b = new Builder();
+  b.add(new THREE.IcosahedronGeometry(1, 0), new THREE.Color(0.93, 0.93, 0.93), { pos: [0.03, 1.5, 0.05], rot: [0, 4.5, 0], scale: [1.1, 0.52, 1.1] });
+  return b.build();
+}
+
+/**
+ * Arbres, par carrés de 1 200 m : un carré hors champ n'est pas dessiné. D'un seul tenant, les 966 arbres l'étaient toujours.
+ * Quand le plus proche arbre d'un carré est à plus de FINE_RANGE, le carré passe à l'arbre simplifié.
+ */
 function trees(material) {
   // Les arbres de Port-Haliguen viennent en dernier : le tirage au sort des autres reste le même.
   const spots = [...TREES, ...CAMPUS_PINES, ...WOOD_PINES, ...TOWN_TREES];
   const n = spots.length / 2;
   const rng = makeRng(83);
   const geometry = pine();
+  const coarse = pineFar();
   const o = new THREE.Object3D();
   const cells = new Map();
   for (let i = 0; i < n; i++) {
@@ -535,10 +546,19 @@ function trees(material) {
   const group = new THREE.Group();
   group.name = 'arbres';
   for (const list of cells.values()) {
-    const m = new THREE.InstancedMesh(geometry, material, list.length);
-    list.forEach(([matrix, color], i) => { m.setMatrixAt(i, matrix); m.setColorAt(i, color); });
-    m.computeBoundingSphere();
-    group.add(m);
+    const [m, far] = [geometry, coarse].map((g) => {
+      const mesh = new THREE.InstancedMesh(g, material, list.length);
+      list.forEach(([matrix, color], i) => { mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, color); });
+      mesh.computeBoundingSphere();
+      return mesh;
+    });
+    const { center, radius } = m.boundingSphere;
+    const lod = new THREE.LOD();
+    lod.position.copy(center);
+    for (const mesh of [m, far]) mesh.position.copy(center).negate(); // les places restent dans le repère du lieu
+    lod.addLevel(m, 0);
+    lod.addLevel(far, FINE_RANGE + radius, 0.03);
+    group.add(lod);
   }
   return group;
 }
