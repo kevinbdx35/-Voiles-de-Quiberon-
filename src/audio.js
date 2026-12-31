@@ -300,9 +300,10 @@ export class AudioEngine {
 
     // L'eau sur la coque : un filet qui monte avec la vitesse, puis un pétillement d'écume.
     // En vol, la coque se tait : il ne reste que le sifflement fin des foils.
+    // Niveau : ce filet d'eau est un bruit continu dans les médiums ; à 0,5 il dominait tout le mélange (mesuré 5 à 15 dB au-dessus des autres fonds).
     const flight = s?.flight ?? 0;
     const run = clamp((speed - 0.25) / 3.4, 0, 1.2);
-    set(this.hull.g.gain, run ** 1.2 * 0.5 * voice.water * (1 - 0.72 * flight) * (0.85 + 0.3 * Math.random()) * k, 0.15);
+    set(this.hull.g.gain, run ** 1.2 * 0.2 * voice.water * (1 - 0.72 * flight) * (0.85 + 0.3 * Math.random()) * k, 0.15);
     set(this.hull.f.frequency, voice.hiss * (0.75 + run * 0.7) * (1 + 1.6 * flight), 0.3);
     // La pluie : de vraies gouttes sur l'eau ; le souffle synthétisé ne sert que si l'enregistrement manque.
     if (drops) set(drops.g.gain, rain * 2 * k, 0.6);
