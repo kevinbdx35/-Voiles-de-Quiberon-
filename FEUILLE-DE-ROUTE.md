@@ -167,7 +167,12 @@ Comportement des bateaux, réponse au vent, manœuvres, voiles, eau, sensation d
 
 Après tout changement de physique : rejouer toutes les régates et toutes les balades, car les adversaires en dépendent.
 
-État : non commencé.
+État : en cours (accord du 31 décembre 2026). Aucun changement de physique fait.
+
+- Terminé : mesure de référence, sans toucher au code, avec un barreur de test qui tient un cap et borde au réglage optimal sans jamais choquer ni se rappeler autrement que le modèle (ce n'est pas un joueur : ses chavirages par bonne brise ne sont pas des défauts). Aux trois vents du jeu (8, 12 et 16,5 nd), par bateau : vitesse et gîte de 35° à 175° du vent, meilleur angle de près et de portant, temps pour atteindre 90 % de la vitesse au travers, durée et perte de vitesse d'un virement.
+- Relevés à 12 nd (vitesse au près à 45°, au travers, virement, vitesse perdue) : Optimist 3,6 / 5,5 nd, 2,3 s, 3,6 → 1,8 ; Fusion 3,9 / 6,5 nd, 2,1 s, 3,9 → 2,2 ; Topaz 6,4 / 10,3 nd, 3,2 s, 6,4 → 2,5 ; J/80 5,6 / 6,7 nd, 2,7 s, 5,5 → 3,7 ; Birdyfish 5,7 / 18,0 nd (en vol), 1,8 s, 5,7 → 3,6.
+- Points relevés, à juger par l'utilisateur à la barre, aucun n'est un défaut établi : dériveurs (Optimist, Fusion, Topaz) dont le meilleur près est à 50° du vent, J/80 à 40° ; Topaz en solitaire couché à 16,5 nd du près au largue si la voile n'est jamais choquée ; Topaz qui perd 60 % de sa vitesse au virement et met 10 s à la retrouver.
+- À faire : choisir avec l'utilisateur le premier réglage, d'après ce qu'il ressent en jouant.
 
 ## 1.22.0 : stabilisation
 
