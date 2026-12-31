@@ -10,6 +10,7 @@ Dernière mise à jour : 31 décembre 2026.
 
 | Version | Date | Contenu |
 | --- | --- | --- |
+| 1.18.2 | 31 décembre 2026 | Sons continus adoucis à la demande de l'utilisateur, qui coupait le son : souffle du vent dans les oreilles (0,42 à 0,15), eau sur la coque (0,5 à 0,2), enregistrement de mer (0,9 à 0,3), sifflement du gréement (0,3 à 0,1) |
 | 1.18.1 | 31 décembre 2026 | Sons (contenu prévu sous le nom « 1.17.0 ») : vrais enregistrements pour l'ambiance de Port-Haliguen, la mer, la pluie, les vagues près de la plage, les goélands, la voile qui fasseye, le gréement, le cliquet, la corne, les coups de pale, l'étrave et le dessalage |
 | 1.18.0 | 30 décembre 2026 | Vedette de sauvetage SNS 142 au ponton de la Baie, 90 bateaux amarrés sur les pontons B et C du Porigo. Le reste de la côte et du décor est reporté (voir « 1.18.0 ») |
 | 1.16.0 | 30 décembre 2026 | Perte de mémoire au changement de plan d'eau corrigée ; écrans « Réglages », « Mon bateau », « Commandes », « À propos », « Carnet de bord » et résultats au nouveau style |
@@ -51,6 +52,8 @@ En partant de ce que `src/audio.js` fait déjà : vent, eau contre la coque, cla
 Acquis à ne pas toucher : les sons du spi. Avis attendu : le bruit de pluie.
 
 Source des nouveaux sons : BigSoundBank (CC0), comme pour ceux déjà en place ; provenance notée dans `public/sounds/README.md` et `public/licences.txt`.
+
+Retour après publication : en jouant, l'utilisateur trouvait le fond sonore fatigant (« un ventilateur ») ; coupable désigné à l'oreille sur une page d'essai : le souffle du vent dans les oreilles, puis l'eau sur la coque. Corrigé en 1.18.2, jugé « bien plus agréable » ; il signalera en jouant ce qui le dérange encore.
 
 État : publiée le 31 décembre 2026 sous le numéro 1.18.1 (le numéro doit augmenter à chaque mise en ligne), contrôlée en ligne. Écoutée par l'utilisateur sur ordinateur, pas sur téléphone. Il signalera en jouant les sons à reprendre. Branche `sons`, dossier `OCEAN-RACE-3D-sons`.
 
@@ -136,10 +139,9 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 
 ## Problèmes connus
 
-- **Sons trop présents (1.18.1)** : l'utilisateur coupe le son, « la mer ou le vent » lui casse les oreilles. Mesure : au-dessus de 1 kHz, l'enregistrement de mer jouait environ 10 dB plus fort que l'ancien fond synthétisé, en permanence, et le sifflement du gréement environ 11 dB plus fort. Corrigé sur la branche `sons` (mer de 0,9 à 0,3, gréement de 0,3 à 0,1), build passé ; en attente de son écoute, non publié.
 
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
-- **Durée des tests** : `npm test` a duré 8 min 30 s sur le déploiement de la 1.18.0 et 7 min sur celui de la 1.18.1 (limite : 15 minutes ; objectif de la 2.0.0 : moins de 10). Le test des bateaux amarrés en prend environ 3.
+- **Durée des tests** : 9 min 20 s sur le déploiement de la 1.18.2, 11 min en local machine chargée ; auparavant : `npm test` a duré 8 min 30 s sur le déploiement de la 1.18.0 et 7 min sur celui de la 1.18.1 (limite : 15 minutes ; objectif de la 2.0.0 : moins de 10). Le test des bateaux amarrés en prend environ 3.
 
 ## Idées hors feuille de route (ne pas lancer sans demande)
 
