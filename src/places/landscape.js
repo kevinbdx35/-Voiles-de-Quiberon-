@@ -7,7 +7,7 @@ import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
 import { ROCKY_GRID } from './foreshore.data.js';
-import { TOWN_HOUSES } from './haliguen-town.data.js';
+import { TOWN_HOUSES, TOWN_TREES } from './haliguen-town.data.js';
 import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
 import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
 import { covered, portHaliguen } from './haliguen.js';
@@ -207,19 +207,19 @@ function houses(town) {
 /**
  * Bourg de Port-Haliguen : les maisons bretonnes de Kerbourgnec, plus des immeubles et des hangars à toit plat.
  * Emprises d'OpenStreetMap ; hauteurs et teintes interprétées, la source ne les donne pas.
- * @param reach distance au rivage (m) jusqu'où l'on bâtit
+ * Loin du rivage, les maisons se passent de souches de cheminée : on ne les distingue plus depuis l'eau.
  */
-function harbourTown(town, reach) {
+function harbourTown(town) {
   const rng = makeRng(53);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const roof = gable();
   const pick = (list) => list[(rng() * list.length) | 0];
   for (let i = 0; i < TOWN_HOUSES.length; i += 6) {
     const [x, z, L, W, a, kind] = TOWN_HOUSES.slice(i, i + 6);
-    // Tirages faits pour tous : étendre `reach` ne change pas l'allure des bâtiments déjà posés.
+    // Tirages faits pour tous, avant tout tri : écarter un bâtiment ne change pas l'allure des autres.
     const [tall, storey, slate, white, grey, twin] = [rng() < 0.45, (rng() * 3) | 0, pick(['#4b535e', '#535b65', '#444c57', '#5d646c']), pick(['#f4f2ea', '#f1efe6', '#e6dfcf', '#eee9dc', '#e9d9bd', '#dcdcd6']), pick(['#b9b6ad', '#c9c5ba', '#a9aaa6']), rng() < 0.6];
     const d = coast(x, z).d;
-    if (d < 1 || d > reach) continue;
+    if (d < 1) continue;
     const y = groundAt(x, z);
     const rot = [0, -a, 0];
     const u = [Math.cos(a), Math.sin(a)];
@@ -238,7 +238,7 @@ function harbourTown(town, reach) {
     const rise = clamp(W * 0.52, 1.4, 5);
     town.add(box, white, { pos: at(0, 0, wall / 2 - 1), rot, scale: [L, wall + 2, W] });
     town.add(roof, slate, { pos: at(0, 0, wall), rot, scale: [L + 0.5, rise, W + 0.7] });
-    if (!small) for (const side of twin ? [-1, 1] : [1]) town.add(box, '#a39a8a', { pos: at(side * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
+    if (!small && d < 250) for (const side of twin ? [-1, 1] : [1]) town.add(box, '#a39a8a', { pos: at(side * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
   }
 }
 
@@ -465,7 +465,8 @@ function pine() {
 }
 
 function trees(material) {
-  const spots = [...TREES, ...CAMPUS_PINES, ...WOOD_PINES];
+  // Les arbres de Port-Haliguen viennent en dernier : le tirage au sort des autres reste le même.
+  const spots = [...TREES, ...CAMPUS_PINES, ...WOOD_PINES, ...TOWN_TREES];
   const n = spots.length / 2;
   const rng = makeRng(83);
   const m = new THREE.InstancedMesh(pine(), material, n);
@@ -606,7 +607,7 @@ export function createKerbourgnec(def, sky, quality) {
   const { height } = relief.userData;
   const town = new Builder();
   houses(town);
-  harbourTown(town, 130); // première étape : les bâtiments au bord des quais
+  harbourTown(town);
   begRohu(town, groundAt);
   fort(town, height);
   furniture(town, height);
