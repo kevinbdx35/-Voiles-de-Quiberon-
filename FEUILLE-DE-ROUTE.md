@@ -136,6 +136,8 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 
 ## Problèmes connus
 
+- **Sons trop présents (1.18.1)** : l'utilisateur coupe le son, « la mer ou le vent » lui casse les oreilles. Mesure : au-dessus de 1 kHz, l'enregistrement de mer jouait environ 10 dB plus fort que l'ancien fond synthétisé, en permanence, et le sifflement du gréement environ 11 dB plus fort. Corrigé sur la branche `sons` (mer de 0,9 à 0,3, gréement de 0,3 à 0,1), build passé ; en attente de son écoute, non publié.
+
 - **Port-Haliguen** : bande d'eau de 1,2 m entre le quai de Castéro et son ponton d'accès, où seul un paddle passe. Déjà dans la 1.13.0.
 - **Durée des tests** : `npm test` a duré 8 min 30 s sur le déploiement de la 1.18.0 et 7 min sur celui de la 1.18.1 (limite : 15 minutes ; objectif de la 2.0.0 : moins de 10). Le test des bateaux amarrés en prend environ 3.
 
