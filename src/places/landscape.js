@@ -7,7 +7,7 @@ import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
 import { ROCKY_GRID } from './foreshore.data.js';
-import { TOWN_HOUSES, TOWN_TREES } from './haliguen-town.data.js';
+import { TOWN_HOUSES, TOWN_LOTS, TOWN_ROADS, TOWN_TREES } from './haliguen-town.data.js';
 import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
 import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
 import { covered, portHaliguen } from './haliguen.js';
@@ -590,6 +590,55 @@ function contactMap(feet, [cx, cz]) {
   return { texture, rect: new THREE.Vector4(x0 - cx, z0 - cz, 1 / w, 1 / h) };
 }
 
+/**
+ * Rues et parkings du bourg de Port-Haliguen, lus par le matériau du relief : aucun triangle de plus.
+ * Maille de 2 m ; chaque maille garde sa distance au bord de la chaussée (0,5 sur le bord, 3 m de part et d'autre),
+ * ce qui rend un bord net malgré la maille. Axes et contours d'OpenStreetMap ; largeurs interprétées.
+ */
+function roadMap([cx, cz]) {
+  const [x0, z0, cell, w, h, reach] = [1060, 2320, 2, 682, 690, 3];
+  const data = new Uint8Array(w * h);
+  const span = (lo, hi, o, n) => [Math.max(0, Math.floor((lo - o) / cell)), Math.min(n - 1, Math.ceil((hi - o) / cell))];
+  const away = (x, z, ax, az, bx, bz) => {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.hypot(x - ax - dx * t, z - az - dz * t);
+  };
+  /** `inside(x, z)` : distance au bord, positive sur la chaussée. */
+  const paint = (xa, xb, za, zb, inside) => {
+    const [i0, i1] = span(xa - reach, xb + reach, x0, w);
+    const [j0, j1] = span(za - reach, zb + reach, z0, h);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const v = clamp(0.5 + inside(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell) / (2 * reach), 0, 1) * 255;
+      if (v > data[j * w + i]) data[j * w + i] = v;
+    }
+  };
+  for (const [width, ...p] of TOWN_ROADS) for (let k = 0; k < p.length - 2; k += 2) {
+    const [ax, az, bx, bz] = [p[k], p[k + 1], p[k + 2], p[k + 3]];
+    paint(Math.min(ax, bx) - width / 2, Math.max(ax, bx) + width / 2, Math.min(az, bz) - width / 2, Math.max(az, bz) + width / 2, (x, z) => width / 2 - away(x, z, ax, az, bx, bz));
+  }
+  for (const p of TOWN_LOTS) {
+    const [xs, zs] = [p.filter((_, k) => k % 2 === 0), p.filter((_, k) => k % 2 === 1)];
+    paint(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), (x, z) => {
+      let best = Infinity;
+      let within = false;
+      for (let k = 0, q = xs.length - 1; k < xs.length; q = k++) {
+        best = Math.min(best, away(x, z, xs[q], zs[q], xs[k], zs[k]));
+        if ((zs[q] > z) !== (zs[k] > z) && x < xs[q] + ((xs[k] - xs[q]) * (z - zs[q])) / (zs[k] - zs[q])) within = !within;
+      }
+      return within ? best : -best;
+    });
+  }
+  const texture = new THREE.DataTexture(data, w, h, THREE.RedFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter; // sans paliers, les rues scintillent vues de la mer
+  texture.generateMipmaps = true;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return { texture, rect: new THREE.Vector4(x0 - cx, z0 - cz, 1 / (w * cell), 1 / (h * cell)) };
+}
+
 /** Nappe d'eau retenue du Mané et du vieux port : géométrie à plat, place dans le repère du parcours, hauteur au-dessus de la mer. */
 function basinWater([cx, cz]) {
   const { points, index } = basinSheet();
@@ -606,7 +655,7 @@ function basinWater([cx, cz]) {
 /** Assemble le décor dans le repère du parcours. `detail` est ignoré par les reflets. */
 export function createKerbourgnec(def, sky, quality) {
   const land = hazeMaterial(sky);
-  const contact = { uContact: { value: null }, uContactRect: { value: new THREE.Vector4() } };
+  const contact = { uContact: { value: null }, uContactRect: { value: new THREE.Vector4() }, uRoads: { value: null }, uRoadRect: { value: new THREE.Vector4() } };
   const shoreline = hazeMaterial(sky, {}, 'sand', contact);
   const granite = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide }, 'rock');
   const solid = hazeMaterial(sky, { flatShading: true, side: THREE.DoubleSide });
@@ -627,6 +676,12 @@ export function createKerbourgnec(def, sky, quality) {
     contact.uContact.value = texture;
     contact.uContactRect.value.copy(rect);
     shoreline.addEventListener('dispose', () => texture.dispose()); // rendue avec le relief, au changement de plan d'eau
+  }
+  {
+    const { texture, rect } = roadMap(def.center);
+    contact.uRoads.value = texture;
+    contact.uRoadRect.value.copy(rect);
+    shoreline.addEventListener('dispose', () => texture.dispose());
   }
   landmarks(town);
   const club = new Builder();

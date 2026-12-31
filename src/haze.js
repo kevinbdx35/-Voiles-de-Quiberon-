@@ -10,6 +10,12 @@ const SURFACES = {
     float ragged = grain * 0.6 + texture2D(uClouds, vGround.xz * 0.37).g * 0.4;
     float sward = smoothstep(0.4, 0.6, vTurf.a * 1.6 - 0.3 + (ragged - 0.5) * 0.6);
     diffuseColor.rgb = mix(diffuseColor.rgb, vTurf.rgb, sward);
+    // Rues et parkings du bourg : la carte garde la distance au bord de la chaussée, 0,5 sur le bord. Rien sous la laisse de haute mer.
+    vec2 lane = (vGround.xz - uRoadRect.xy) * uRoadRect.zw;
+    float kerb = texture2D(uRoads, lane).r;
+    float edge = clamp(fwidth(kerb), 0.02, 0.2);
+    float tarmac = min(lane.x, lane.y) > 0.0 && max(lane.x, lane.y) < 1.0 ? smoothstep(0.5 - edge, 0.5 + edge, kerb) * smoothstep(2.4, 2.9, vGround.y + uTide) : 0.0;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.2, 0.195) * (0.9 + grain * 0.2), tarmac);
     float level = 0.1 - 0.1 * sin(uTime * 0.8 + vGround.z * 0.07 + vGround.x * 0.05) + (grain - 0.5) * 0.14;
     float soaked = smoothstep(0.62, 0.26, vGround.y + (grain - 0.5) * 0.3);
     float film = smoothstep(level + 0.012, level - 0.02, vGround.y);
@@ -73,7 +79,7 @@ export function hazeMaterial(sky, extra = {}, surface = null, more = {}) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 1.0 - exp(-pow(vHazeDist * 0.00036 * uMist, 1.15)));`);
     if (surface === 'sand') {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 turf;\nvarying vec4 vTurf;').replace('#include <project_vertex>', '#include <project_vertex>\nvTurf = turf;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTurf;\nuniform sampler2D uContact;\nuniform vec4 uContactRect;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTurf;\nuniform sampler2D uContact;\nuniform vec4 uContactRect;\nuniform sampler2D uRoads;\nuniform vec4 uRoadRect;');
     }
     if (surface) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${SURFACES[surface]}`)
