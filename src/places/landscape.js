@@ -511,14 +511,15 @@ function pine() {
   return b.build();
 }
 
+/** Arbres, par carrés de 1 200 m : un carré hors champ n'est pas dessiné. D'un seul tenant, les 966 arbres l'étaient toujours. */
 function trees(material) {
   // Les arbres de Port-Haliguen viennent en dernier : le tirage au sort des autres reste le même.
   const spots = [...TREES, ...CAMPUS_PINES, ...WOOD_PINES, ...TOWN_TREES];
   const n = spots.length / 2;
   const rng = makeRng(83);
-  const m = new THREE.InstancedMesh(pine(), material, n);
+  const geometry = pine();
   const o = new THREE.Object3D();
-  const c = new THREE.Color();
+  const cells = new Map();
   for (let i = 0; i < n; i++) {
     const x = spots[i * 2];
     const z = spots[i * 2 + 1];
@@ -527,11 +528,19 @@ function trees(material) {
     o.scale.set(s, s * (0.8 + rng() * 0.45), s);
     o.rotation.y = rng() * 6;
     o.updateMatrix();
-    m.setMatrixAt(i, o.matrix);
-    m.setColorAt(i, c.set('#3a5233').offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.06));
+    const key = `${Math.floor(x / 1200)}/${Math.floor(z / 1200)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push([o.matrix.clone(), new THREE.Color('#3a5233').offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.06)]);
   }
-  m.frustumCulled = false;
-  return m;
+  const group = new THREE.Group();
+  group.name = 'arbres';
+  for (const list of cells.values()) {
+    const m = new THREE.InstancedMesh(geometry, material, list.length);
+    list.forEach(([matrix, color], i) => { m.setMatrixAt(i, matrix); m.setColorAt(i, color); });
+    m.computeBoundingSphere();
+    group.add(m);
+  }
+  return group;
 }
 
 /** Côtes lointaines (Carnac, La Trinité, Quiberon) relevées sur la carte, distances resserrées. */
