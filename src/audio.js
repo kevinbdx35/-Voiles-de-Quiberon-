@@ -286,7 +286,9 @@ export class AudioEngine {
 
     // La mer, et le ressac quand la plage est proche.
     const swell = (0.2 + (wind.strength ?? 0.4) * 0.22) * (0.8 + 0.4 * this.swell) * k;
-    if (this.beds.sea) set(this.beds.sea.g.gain, swell * 0.9, 0.9); // de vraies vagues ; le fond synthétisé ne sert que sans elles
+    // De vraies vagues ; le fond synthétisé ne sert que sans elles. L'enregistrement porte bien plus de médiums
+    // et d'aigus que le fond synthétisé : à 0,3, il retrouve au-dessus de 1 kHz le niveau mesuré de ce dernier.
+    if (this.beds.sea) set(this.beds.sea.g.gain, swell * 0.3, 0.9);
     set(this.sea.g.gain, this.beds.sea ? 0 : swell, 0.9);
     const roll = 0.5 + 0.5 * Math.sin(t * 0.9 + Math.sin(t * 0.23) * 1.6);
     // Près de la plage, de vraies petites vagues ; le ressac synthétisé ne sert que si l'enregistrement manque.
