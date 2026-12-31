@@ -280,20 +280,31 @@ function tuft() {
   return g;
 }
 
+/** Plantes instanciées, par carrés de 1 200 m : un carré hors champ n'est pas dessiné. */
 function planted(geometry, material, spots, ground) {
-  const m = new THREE.InstancedMesh(geometry, material, spots.length);
+  const cells = new Map();
+  for (const spot of spots) {
+    const key = `${Math.floor(spot[0] / 1200)}/${Math.floor(spot[1] / 1200)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(spot);
+  }
+  const group = new THREE.Group();
   const o = new THREE.Object3D();
   const c = new THREE.Color();
-  spots.forEach(([x, z, w, h, color, turn], i) => {
-    o.position.set(x, ground(x, z) - 0.12, z);
-    o.rotation.y = turn;
-    o.scale.set(w, h, w);
-    o.updateMatrix();
-    m.setMatrixAt(i, o.matrix);
-    m.setColorAt(i, c.set(color));
-  });
-  m.frustumCulled = false;
-  return m;
+  for (const list of cells.values()) {
+    const m = new THREE.InstancedMesh(geometry, material, list.length);
+    list.forEach(([x, z, w, h, color, turn], i) => {
+      o.position.set(x, ground(x, z) - 0.12, z);
+      o.rotation.y = turn;
+      o.scale.set(w, h, w);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, c.set(color));
+    });
+    m.computeBoundingSphere();
+    group.add(m);
+  }
+  return group;
 }
 
 /** Haies taillées ou libres, broussailles de la butte et oyats en haut de plage. `clear` dit si un point est libre de tout ouvrage. */

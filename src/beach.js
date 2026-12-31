@@ -178,6 +178,9 @@ export class BeachLife {
     this.group = new THREE.Group();
     const { mesh, gait, shirt } = people(sky, TOTAL);
     this.mesh = mesh;
+    this.mesh.frustumCulled = true;
+    this.mesh.boundingSphere = new THREE.Sphere();
+    this.reach = new THREE.Box3();
     this.gait = gait;
     this.group.add(mesh);
     this.flags = poles.map(({ x, y, z, stripes }) => {
@@ -255,6 +258,7 @@ export class BeachLife {
 
   update(dt, wind) {
     const { dummy: o } = this;
+    const box = this.reach.makeEmpty();
     this.folk.forEach((p, i) => {
       let dx = 0;
       let dz = 0;
@@ -282,7 +286,10 @@ export class BeachLife {
       o.updateMatrix();
       this.mesh.setMatrixAt(i, o.matrix);
       this.gait.setXY(i, p.phase, p.go);
+      box.expandByPoint(o.position);
     });
+    // Sphère qui englobe tous les personnages, refaite à chaque image : hors champ, ils ne sont pas dessinés.
+    box.getBoundingSphere(this.mesh.boundingSphere).radius += 3;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.gait.needsUpdate = true;
     for (const f of this.flags) {
