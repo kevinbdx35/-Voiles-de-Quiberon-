@@ -178,7 +178,11 @@ Après tout changement de physique : rejouer toutes les régates et toutes les b
 
 Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions, stabilité. Aucune fonctionnalité majeure nouvelle.
 
-État : non commencé.
+État : en cours (accord du 31 décembre 2026).
+
+- Terminé : passage complet du jeu, sur ordinateur et à 375 px. Sept écrans du menu, puis navigation libre, balade et régate lancées et mises en pause : aucune erreur de console, aucun débordement, aucun bouton sans nom, style cohérent. Dix changements de plan d'eau de suite et une régate laissée six minutes : mémoire GPU et tas JavaScript stables. Défauts mineurs relevés, non corrigés : pastilles de couleur de « Mon bateau » de 38 px, liens fins dans « À propos ».
+- Terminé, sur la branche, non publié : défaut signalé par l'utilisateur, un voilier du décor à coque rouge tournait dans les rochers devant l'École nationale de voile. Cause : avec la météo réelle, les bateaux du décor tournent autour du parcours avec le vent ; leur place n'était contrôlée que par la profondeur, pas par les roches, et la recherche d'eau libre s'arrêtait à 900 m. Correction : `searoom` (`src/places/kerbourgnec.js`) exige une eau sans roches sur tout le cercle parcouru, avec une marge de 14 m, et cherche jusqu'à 1 600 m. Balayage de 72 directions de vent à trois marées sur les trois plans d'eau réels : avant, 357 placements sur 1 296 touchaient une zone de roches ou moins de 1,2 m de fond (Kerbourgnec 165, baie 192 ; Port-Haliguen non compté avant) ; après, aucun sur les trois plans d'eau. Positions par défaut (sans météo réelle) inchangées. Pire calcul de placement : 65 ms, une fois par changement de marée.
+- Non vérifié : le même défaut pour les adversaires de régate et les semi-rigides de Beg Rohu, que l'utilisateur n'a pas signalés.
 
 ## 2.0.0 : critères proposés (à valider)
 
