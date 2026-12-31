@@ -6,6 +6,7 @@ import { catamaran, dinghy, keelboat, rib, slim } from './boats.js';
 import { hazeMaterial } from '../haze.js';
 import { makeRng } from '../util.js';
 import { coast } from './kerbourgnec.js';
+import { BOX, COAST, SANDY } from './kerbourgnec.data.js';
 
 const TAR = '#6f7072';
 const LANE = '#7b7b79';
@@ -295,8 +296,8 @@ function planted(geometry, material, spots, ground) {
   return m;
 }
 
-/** Haies taillées ou libres, broussailles de la butte et oyats en haut de plage. */
-export function greenery(sky, ground) {
+/** Haies taillées ou libres, broussailles de la butte et oyats en haut de plage. `clear` dit si un point est libre de tout ouvrage. */
+export function greenery(sky, ground, clear = () => true) {
   const rng = makeRng(131);
   const greens = ['#4d6636', '#5b7440', '#445c33', '#667b45', '#52663a'];
   const green = () => greens[(rng() * greens.length) | 0];
@@ -321,6 +322,27 @@ export function greenery(sky, ground) {
     const c = coast(x, z);
     if (c.sand < 0.6 || c.d < 9 || c.d > 17 || rng() > (c.d - 6) / 9) continue;
     tufts.push([x, z, 0.8 + rng() * 0.8, 0.55 + rng() * 0.6, ['#a9a368', '#98995c', '#b7ab74', '#87915a'][(rng() * 4) | 0], rng() * 6]);
+  }
+  // Les autres plages de sable : mêmes touffes, semées le long du trait de côte, dans la même bande qu'à l'école.
+  // Végétation interprétée, comme le reste des abords : la carte ne dit pas où poussent les oyats.
+  const sown = makeRng(733);
+  for (let i = 1; i < COAST.length / 2; i++) {
+    if (SANDY[i - 1] < 0.6 || SANDY[i] < 0.6) continue;
+    const [ax, az] = [COAST[i * 2 - 2], COAST[i * 2 - 1]];
+    const [dx, dz] = [COAST[i * 2] - ax, COAST[i * 2 + 1] - az];
+    const len = Math.hypot(dx, dz);
+    for (let s = sown() * 1.4; s < len; s += 0.7 + sown() * 1.4) {
+      const off = (9 + sown() * 8) * (sown() < 0.5 ? 1 : -1); // la terre est d'un côté ou de l'autre du segment
+      for (const side of [off, -off]) {
+        const [x, z] = [ax + (dx * s - dz * side) / len, az + (dz * s + dx * side) / len];
+        if (x < BOX[0] + 20 || x > BOX[1] - 20 || z < BOX[2] + 20 || z > BOX[3] - 20) continue;
+        if (x > -10 && x < 50 && z > -170 && z < 160) continue; // déjà plantée ci-dessus
+        const c = coast(x, z);
+        if (c.sand < 0.6 || c.d < 9 || c.d > 17 || sown() > (c.d - 6) / 9 || ground(x, z) < 1.2 || !clear(x, z)) continue;
+        tufts.push([x, z, 0.8 + sown() * 0.8, 0.55 + sown() * 0.6, ['#a9a368', '#98995c', '#b7ab74', '#87915a'][(sown() * 4) | 0], sown() * 6]);
+        break;
+      }
+    }
   }
   return [
     planted(bush(), hazeMaterial(sky, { flatShading: true }), bushes, ground),

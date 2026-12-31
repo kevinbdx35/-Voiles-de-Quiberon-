@@ -542,7 +542,13 @@ export function createKerbourgnec(def, sky, quality) {
   const { y, poles } = school(club);
   const folk = new BeachLife(sky, poles);
   const life = new THREE.Mesh(new THREE.BufferGeometry(), solid);
-  const detail = [folk.group, roads(sky, height), ...greenery(sky, height), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
+  // Ni oyat dans une maison, ni sur le terre-plein de Beg Rohu, ni dans Port d'Orange.
+  const open = (x, z) => {
+    if (isYard(x, z) || isPort(x, z)) return false;
+    for (let i = 0; i < HOUSES.length; i += 6) if (Math.hypot(x - HOUSES[i], z - HOUSES[i + 1]) < Math.hypot(HOUSES[i + 2], HOUSES[i + 3]) / 2 + 1.5) return false;
+    return true;
+  };
+  const detail = [folk.group, roads(sky, height), ...greenery(sky, height, open), new THREE.Mesh(town.build(), solid), new THREE.Mesh(club.build(), solid), new THREE.Mesh(reef.build(), granite), life, sign(y), begRohuSign(sky), trees(hazeMaterial(sky, { flatShading: true }))];
   // Tout ce qui tient au sol bouge avec la marée : l'eau, elle, reste au niveau zéro du jeu.
   const ground = new THREE.Group();
   const under = covered();
