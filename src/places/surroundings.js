@@ -280,8 +280,11 @@ function tuft() {
   return g;
 }
 
-/** Plantes instanciées, par carrés de 1 200 m : un carré hors champ n'est pas dessiné. */
-function planted(geometry, material, spots, ground) {
+/**
+ * Plantes instanciées, par carrés de 1 200 m : un carré hors champ n'est pas dessiné.
+ * `range` : distance (m) au-delà de laquelle un carré ne l'est plus du tout, quand la plus proche de ses plantes y fait moins d'un pixel.
+ */
+function planted(geometry, material, spots, ground, range) {
   const cells = new Map();
   for (const spot of spots) {
     const key = `${Math.floor(spot[0] / 1200)}/${Math.floor(spot[1] / 1200)}`;
@@ -302,7 +305,13 @@ function planted(geometry, material, spots, ground) {
       m.setColorAt(i, c.set(color));
     });
     m.computeBoundingSphere();
-    group.add(m);
+    const { center, radius } = m.boundingSphere;
+    const lod = new THREE.LOD();
+    lod.position.copy(center);
+    m.position.copy(center).negate(); // les places restent dans le repère du lieu
+    lod.addLevel(m, 0);
+    lod.addLevel(new THREE.Object3D(), range + radius, 0.03);
+    group.add(lod);
   }
   return group;
 }
@@ -356,7 +365,7 @@ export function greenery(sky, ground, clear = () => true) {
     }
   }
   return [
-    planted(bush(), hazeMaterial(sky, { flatShading: true }), bushes, ground),
-    planted(tuft(), hazeMaterial(sky, { side: THREE.DoubleSide }), tufts, ground),
+    planted(bush(), hazeMaterial(sky, { flatShading: true }), bushes, ground, 2500), // buissons de 2 à 4 m
+    planted(tuft(), hazeMaterial(sky, { side: THREE.DoubleSide }), tufts, ground, 1500), // touffes d'un mètre
   ];
 }

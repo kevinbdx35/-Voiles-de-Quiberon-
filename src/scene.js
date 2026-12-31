@@ -284,7 +284,7 @@ export class World {
     this.spray.update(dt);
     this.gulls.update(dt, focus, wind, this.waves.time);
     if (this.folk) {
-      this.folk.mesh.visible = !this.night.group.visible; // la nuit, la plage est déserte
+      this.folk.mesh.visible = !this.night.group.visible && this.folk.near(this.camera); // la nuit, la plage est déserte ; de loin, on ne la voit pas
       this.folk.update(dt, wind);
     }
     for (const s of this.spectators) s.userData.update?.(this.waves, dt);

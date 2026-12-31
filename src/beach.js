@@ -181,6 +181,7 @@ export class BeachLife {
     this.mesh.frustumCulled = true;
     this.mesh.boundingSphere = new THREE.Sphere();
     this.reach = new THREE.Box3();
+    this.spot = new THREE.Vector3();
     this.gait = gait;
     this.group.add(mesh);
     this.flags = poles.map(({ x, y, z, stripes }) => {
@@ -254,6 +255,12 @@ export class BeachLife {
     p.tx = this.yard.x + (p.coat ? 6.5 + this.rng() * 2.5 : this.rng() * 8);
     p.tz = this.yard.z + this.rng() * 11;
     p.wait = 3 + this.rng() * 12;
+  }
+
+  /** Vrai tant qu'un personnage est à moins de 1,5 km de la caméra : au-delà, il fait moins d'un pixel et n'est plus dessiné. */
+  near(camera) {
+    const { center, radius } = this.mesh.boundingSphere;
+    return radius < 0 || this.mesh.localToWorld(this.spot.copy(center)).distanceTo(camera.position) < 1500 + radius;
   }
 
   update(dt, wind) {
