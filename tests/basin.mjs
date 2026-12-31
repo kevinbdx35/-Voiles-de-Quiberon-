@@ -129,7 +129,7 @@ for (const m of closed) {
 pontoons.setTide(0);
 
 // Collisions : les tronçons solides sont ceux d'avant, au bit près.
-assert.equal(DECKS.length, 67);
-assert.equal(createHash('sha256').update(JSON.stringify(DECKS)).digest('hex').slice(0, 16), '22baf2dfc5279642', 'les tronçons solides ont changé');
+assert.equal(DECKS.length, 69); // 67 avant le ponton carburant, dont les deux tronçons s'ajoutent sans toucher aux autres
+assert.equal(createHash('sha256').update(JSON.stringify(DECKS)).digest('hex').slice(0, 16), 'd56a22037c2ac0cb', 'les tronçons solides ont changé');
 
 console.log(`eau retenue : ${area} m² derrière la barrière, niveau ${String(R).replace('.', ',')} m (hypothèse), nappe de ${index.length / 3} triangles, ${open} points ouverts inchangés à ${TIDES.length} marées, ${steps} marées sans saut`);

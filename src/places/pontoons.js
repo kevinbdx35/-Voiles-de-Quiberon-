@@ -1,6 +1,6 @@
 // Pontons flottants de Port-Haliguen : ceux des deux darses, et trois du Mané et du vieux port, fermés. Dessin seul ; les contacts sont dans docks.js.
 // Tracés et largeurs : pontoons.data.js.
-// Teintes, épaisseur, hauteur et pieux sont interprétés. Catways et passerelles, dont la position n'est pas relevée, ne sont pas dessinés.
+// Teintes, épaisseur, hauteur, pieux et station de carburant sont interprétés. Catways et passerelles, dont la position n'est pas relevée, ne sont pas dessinés.
 import * as THREE from 'three';
 import { basinLevel } from './basin.js';
 import { Builder } from '../geometry.js';
@@ -51,6 +51,7 @@ export const SHIFT = {
   'old-rim': [-3, -3],
   'porigo-bay': [0, 2],
   'porigo-fishing': [0.5, 0.5],
+  'porigo-fuel': [3, 3],
   'porigo-mole-east': [-1.5, -1.5],
   'porigo-mole-west': [3, 3],
 };
@@ -178,7 +179,13 @@ export class Pontoons {
     this.meshes = ['castero', 'porigo', 'mane', 'old'].map((area) => {
       const b = new Builder();
       const rest = []; // par sommet : niveau de marée sous lequel il touche le fond
-      for (const p of DRAWN) if (p.area === area) this.lay(b, p, floor, rest);
+      for (const p of DRAWN) if (p.area === area) {
+        const spans = this.lay(b, p, floor, rest);
+        if (p.id === 'porigo-fuel') {
+          this.station = this.fuel(material, spans[1]); // à part des pontons : seul le pont reste à la hauteur du pont
+          this.station.position.set(-cx, 0, -cz);
+        }
+      }
       const mesh = new THREE.Mesh(b.build(), material);
       const { position } = mesh.geometry.attributes;
       mesh.name = `pontons ${area}`;
@@ -227,12 +234,36 @@ export class Pontoons {
       box(DECK, width, FREEBOARD, TIMBER);
       box(FREEBOARD - DECK + DRAFT, width - 0.3, FREEBOARD - DECK, FLOAT);
     }
+    return spans;
+  }
+
+  /**
+   * Station de carburant : une guérite et deux pompes au deuxième point du tracé, là où OpenStreetMap place la station,
+   * du côté du môle pour laisser le bord libre aux bateaux. Elle se soulève avec le ponton quand le fond le rattrape (setTide).
+   * Formes, tailles et teintes interprétées : aucune source ne les donne.
+   */
+  fuel(material, { x0, z0, dx, dz, at }) {
+    const b = new Builder();
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const piece = (along, across, foot, size, color) => b.add(box, color, { pos: [x0 + dx * along - dz * across, FREEBOARD + foot + size[1] / 2, z0 + dz * along + dx * across], rot: [0, -Math.atan2(dz, dx), 0], scale: size });
+    piece(0.5, -0.45, 0, [2, 2.1, 1.4], '#eceeed');
+    piece(0.5, -0.45, 2.1, [2.4, 0.12, 1.8], STEEL);
+    piece(0.5, 0.27, 1.25, [1.1, 0.7, 0.04], '#33424d'); // guichet
+    for (const along of [2.7, 4]) {
+      piece(along, -0.6, 0, [0.5, 1.35, 0.4], '#eceeed');
+      piece(along, -0.6, 1.35, [0.54, 0.22, 0.44], '#c8372d');
+    }
+    const mesh = new THREE.Mesh(b.build(), material);
+    mesh.name = 'station de carburant';
+    mesh.userData.rest = at[0] - FREEBOARD + DECK; // niveau de marée sous lequel le ponton touche le fond à cet endroit
+    return mesh;
   }
 
   /** Soulève les tronçons que le fond rattrape. Rien n'est recalculé tant que tout flotte. */
   setTide(level) {
     // La hauteur suit l'eau retenue au plus près : la nappe, elle, bouge à chaque appel.
     for (const mesh of this.meshes) if (mesh.userData.held) mesh.position.y = basinLevel(level) - level;
+    this.station.position.y = Math.max(0, this.station.userData.rest - level);
     if (this.level !== null && Math.abs(level - this.level) < 0.01) return;
     this.level = level;
     for (const mesh of this.meshes) {

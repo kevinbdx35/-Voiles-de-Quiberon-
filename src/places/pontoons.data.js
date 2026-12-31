@@ -159,6 +159,12 @@ export const PONTOONS = [
     width: { range: [2.3, 2.8], trust: 'estimated' }, berths: { left: null, right: 6, trust: 'estimated' },
     notes: "Le ponton qui longe le môle, pas le môle, lui dans WORKS. Rangé parmi les ouvrages fixes (PIERS) de haliguen.data.js : OpenStreetMap ne dit pas qu'il flotte, et la BD TOPO ne le distingue pas du môle. Donne en fait sur l'avant-port, à l'ouest.",
   },
+  {
+    id: 'porigo-fuel', name: 'Ponton carburant', area: 'porigo', kind: 'pontoon', osm: 948534780, sources: ['osm', 'plan'], trust: 'documented',
+    path: [[2006, 3006], [2002, 3020], [1998, 3033]], length: 29,
+    width: { range: [2.3, 2.8], trust: 'estimated' }, berths: null,
+    notes: "Station de carburant du port (nœud OpenStreetMap 8779847727, relevé le 31 décembre 2026, sur le deuxième point du tracé). Contre le môle central, côté ouest, donc sur l'avant-port. Largeur non relevée : fourchette de la zone. Poste d'avitaillement : pas de bateau à demeure. Nom d'usage, l'officiel est inconnu.",
+  },
 
   // --- Bassin du Mané et vieux port : fermés, décor seulement ---
   {

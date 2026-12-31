@@ -8,11 +8,11 @@ import { DRAWN, FREEBOARD, PIECES, Pontoons, REACHABLE, SHIFT, START, axes, axis
 
 // Castéro et Porigo en entier ; au Mané et au vieux port, quatre pontons, sans contact, dont un dessiné en partie.
 const CLOSED = ['mane-rim', 'mane-middle', 'old-middle', 'old-rim'];
-assert.equal(DRAWN.length, 33);
+assert.equal(DRAWN.length, 34);
 assert.equal(DRAWN.filter((p) => p.kind === 'bar').length, 10);
 assert.deepEqual(DRAWN.filter((p) => p.area !== 'castero' && p.area !== 'porigo').map((p) => p.id), CLOSED);
 assert.deepEqual(DRAWN.filter((p) => !REACHABLE.includes(p)).map((p) => p.id), CLOSED, 'un ponton des bassins fermés est devenu solide');
-assert.equal(REACHABLE.length, 29);
+assert.equal(REACHABLE.length, 30);
 // En attente : le ponton devant la digue, de largeur inconnue.
 for (const id of ['mane-sill']) assert.ok(!DRAWN.some((p) => p.id === id) && PONTOONS.find((p) => p.id === id).width === null, `${id} ne doit pas être dessiné`);
 assert.deepEqual(CLOSED.map((id) => widthOf(PONTOONS.find((p) => p.id === id))), [3.25, 3.25, 2.35, 2.55]);
