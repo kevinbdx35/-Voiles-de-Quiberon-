@@ -104,6 +104,13 @@ Points à résoudre avant de coder :
 - marée du jeu, réglée par le joueur ou accélérée ;
 - message au joueur à l'ouverture et à la fermeture.
 
+## Côte et décor, suite (en cours)
+
+Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateur, par les rochers et les raccords terre-mer. Branche `cote-decor`, dossier `OCEAN-RACE-3D-cote`.
+
+- Fait : état des lieux sur douze captures (plage de l'école, plateau rocheux au nord, pointe de Beg Rohu ; mi-marée et basse mer). Aucun code modifié.
+- Défauts relevés, à traiter un par un après choix de l'utilisateur : carré d'écume posé sur le sable sec à Beg Rohu ; passage du sable à l'herbe sans dune ni végétation ; pied des rochers posé net sur le sable ; sable de basse mer uniforme.
+
 ## 1.19.0 : fluidité
 
 FPS, temps de chargement, modèles, textures, triangles, ombres, eau, météo, physique, mémoire, GPU, longues sessions, ordinateurs et téléphones. Mesures avant et après. Jamais au détriment de la physique ou du rendu.
