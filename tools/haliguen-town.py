@@ -13,8 +13,11 @@ KX = 111320 * math.cos(math.radians(LAT))
 xy = lambda p: ((p['lon'] - LON) * KX, -(p['lat'] - LAT) * 111195)
 osm = json.load(open(sys.argv[1]))['elements']
 
-# 0 maison, 1 immeuble, 2 hangar ou abri à toit plat
+# 0 maison, 1 immeuble, 2 hangar ou abri à toit plat, 3 pavillon du port : gardé dans la liste pour ne pas décaler les tirages des autres
 KIND = {'apartments': 1, 'retail': 2, 'roof': 2, 'service': 2, 'shed': 2, 'garages': 2, 'kiosk': 2}
+# Pavillons du port, au bord du bassin du Mané, gardés avec leur contour exact : identifiant OpenStreetMap -> genre
+# (0 commerces et restaurant, 1 capitainerie). La source ne les nomme pas : ils sont reconnus sur le plan du port.
+PAVILIONS = {1284838507: 0, 1013168447: 1}
 houses = []
 for w in osm:
     t = w.get('tags', {})
@@ -33,7 +36,7 @@ for w in osm:
     A, x, z, L, W, a = best
     if W > L: L, W, a = W, L, a + math.pi / 2
     if A < 28 or W < 3.5: continue
-    houses.append([round(x), round(z), round(L), round(W), round(a % math.pi, 2), KIND.get(t['building'], 0)])
+    houses.append([round(x), round(z), round(L), round(W), round(a % math.pi, 2), 3 if w['id'] in PAVILIONS else KIND.get(t['building'], 0)])
 houses.sort()
 trees = sorted([round(v) for v in xy(n)] for n in osm if n['type'] == 'node' and n.get('tags', {}).get('natural') == 'tree')
 
@@ -55,10 +58,12 @@ lots.sort()
 
 print('// Bourg de Port-Haliguen : emprises des bâtiments et arbres isolés, © contributeurs OpenStreetMap (ODbL).')
 print('// Généré par tools/haliguen-town.py ; ne pas modifier à la main. Les hauteurs ne sont pas dans la source.')
-print('// x, z, longueur, largeur, orientation (rad), genre (0 maison, 1 immeuble, 2 hangar ou abri)...')
+print('// x, z, longueur, largeur, orientation (rad), genre (0 maison, 1 immeuble, 2 hangar ou abri, 3 pavillon du port dessiné à part)...')
 print('export const TOWN_HOUSES = [' + ','.join(str(v) for h in houses for v in h) + '];')
 print('// x, z...')
 print('export const TOWN_TREES = [' + ','.join(str(v) for t in trees for v in t) + '];')
+print('// Pavillons du port : genre (0 commerces et restaurant, 1 capitainerie), puis contour, x, z...')
+print('export const TOWN_PAVILIONS = [' + ','.join(f"[{PAVILIONS[w['id']]},{flat([xy(p) for p in w['geometry']][:-1])}]" for w in osm if w['type'] == 'way' and w['id'] in PAVILIONS) + '];')
 print('// Chaussées : largeur (m, interprétée d\'après le genre de la voie), puis x, z... le long de l\'axe.')
 print('export const TOWN_ROADS = [' + ','.join(f'[{w},{flat(P)}]' for w, P in roads) + '];')
 print('// Parkings et aires de service : contour, x, z...')

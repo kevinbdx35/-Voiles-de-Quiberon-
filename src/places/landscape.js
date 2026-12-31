@@ -7,7 +7,7 @@ import { createSeamark } from '../seamarks.js';
 import { BeachLife } from '../beach.js';
 import { BOX, EYE, HOUSES, TREES, ROCKS, REEFS, LANDMARKS, HORIZON } from './kerbourgnec.data.js';
 import { ROCKY_GRID } from './foreshore.data.js';
-import { TOWN_HOUSES, TOWN_LOTS, TOWN_ROADS, TOWN_TREES } from './haliguen-town.data.js';
+import { TOWN_HOUSES, TOWN_LOTS, TOWN_PAVILIONS, TOWN_ROADS, TOWN_TREES } from './haliguen-town.data.js';
 import { APPROACH_GRID, PORT_GRID } from './haliguen.data.js';
 import { coast, elevation, isExtension, lookout, onStage, rockyAt, shoreFor, staged } from './kerbourgnec.js';
 import { covered, portHaliguen } from './haliguen.js';
@@ -226,7 +226,7 @@ function harbourTown(town) {
     // Tirages faits pour tous, avant tout tri : écarter un bâtiment ne change pas l'allure des autres.
     const [tall, storey, slate, white, grey, twin] = [rng() < 0.45, (rng() * 3) | 0, pick(['#4b535e', '#535b65', '#444c57', '#5d646c']), pick(['#f4f2ea', '#f1efe6', '#e6dfcf', '#eee9dc', '#e9d9bd', '#dcdcd6']), pick(['#b9b6ad', '#c9c5ba', '#a9aaa6']), rng() < 0.6];
     const d = coast(x, z).d;
-    if (d < 1) continue;
+    if (d < 1 || kind === 3) continue; // les pavillons du port sont dessinés à part, avec leur vrai contour
     const y = groundAt(x, z);
     const rot = [0, -a, 0];
     const u = [Math.cos(a), Math.sin(a)];
@@ -246,6 +246,46 @@ function harbourTown(town) {
     town.add(box, white, { pos: at(0, 0, wall / 2 - 1), rot, scale: [L, wall + 2, W] });
     town.add(roof, slate, { pos: at(0, 0, wall), rot, scale: [L + 0.5, rise, W + 0.7] });
     if (!small && d < 250) for (const side of twin ? [-1, 1] : [1]) town.add(box, '#a39a8a', { pos: at(side * (L / 2 - 0.5), 0, wall + rise + 0.2), rot, scale: [0.7, 1.7, 1.1] });
+  }
+}
+
+/**
+ * Pavillons du port au bord du bassin du Mané : la capitainerie et le bâtiment des commerces, bas et à toit plat.
+ * Contours d'OpenStreetMap ; la source ne les nomme pas, ils sont reconnus sur le plan du port. Hauteur, débord du toit,
+ * baies, toiture plantée et panneaux solaires interprétés d'après une vue aérienne, sans mesure.
+ */
+function pavilions(town) {
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  for (const [kind, ...p] of TOWN_PAVILIONS) {
+    const P = Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]);
+    const n = P.length;
+    const turn = Math.sign(P.reduce((s, [x, z], i) => s + x * P[(i + 1) % n][1] - P[(i + 1) % n][0] * z, 0));
+    // Normale de chaque côté, tournée vers l'intérieur.
+    const inward = P.map(([x, z], i) => {
+      const [dx, dz] = [P[(i + 1) % n][0] - x, P[(i + 1) % n][1] - z];
+      const l = Math.hypot(dx, dz) || 1;
+      return [(-dz / l) * turn, (dx / l) * turn, l, Math.atan2(dz, dx)];
+    });
+    const inset = (d) => P.map(([x, z], i) => {
+      const [a, b] = [inward[(i + n - 1) % n], inward[i]];
+      const k = d / Math.max(0.3, 1 + a[0] * b[0] + a[1] * b[1]);
+      return [x + (a[0] + b[0]) * k, z + (a[1] + b[1]) * k];
+    });
+    const [cx, cz] = [P.reduce((s, q) => s + q[0], 0) / n, P.reduce((s, q) => s + q[1], 0) / n];
+    const y = groundAt(cx, cz);
+    const slab = (outline, lo, hi, color) => town.add(new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: hi - lo, bevelEnabled: false }).rotateX(-Math.PI / 2), color, { pos: [0, lo, 0] });
+    slab(P, y - 2, y + 3.3, '#ece8de');
+    slab(inset(-0.6), y + 3.3, y + 3.7, '#f3f2ee'); // rive blanche du toit, en débord
+    slab(inset(0.5), y + 3.7, y + 3.78, kind ? '#d9d8d2' : '#7f7a5c'); // toiture plantée sur les commerces
+    inward.forEach(([nx, nz, l, a], i) => {
+      if (l < 6) return;
+      const [mx, mz] = [(P[i][0] + P[(i + 1) % n][0]) / 2, (P[i][1] + P[(i + 1) % n][1]) / 2];
+      town.add(box, '#33424d', { pos: [mx - nx * 0.04, y + 1.45, mz - nz * 0.04], rot: [0, -a, 0], scale: [l - 1.6, 2.1, 0.12] });
+    });
+    if (kind) {
+      const long = inward.reduce((best, e) => (e[2] > best[2] ? e : best));
+      town.add(box, '#27425f', { pos: [cx, y + 3.84, cz], rot: [0, -long[3], 0], scale: [long[2] * 0.7, 0.12, 4] });
+    }
   }
 }
 
@@ -664,6 +704,7 @@ export function createKerbourgnec(def, sky, quality) {
   const town = new Builder();
   houses(town);
   harbourTown(town);
+  pavilions(town);
   begRohu(town, groundAt);
   fort(town, height);
   furniture(town, height);
