@@ -112,7 +112,9 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Fait : état des lieux sur douze captures (plage de l'école, plateau rocheux au nord, pointe de Beg Rohu ; mi-marée et basse mer). Aucun code modifié.
 - Publié en 1.18.3 le 31 décembre 2026, contrôlé en ligne (`npm test` complet et build passés, côte de Port-Haliguen contrôlée sur captures, 7 min 10 s sur le déploiement) : l'herbe a un bord net et irrégulier au-dessus des plages, posé par le matériau du relief au lieu du fondu sur une maille. Aux sommets du relief, les teintes sont inchangées. Contrôlé sur captures (Beg Rohu, plage de l'école, côte nord), build passé ; pas de mesure de fluidité (une lecture de texture de plus par pixel de terrain), pas d'essai sur téléphone.
 - Écarté : le « carré d'écume » sur le sable est la langue d'une vague qui monte sur la plage, pas un objet égaré. Le corriger demanderait d'amortir les vagues en eau très peu profonde, dans l'affichage et dans la physique : changement profond, non engagé.
-- À faire, un par un : bande grise entre le sable et l'herbe (teinte du haut de plage) ; oyats étendus aux plages autres que celle de l'école ; pied des rochers posé net sur le sable ; sable de basse mer uniforme.
+- Terminé, sur la branche, non publié : haut de plage en sable sec plus chaud (`#d8cba8` au lieu du gris `#bdb5a3`), contrôlé sur captures à Beg Rohu et devant l'école.
+- Terminé, sur la branche, non publié : 1 294 touffes d'oyat semées le long des autres plages de sable du relevé de Kerbourgnec (2 194 avec celles de l'école, inchangées), hors maisons, terre-plein de Beg Rohu et Port d'Orange ; végétation interprétée. Environ 11 600 triangles de plus, toujours dans le même appel de dessin. Mesuré dans le port en qualité moyenne : 915 109 et 923 453 triangles sur deux points de vue (autres que celui de la mesure à 1 060 048). Build passé ; `npm test` non relancé, pas d'essai sur téléphone.
+- À faire, un par un : pied des rochers posé net sur le sable ; sable de basse mer uniforme.
 
 ## 1.19.0 : fluidité
 
