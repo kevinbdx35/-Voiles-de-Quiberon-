@@ -124,8 +124,10 @@ Reste de la 1.18.0, commencé le 31 décembre 2026 avec l'accord de l'utilisateu
 - Terminé, sur la branche, non publié : bourg de Port-Haliguen, 933 bâtiments (901 maisons, 27 immeubles, 5 hangars) et 131 arbres. Emprises et arbres d'OpenStreetMap (`tools/haliguen-town.py`, extrait gardé hors Git) ; hauteurs et teintes interprétées ; souches de cheminée seulement à moins de 250 m du rivage.
 - Terminé, sur la branche, non publié : terre-plein clair derrière les quais, sur une centaine de mètres, au sud de la digue de Castéro. Largeur et teinte interprétées d'après les vues aériennes, sans mesure.
 - Mesure du 31 décembre 2026, qualité moyenne, pire image sur douze : 1 059 813 triangles depuis le ponton H de Castéro, 834 645 au-dessus des quais, 831 911, 769 503 et 717 801 ailleurs dans le port. Le point de vue de l'ancienne mesure à 1 060 048 n'est pas connu : la marge sous 1 150 000 n'est pas garantie partout.
-- Contrôles : build et test des licences passés, captures de jour ; `npm test` non relancé, pas d'essai sur téléphone.
-- À faire : rues et parkings (présents dans l'extrait, non utilisés) ; capitainerie, aujourd'hui un bâtiment comme les autres. Pistes : végétation du talus, mobilier des ports.
+- Terminé, sur la branche, non publié : rues et parkings du bourg, 266 chaussées (17 km) et 35 parkings d'OpenStreetMap, environ 97 000 m² d'enrobé. Axes et contours de la source ; largeurs interprétées d'après le genre de la voie (6 m à 3 m), la source ne les donne pas. Dessinés par le matériau du relief à partir d'une carte de 2 m de maille (682 × 690, un octet par maille, avec paliers), rendue avec lui au changement de plan d'eau : aucun triangle ni appel de dessin de plus. Sentiers, chemins et trottoirs de l'extrait non utilisés.
+- Mesures du 31 décembre 2026 : carte calculée en 30 à 50 ms sur ordinateur ; mémoire stable sur trois allers-retours entre plans d'eau (19 textures et 47 géométries dans la baie, 27 et 76 devant Port-Haliguen) ; aucune erreur en console. Fluidité non mesurée (une lecture de texture de plus par pixel de terrain).
+- Contrôles : captures de jour (vues aériennes, rue, parking, depuis la mer : les rues ne se voient pas depuis l'eau, seulement de haut), tests des licences, du relief, du port et du phare, build ; `npm test` complet non relancé, pas d'essai sur téléphone.
+- À faire : capitainerie, aujourd'hui un bâtiment comme les autres. Pistes : sentiers et chemins de l'extrait, végétation du talus, mobilier des ports.
 
 ## 1.19.0 : fluidité
 
