@@ -57,6 +57,30 @@ for (let i = 0, last = wind.baseDir; i < 60 * 180; i++) {
   last = wind.baseDir;
 }
 assert.ok(Math.abs(Math.sin(wind.baseDir - (20 * Math.PI) / 180)) < 0.01 && Math.abs(wind.baseSpeed / KNOT - 15) < 0.1);
+// Courant réel : lu en nœuds quelle que soit l'unité servie, absent s'il manque ; il emporte le bateau libre, pas le bateau amarré.
+const drifting = (v, to, unit) => ({ current: { wave_height: 1, ocean_current_velocity: v, ocean_current_direction: to }, current_units: { ocean_current_velocity: unit } });
+const set = readWeather(reply(12, 270, 16), drifting(1.1, 90, 'kn'));
+assert.deepEqual(set.current, { knots: 1.1, to: 90 });
+assert.ok(Math.abs(readWeather(reply(12, 270, 16), drifting(2.037, 90, 'km/h')).current.knots - 1.1) < 0.001);
+assert.equal(readWeather(reply(12, 270, 16), drifting(1.1, 90, 'lieues')).current, null);
+assert.equal(usual.current, null);
+assert.match(weatherToast(set), /Courant 1,1 nd portant à l'est\.$/);
+{
+  const { Simulation } = await import('../src/simulation.js');
+  const { createBoatState } = await import('../src/physics.js');
+  const { SPEED_SCALE } = await import('../src/config.js');
+  const sail = (current, held) => {
+    const s = createBoatState({ cls: 'optimist', heading: 0, held });
+    const race = { racers: [{ state: s, aground: false }], update() {} };
+    const sim = new Simulation({ wind: new Wind(270, 0, 0), race, pilots: [], current });
+    for (let i = 0; i < 600; i++) sim.update(1 / 60);
+    return s;
+  };
+  const east = (s, out) => { out.x = 1.1 * KNOT; out.z = 0; return out; };
+  const [still, carried, moored] = [sail(null, false), sail(east, false), sail(east, true)];
+  assert.ok(Math.abs(carried.x - still.x - 1.1 * KNOT * SPEED_SCALE * 10) < 0.01 && Math.abs(carried.z - still.z) < 0.01, 'dérive de 10 s de courant');
+  assert.equal(moored.x, sail(null, true).x, 'amarré : pas de dérive');
+}
 // Mer de coup de vent : rien ne change jusqu'à 20 nd, la houle grossit au-delà.
 const { Waves } = await import('../src/waves.js');
 const swell = (knots) => { const w = new Wind(270, knots, 1); const s = new Waves(); s.configure(w.baseDir, w.strength, 1, w.gale); return { gale: w.gale, amp: s.k[0].a }; };

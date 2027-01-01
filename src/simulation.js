@@ -1,10 +1,14 @@
 // Assemble vent, bateaux, pilotes et course dans un pas de temps commun.
 import { stepBoat } from './physics.js';
+import { SPEED_SCALE } from './config.js';
 
 const MAX_STEP = 1 / 60;
 
 export class Simulation {
-  constructor({ wind, race, pilots, onManeuver }) {
+  /** @param current courant en un point : (état du bateau, sortie) => {x, z} en m/s, ou null. Absent : eau immobile. */
+  constructor({ wind, race, pilots, onManeuver, current = null }) {
+    this.current = current;
+    this.drift = { x: 0, z: 0 };
     this.wind = wind;
     this.race = race;
     this.pilots = pilots; // objets {update(dt)}
@@ -28,6 +32,12 @@ export class Simulation {
       this.previous[i].x = s.x;
       this.previous[i].z = s.z;
       stepBoat(s, this.wind.sample(s.x, s.z, s, this.sample), dt, (type) => this.onManeuver?.(type, r));
+      // L'eau emporte le bateau, à la même échelle de distance que sa propre route. Amarré ou échoué, il ne dérive pas.
+      const c = this.current && !s.held && !r.aground ? this.current(s, this.drift) : null;
+      if (c) {
+        s.x += c.x * SPEED_SCALE * dt;
+        s.z += c.z * SPEED_SCALE * dt;
+      }
     });
     this.race.update(dt, this.previous);
   }

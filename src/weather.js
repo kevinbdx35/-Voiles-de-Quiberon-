@@ -5,7 +5,7 @@ import { DEG, clamp, lerp } from './util.js';
 import { readTide, tideDetail } from './tide.js';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast?latitude=47.514&longitude=-3.115&cell_selection=sea&wind_speed_unit=kn&timezone=Europe%2FParis&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code,precipitation,visibility';
-const MARINE = 'https://marine-api.open-meteo.com/v1/marine?latitude=47.52&longitude=-3.08&timezone=Europe%2FParis&current=wave_height&hourly=sea_level_height_msl&past_days=7&forecast_days=7';
+const MARINE = 'https://marine-api.open-meteo.com/v1/marine?latitude=47.52&longitude=-3.08&timezone=Europe%2FParis&wind_speed_unit=kn&current=wave_height,ocean_current_velocity,ocean_current_direction&hourly=sea_level_height_msl&past_days=7&forecast_days=7';
 const FRESH = 10 * 60 * 1000; // les données changent tous les quarts d'heure
 const TIMEOUT = 7000;
 
@@ -17,6 +17,20 @@ const PUFF_MAX = 4;
 export const SOURCE = 'Open-Meteo';
 const POINTS = ['de nord', 'de nord-est', "d'est", 'de sud-est', 'de sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'];
 export const windFromText = (deg) => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+
+const TOWARDS = ['au nord', 'au nord-est', "à l'est", 'au sud-est', 'au sud', 'au sud-ouest', "à l'ouest", 'au nord-ouest'];
+const IN_KNOTS = { kn: 1, 'km/h': 1 / 1.852, 'm/s': 1 / 0.5144 };
+
+/**
+ * Courant de surface du modèle (marée, vent et vagues réunis), sur une maille d'environ 9 km : une seule valeur
+ * pour tout le plan d'eau. `to` est la direction vers laquelle il porte, en degrés. Null s'il manque.
+ */
+function readCurrent(marine) {
+  const [v, to] = [marine?.current?.ocean_current_velocity, marine?.current?.ocean_current_direction];
+  const unit = IN_KNOTS[marine?.current_units?.ocean_current_velocity];
+  return Number.isFinite(v) && Number.isFinite(to) && unit ? { knots: Math.max(0, v) * unit, to } : null;
+}
+const currentText = (w) => (w.current?.knots >= 0.1 ? ` Courant ${w.current.knots.toFixed(1).replace('.', ',')} nd portant ${TOWARDS[Math.round((((w.current.to % 360) + 360) % 360) / 45) % 8]}.` : '');
 
 const SNOW = (code) => (code >= 71 && code <= 77) || code === 85 || code === 86;
 
@@ -68,6 +82,7 @@ export function readWeather(forecast, marine) {
     sky: skyText(code, cloud),
     rain, showers, visibility,
     tide: readTide(marine),
+    current: readCurrent(marine),
     puff, squall,
     chop: clamp((0.6 + 0.35 * (waves ?? 0.6)) * lerp(0.65, 1, onshore), 0.5, 1.6),
     gray: clamp(((cloud - 45) / 55) * 0.8 + (code >= 45 ? 0.2 : 0), 0, 1),
@@ -78,7 +93,7 @@ const n = (v) => Math.round(v);
 const windText = (w) => `${n(w.knots)} nd ${windFromText(w.dir)}, rafales ${n(w.gust)}`;
 
 /** Résumé court, affiché au départ. */
-export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}${w.rain ? `, ${w.sky}` : w.visibility < 2000 ? ', visibilité réduite' : ''}.`;
+export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}${w.rain ? `, ${w.sky}` : w.visibility < 2000 ? ', visibilité réduite' : ''}.${currentText(w)}`;
 /** Sens du vent et marée, valables dans tous les modes. `sea` : le parcours est sur le vrai plan d'eau. */
 export const conditionsText = (w, sea) => `Vent réel ${windFromText(w.dir)}.${sea && w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
 export const conditionsToast = (w, sea) => (sea && w.tide ? `Vent réel ${windFromText(w.dir)}, mer ${w.tide.next().rising ? 'montante' : 'descendante'}` : `Vent réel ${windFromText(w.dir)}`);
@@ -89,7 +104,7 @@ export const weatherDetail = (w) => {
   if (w.visibility < 5000) more.push(`visibilité ${w.visibility < 1000 ? `${n(w.visibility / 50) * 50} m` : `${(w.visibility / 1000).toFixed(1).replace('.', ',')} km`}`);
   if (w.temp !== null) more.push(`${n(w.temp)} °C`);
   if (w.waves !== null) more.push(`vagues ${w.waves.toFixed(1).replace('.', ',')} m au large`);
-  return `Données de ${w.time}, source ${SOURCE}. Vent moyen ${n(w.knots)} nd ${windFromText(w.dir)} (${n(w.dir)}°), rafales ${n(w.gust)} nd. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
+  return `Données de ${w.time}, source ${SOURCE}. Vent moyen ${n(w.knots)} nd ${windFromText(w.dir)} (${n(w.dir)}°), rafales ${n(w.gust)} nd. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}${currentText(w)}`;
 };
 /** Service injoignable : ce qui est montré date de la dernière lecture réussie. */
 export const staleText = (w) => `Service météo injoignable : dernières données connues, de ${w.time}.`;

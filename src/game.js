@@ -33,6 +33,7 @@ import { Results } from './ui/results.js';
 import { Report } from './ui/report.js';
 import { Outing, OUTINGS, OUTING_COURSE } from './outings.js';
 import { mastsFrom } from './places/berths.js';
+import { inBasin } from './places/basin.js';
 import { DEG, clamp, damp, headingOf, lerp, makeRng, smoothstep, wrap } from './util.js';
 
 const INTRO_TIME = 7.5;
@@ -184,6 +185,23 @@ export class Game {
   gameForce(free) {
     const { wind, knots } = this.store.selection;
     return free && wind !== LIVE_WIND ? knots : this.windLevel;
+  }
+
+  /**
+   * Courant réel à l'endroit d'un bateau, en m/s, ou null. Il ne vaut qu'en météo réelle, comme la force du vent.
+   * Le modèle donne une seule valeur pour la baie. Choix de jeu, pas une mesure : il s'efface sur les petits
+   * fonds (nul sous 2 m d'eau, entier au-delà de 8 m) et dans l'eau retenue des bassins.
+   */
+  currentAt(s, out) {
+    const c = this.isLive ? this.liveOn?.current : null;
+    const { shore, def } = this.course;
+    if (!c || !shore) return null;
+    const open = smoothstep(2, 8, shore.depth(s.x, s.z));
+    if (open <= 0 || inBasin(s.x + def.center[0], s.z + def.center[1])) return null;
+    const v = c.knots * KNOT * open;
+    out.x = Math.sin(c.to * DEG) * v;
+    out.z = -Math.cos(c.to * DEG) * v;
+    return out;
   }
 
   /** La force, le ciel et la pluie réels ne valent que pour la navigation libre, sur le vrai plan d'eau. Le sens du vent et la marée, partout. */
@@ -360,7 +378,7 @@ export class Game {
     if (real && free && this.course.shore) this.float();
     this.pilots = racers.slice(1).map((r) => new Opponent(r, r.profile, this.race, rng));
     const human = { update: (dt) => this.drive(dt) };
-    this.sim = new Simulation({ wind: this.wind, race: this.race, pilots: [human, ...this.pilots], onManeuver: (t, r) => this.onManeuver(t, r) });
+    this.sim = new Simulation({ wind: this.wind, race: this.race, pilots: [human, ...this.pilots], onManeuver: (t, r) => this.onManeuver(t, r), current: (s, out) => this.currentAt(s, out) });
     racers.forEach((r, i) => this.addBoat(r.look, i === 0));
 
     this.best = this.store.getBest(mode, free ? course : this.store.raceCourse(course), wind);
