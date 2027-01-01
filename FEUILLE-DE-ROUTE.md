@@ -236,6 +236,14 @@ L'utilisateur a dit avoir essayé le jeu (« c'est ok ») et a demandé la publi
 
 Publiée le 1er janvier 2027 à la demande de l'utilisateur (« push »), contrôlée en ligne : « Version 2.0.0 » sur ordinateur et à 375 px, aucune erreur en console à l'accueil, 9 min 5 s sur le déploiement tests compris. Aucun changement de code depuis la 1.22.5, dont `npm test` complet était passé. Restent non vérifiés : Safari et iPhone, fluidité chiffrée sur téléphone.
 
+## Après la 2.0.0 : trois idées retenues par l'utilisateur le 1er janvier 2027
+
+Accord donné pour les courants, les bateaux amarrés restants et le halo lumineux. Rien n'est publié.
+
+- Courants, terminé sur la branche `courants` (non publié) : le service marin d'Open-Meteo donne un courant de surface modélisé (marée, vent et vagues réunis, maille d'environ 9 km, soit une seule valeur pour la baie ; direction vers laquelle il porte). Ce n'est pas un atlas de courants de marée : le jour de l'essai, par tempête d'ouest, il portait à l'est toute la journée sans renverse. En météo réelle, navigation libre et balades, il emporte le bateau (`Simulation`, même échelle de distance que la route). Choix de jeu, pas une mesure : il s'efface sur les petits fonds (nul sous 2 m, entier au-delà de 8 m) et dans l'eau retenue des bassins ; le vent apparent n'en tient pas compte. Eau immobile en régate et en météo jeu. Annoncé au menu et au départ (« Courant 1,1 nd portant à l'est »). `npm test` complet passé (28 min en local, machine chargée), build passé. Non fait : balade jouée jusqu'au bout avec du courant, essai sur téléphone.
+- Halo lumineux, terminé sur la branche `halo` (partie de `courants`, non publié) : en qualité haute seulement, le rendu passe par un tampon en demi-flottants anticrénelé (4 échantillons), une passe de halo (force 0,3, rayon 0,55, seuil 2,2 : seuls les éclats du soleil et les feux de nuit rayonnent) et une passe de sortie, avec les modules fournis par three. Vu sur captures d'ordinateur : de jour, image équivalente à celle sans halo ; de nuit, feux légèrement auréolés. Qualités moyenne et basse : même chemin de rendu qu'avant. Le fichier de three grossit de 21 ko (5 ko compressés) pour tous. Non mesuré : fluidité (14 appels de dessin de plus, tampon plus lourd), vue face au soleil, téléphone. Les embruns et les feux de nuit, qui n'étaient pas passés par la courbe de ton, le sont en qualité haute.
+- Bateaux amarrés restants, non commencé, bloqué sur une décision : au Porigo, B et C sont garnis depuis la 1.18.0 et A reste vide exprès (allées impossibles à remonter au vent). Restent le Mané et le vieux port, dont les pontons n'ont aucune emprise de places dans `pontoons.data.js` (`berths: null`) : y poser des bateaux demande d'estimer ces emprises, et de changer les assertions de `tests/berths.mjs` (nombre total, empreinte, « pas de bateau là où le relevé n'en porte pas »). Les deux demandent l'accord de l'utilisateur.
+
 ## Problèmes connus
 
 
