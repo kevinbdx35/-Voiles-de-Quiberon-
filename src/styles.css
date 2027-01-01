@@ -197,6 +197,9 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 @media (max-width: 599px) { .facts, .keys { grid-template-columns: 1fr; } }
 kbd { font: 700 13px/1 inherit; font-family: inherit; min-width: 26px; padding: 6px 7px; text-align: center; border-radius: var(--radius); background: var(--sail); color: var(--ink); }
 .tip { margin-top: 22px; color: var(--mute); font-size: 15px; max-width: 64ch; }
+/* Au doigt, l'écran des commandes dit d'abord où sont les boutons : la liste des touches ne sert qu'au clavier. */
+.tip.touch-first { display: none; margin: 0 0 20px; }
+@media (pointer: coarse) { .tip.touch-first { display: block; } }
 .drag-hint { position: absolute; right: var(--safe-r); bottom: var(--safe-b); margin: 0; padding: 6px 11px; border-radius: var(--radius); background: rgb(13 27 41 / 0.82); font-size: 14px; transition: opacity 200ms var(--ease-out); }
 .drag-hint.is-done { opacity: 0; }
 

@@ -540,6 +540,7 @@ export class Menu {
           <button type="button" class="back" data-back aria-label="Retour">${icon('caret')}</button>
           <h2>Commandes</h2>
         </header>
+        <p class="tip touch-first">Sur cet écran, vous barrez avec les boutons en bas de l'écran. Les touches ci-dessous servent avec un clavier.</p>
         <div class="keys">
           ${COMMANDS.map(([title, list]) => `<div><h3>${title}</h3><dl>${list.map(([k, t]) => `<div><dt>${k.map((x) => `<kbd>${x}</kbd>`).join('')}</dt><dd>${t}</dd></div>`).join('')}</dl></div>`).join('')}
         </div>
