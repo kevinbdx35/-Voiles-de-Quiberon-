@@ -11,6 +11,7 @@ Dernière mise à jour : 1er janvier 2027.
 | Version | Date | Contenu |
 | --- | --- | --- |
 | 1.22.1 | 1er janvier 2027 | Pastilles de couleur plus grandes au doigt ; écran des commandes qui dit d'abord, sur écran tactile, où sont les boutons |
+| 2.0.0 | 1er janvier 2027 | Même jeu que la 1.22.5 : la feuille de route est arrivée à son terme |
 | 1.22.5 | 1er janvier 2027 | Mer de coup de vent : au-delà de 20 nd, houle plus haute et moutons plus nombreux, plus larges, étirés sous le vent |
 | 1.22.4 | 1er janvier 2027 | Sélecteur « Météo réelle / Météo jeu » : en météo jeu, force réglable de 5 à 25 nd (navigation libre et balades), sens réel du vent conservé |
 | 1.22.3 | 1er janvier 2027 | Météo réelle affichée en entier (vent moyen, direction, rafales, heure, source) ; panne du service signalée, dernier sens du vent valide gardé |
@@ -232,6 +233,8 @@ L'utilisateur a dit avoir essayé le jeu (« c'est ok ») et a demandé la publi
 8. Tenu (1.16.0, recontrôlé en 1.22.0 et pour les écrans de départ en 1.22.4).
 9. Chromium : tout le long. Firefox (version de test, ordinateur et 375 px) : accueil, « Naviguer », départ en mer, rendu correct, aucune erreur. Safari et iPhone : non essayés par l'assistant.
 10. Aucune régression connue.
+
+Publiée le 1er janvier 2027 à la demande de l'utilisateur (« push »), contrôlée en ligne : « Version 2.0.0 » sur ordinateur et à 375 px, aucune erreur en console à l'accueil, 9 min 5 s sur le déploiement tests compris. Aucun changement de code depuis la 1.22.5, dont `npm test` complet était passé. Restent non vérifiés : Safari et iPhone, fluidité chiffrée sur téléphone.
 
 ## Problèmes connus
 
