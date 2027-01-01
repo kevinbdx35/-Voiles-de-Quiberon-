@@ -14,6 +14,7 @@ const PUFF_GUST = GUST_GAIN * GUST_PEAK; // amplitude des rafales du jeu
 // Les rafales jouées atteignent donc au plus 2,1 fois le vent moyen.
 const PUFF_MAX = 4;
 
+export const SOURCE = 'Open-Meteo';
 const POINTS = ['de nord', 'de nord-est', "d'est", 'de sud-est', 'de sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'];
 export const windFromText = (deg) => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
@@ -88,8 +89,10 @@ export const weatherDetail = (w) => {
   if (w.visibility < 5000) more.push(`visibilité ${w.visibility < 1000 ? `${n(w.visibility / 50) * 50} m` : `${(w.visibility / 1000).toFixed(1).replace('.', ',')} km`}`);
   if (w.temp !== null) more.push(`${n(w.temp)} °C`);
   if (w.waves !== null) more.push(`vagues ${w.waves.toFixed(1).replace('.', ',')} m au large`);
-  return `À ${w.time} : ${windText(w)}. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
+  return `Données de ${w.time}, source ${SOURCE}. Vent moyen ${n(w.knots)} nd ${windFromText(w.dir)} (${n(w.dir)}°), rafales ${n(w.gust)} nd. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
 };
+/** Service injoignable : ce qui est montré date de la dernière lecture réussie. */
+export const staleText = (w) => `Service météo injoignable : dernières données connues, de ${w.time}.`;
 
 async function getJson(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT), credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -102,13 +105,17 @@ export class LiveWeather {
     this.data = null;
     this.stamp = 0;
     this.pending = null;
+    this.down = false; // dernière lecture échouée
   }
 
   get fresh() {
     return this.data !== null && Date.now() - this.stamp < FRESH;
   }
 
-  /** Dernières conditions connues, ou null si le service est injoignable. */
+  /**
+   * Conditions du moment. Service injoignable : les dernières lues, avec `down` à vrai, pour garder
+   * le dernier sens du vent valide ; null si rien n'a jamais été lu.
+   */
   load() {
     if (this.fresh) return Promise.resolve(this.data);
     // Les vagues sont un plus : leur absence ne doit pas priver du vent.
@@ -116,9 +123,10 @@ export class LiveWeather {
       .then(([f, m]) => {
         this.data = readWeather(f, m);
         this.stamp = Date.now();
+        this.down = false;
         return this.data;
       })
-      .catch(() => { this.data = null; return null; })
+      .catch(() => { this.down = true; return this.data; })
       .finally(() => { this.pending = null; });
     return this.pending;
   }

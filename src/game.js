@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describeMark } from './seamarks.js';
 import { FreeSail, freeWaters } from './free.js';
 import { COURSES, RACE_BOATS, WATERS, WIND_LEVELS, DIFFICULTIES, COUNTDOWN, KNOT, LIVE_WIND, LIVE_FALLBACK } from './config.js';
-import { LiveWeather, conditionsToast, weatherToast } from './weather.js';
+import { LiveWeather, conditionsToast, staleText, weatherToast } from './weather.js';
 import { lowestSoon, realCourse } from './conditions.js';
 import { daySun, isDark } from './sun.js';
 import { Showers } from './showers.js';
@@ -37,7 +37,7 @@ import { DEG, clamp, damp, headingOf, lerp, makeRng, smoothstep, wrap } from './
 
 const INTRO_TIME = 7.5;
 const BEACH_INTRO_TIME = 12.5; // l'école, le promeneur, puis le bateau
-const OFFLINE = 'Vent et marée réels injoignables : conditions habituelles';
+const OFFLINE = 'Météo réelle indisponible : vent et marée habituels du parcours';
 
 /** Balade tranquille du bateau affiché derrière les menus. */
 class CruisePilot {
@@ -104,6 +104,7 @@ export class Game {
     this.report = new Report(root, { onRestart: () => this.start('free', this.outing.id), onContinue: () => this.keepSailing(), onMenu: () => this.toMenu() });
     this.menu = new Menu(root, this.store, {
       weather: () => this.weather.load(),
+      weatherDown: () => this.weather.down,
       start: (mode, outing) => this.start(mode, outing),
       preview: (what) => this.preview(what),
       setting: (name, key) => this.setting(name, key),
@@ -202,7 +203,12 @@ export class Game {
     const { race } = this;
     this.liveCheck = this.time;
     const w = await this.weather.load();
+    if (w && this.weather.down && race === this.race && this.state === 'racing' && !this.staleTold) {
+      this.staleTold = true;
+      this.hud.toast(staleText(w), 'warn', 6, 2);
+    }
     if (!w || race !== this.race || this.state !== 'racing' || this.liveOn === w) return;
+    this.staleTold = false;
     if (!this.outing?.tide) this.tide = w.tide ?? this.tide;
     this.liveOn = w;
     // Une régate garde son vent : ses bouées sont mouillées pour lui.
@@ -382,6 +388,7 @@ export class Game {
       const skipped = this.clock >= this.introTime;
       this.start(mode, outing, true);
       if (skipped) this.skipIntro();
+      if (this.weather.down) this.hud.toast(staleText(w), 'warn', 6, 2);
     });
   }
 

@@ -515,6 +515,7 @@ tr.me td { background: rgb(247 185 15 / 0.16); font-weight: 750; }
 }
 
 .note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--mute); }
+.note .tag { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sail); }
 .credit a { color: inherit; text-underline-offset: 2px; }
 .credit { margin: 14px 0 0; font-size: 12px; color: rgba(243, 245, 241, 0.72); }
 

@@ -42,6 +42,10 @@ await live.load();
 assert.equal(calls, 2, 'pas de nouvelle requête avant dix minutes');
 globalThis.fetch = async () => { throw new Error('hors ligne'); };
 assert.equal(await new LiveWeather().load(), null);
+// Panne après une lecture réussie : le dernier sens du vent valide est gardé, et la panne est signalée.
+live.stamp = 0;
+assert.ok((await live.load()) === a && live.down && live.data.dir === 100, 'dernières données gardées');
+assert.match(weatherDetail(a), /^Données de 22:30, source Open-Meteo\. Vent moyen 9 nd d'est \(100°\), rafales 12 nd\./);
 globalThis.fetch = async () => ({ ok: false, status: 429 });
 assert.equal(await new LiveWeather().load(), null);
 

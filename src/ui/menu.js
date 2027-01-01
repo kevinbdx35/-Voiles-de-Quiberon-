@@ -2,7 +2,7 @@ import { el, escapeHtml, icon, TOUCH_ONLY } from './dom.js';
 import { drawCoursePreview, drawOutingPreview, drawWaterPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
 import { FreeSail, freeWaters } from '../free.js';
-import { conditionsText, weatherDetail } from '../weather.js';
+import { SOURCE, conditionsText, staleText, weatherDetail } from '../weather.js';
 import { isDark } from '../sun.js';
 import { version } from '../../package.json';
 import { canFill, needsIcon } from './fullscreen.js';
@@ -314,9 +314,15 @@ export class Menu {
     note.textContent = 'Lecture de la météo...';
     const w = await this.api.weather();
     if (this.current !== screen || this.store.selection.wind !== wind || this.place !== place) return;
-    if (!w) note.textContent = 'Météo injoignable : vent et marée habituels du parcours.';
-    else if (live && free && sea) note.textContent = weatherDetail(w);
-    else note.textContent = `${conditionsText(w, sea)}${live ? ` La force réelle ne vaut qu'en navigation libre dans la Baie de Quiberon : ici, « ${usual} ».` : ''}`;
+    const stale = w && this.api.weatherDown() ? `${staleText(w)} ` : '';
+    if (!w) note.textContent = `Météo réelle indisponible (${SOURCE} injoignable) : vent et marée habituels du parcours${live ? `, « ${usual} »` : ''}.`;
+    else if (live && free && sea) {
+      // Le mode actif s'annonce en tête, puis viennent les données telles qu'elles ont été reçues.
+      const tag = document.createElement('b');
+      tag.className = 'tag';
+      tag.textContent = 'Météo réelle';
+      note.replaceChildren(tag, ` ${stale}${weatherDetail(w)}`);
+    } else note.textContent = `${stale}${conditionsText(w, sea)}${live ? ` La force réelle ne vaut qu'en navigation libre dans la Baie de Quiberon : ici, « ${usual} ».` : ''}`;
   }
 
   showBests() {
