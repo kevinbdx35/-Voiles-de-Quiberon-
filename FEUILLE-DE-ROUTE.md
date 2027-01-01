@@ -186,6 +186,8 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 - Vérifié ensuite, sans changement de code : en régate face au vent réel (72 directions, trois marées, trois plans d'eau), aucune bouée ni porte dans une zone de roches ou par moins de 0,8 m de fond, aucun bateau du décor dans les roches. `npm test` complet passé avant publication (14 min en local, machine chargée ; 9 min 10 s sur le déploiement).
 - Non vérifié : la route réellement suivie par les adversaires entre deux bouées, et les semi-rigides de Beg Rohu.
 - Terminé, sur la branche, non publié : pastilles de couleur de « Mon bateau » portées de 38 à 44 px sur écran tactile seulement (à la souris, elles restent à 38 px pour que les neuf coques tiennent sur une ligne). Contrôlé sur ordinateur et à 375 px. Liens d'« À propos » laissés tels quels : ce sont des liens dans une phrase, les agrandir casserait le texte.
+- Terminé (contrôles, sans changement de code) : carnet de bord, écran des commandes et résultats d'une régate vus sur ordinateur et à 375 px, sans erreur ni débordement. L'arrivée de la régate a été provoquée par script, pas courue. Sur téléphone, l'écran des commandes s'ouvre sur les touches du clavier : à juger par l'utilisateur.
+- Terminé (contrôle) : session de 30 minutes en navigation libre sur ordinateur (Intel HD 620), bateau laissé sans barreur. 53 à 60 images/s du début à la fin, tas JavaScript entre 148 et 154 Mo, 20 textures et 104 géométries constantes après le départ, aucune erreur de console. Non fait sur téléphone.
 - À faire : défauts signalés par l'utilisateur en jouant.
 
 ## 2.0.0 : critères proposés (à valider)
