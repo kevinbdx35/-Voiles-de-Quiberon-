@@ -135,7 +135,7 @@ export class Game {
     const def = real ? realCourse(base, { dir: real.dir, level: lowestSoon(real.tide), race: !free }) : base;
     this.course = free ? freeWaters(def) : buildCourse(def);
     const live = real && this.isLive ? real : null; // force, ciel et pluie réels en plus
-    this.wind.set(def.windFrom, live?.played ?? WIND_LEVELS[windLevel].knots, live?.puff ?? def.puff);
+    this.wind.set(def.windFrom, live?.knots ?? WIND_LEVELS[windLevel].knots, live?.puff ?? def.puff);
     this.waves.configure(def.windFrom * DEG, this.wind.strength, live?.chop ?? def.chop);
     this.buoys.forEach((b) => b.dispose());
     this.buoys = this.course.buoys.map((info) => {
@@ -208,7 +208,7 @@ export class Game {
     // Une régate garde son vent : ses bouées sont mouillées pour lui.
     if (!race.free) return;
     if (this.isLive) this.setSky(this.course.def, w);
-    this.wind.shift(w.dir, this.isLive ? w.played : this.wind.baseSpeed / KNOT, this.isLive ? w.puff : this.wind.puff);
+    this.wind.shift(w.dir, this.isLive ? w.knots : this.wind.baseSpeed / KNOT, this.isLive ? w.puff : this.wind.puff);
     if (this.isLive) this.hud.toast(weatherToast(w), 'info', 5, 2);
   }
 

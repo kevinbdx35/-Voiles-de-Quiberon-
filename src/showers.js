@@ -17,8 +17,8 @@ export class Showers {
     this.weather = w;
     this.top = w?.rain ? clamp(Math.sqrt(w.rain / 8), 0.2, 1) : 0;
     this.squally = !!w?.showers;
-    // Le grain porte le vent moyen à la rafale annoncée, sans dépasser ce qu'un dériveur peut tenir.
-    this.push = this.squally ? clamp(Math.min(w.gust / Math.max(w.knots, 1), w.ceiling / w.played), 1, 1.6) : 1;
+    // Le grain renforce le vent moyen ; avec les risées, il atteint la rafale annoncée (voir `readWeather`).
+    this.push = this.squally ? w.squall : 1;
     this.wait = 25 + this.rand() * 25;
     this.left = 0;
     this.warned = false;

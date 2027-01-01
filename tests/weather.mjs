@@ -9,15 +9,26 @@ const sea = (h) => ({ current: { wave_height: h } });
 
 const usual = readWeather(reply(12, 217, 17, 100, 3), sea(1.64));
 assert.equal(usual.time, '22:30');
-assert.ok(!usual.limited && usual.played === 12 && usual.sky === 'couvert' && usual.gray > 0.7);
+assert.ok(usual.knots === 12 && usual.gust === 17 && usual.sky === 'couvert' && usual.gray > 0.7);
 assert.equal(weatherToast(usual), 'Météo de 22:30 : 12 nd de sud-ouest, rafales 17.');
 assert.match(weatherDetail(usual), /vagues 1,6 m au large/);
 
 const storm = readWeather(reply(45, 270, 70, 100, 95), sea(6));
-assert.ok(storm.limited && storm.played * (1.1 + 0.24 * storm.puff) <= 24.01 && storm.chop <= 1.6);
+assert.ok(storm.knots === 45 && storm.gust === 70 && storm.chop <= 1.6, 'la tempête est jouée telle quelle, sans plafond');
+assert.equal(weatherToast(storm), "Météo de 22:30 : 45 nd d'ouest, rafales 70, orage.");
 const calm = readWeather(reply(0, 0, 0, 0, 0), null);
-assert.ok(calm.limited && calm.played === 4 && calm.waves === null && calm.gray === 0);
-for (const w of [usual, storm, calm]) for (const k of ['dir', 'played', 'puff', 'chop', 'gray', 'cloud']) assert.ok(Number.isFinite(w[k]), k);
+assert.ok(calm.knots === 0 && calm.waves === null && calm.gray === 0, 'le calme plat aussi');
+// Relevé du 1er janvier 2027 à 14 h 45 : 29,3 nd, rafales 57,1 nd. Le jeu en tirait 15 nd.
+const blow = readWeather(reply(29.3, 295, 57.1, 55, 2), null);
+assert.ok(blow.knots === 29.3 && blow.squall === 1);
+// Pointe jouée = vent moyen x grain x (1,1 + 0,249 x irrégularité) : elle suit la rafale annoncée, sans la dépasser.
+const peak = (w) => w.knots * w.squall * (1.1 + 0.249 * w.puff);
+assert.ok(Math.abs(peak(blow) - 57.1) < 0.1 && Math.abs(peak(usual) - 17) < 0.1 && Math.abs(peak(storm) - 70) < 0.1);
+assert.ok(peak(readWeather(reply(4, 0, 30), null)) < 4 * 2.11, 'risées bornées par le modèle');
+for (const w of [usual, storm, calm, blow]) for (const k of ['dir', 'knots', 'gust', 'puff', 'squall', 'chop', 'gray', 'cloud']) assert.ok(Number.isFinite(w[k]), k);
+// Le vent lu arrive tel quel à la simulation, en m/s (1 nd = 1,852 km/h = 0,5144 m/s).
+const real = new Wind(blow.dir, blow.knots, blow.puff);
+assert.ok(Math.abs(real.baseSpeed - 29.3 * 1.852 / 3.6) < 0.01);
 assert.ok(readWeather(reply(12, 98, 15), sea(1)).chop > readWeather(reply(12, 278, 15), sea(1)).chop, 'eau plus plate par vent de terre');
 for (const bad of [null, {}, { current: {} }, reply(NaN, 10, 10)]) assert.throws(() => readWeather(bad));
 assert.deepEqual([0, 359, 90, 225, -45].map(windFromText), ['de nord', 'de nord', "d'est", 'de sud-ouest', 'de nord-ouest']);
@@ -78,5 +89,6 @@ assert.ok(rain.min > 0.6 && rain.blow === 1 && rain.coming === 0, 'pluie continu
 const squalls = run(wet(81, 1), 12);
 assert.ok(squalls.coming >= 3 && squalls.over >= 3 && squalls.min === 0 && squalls.max > 0.6 && squalls.blow > 1.2 && squalls.jump < 0.02);
 const gale = readWeather(reply(45, 270, 70, 100, 95), null);
-assert.ok(run(gale, 8).blow < 1.02, 'un grain ne dépasse pas la limite des dériveurs');
+const galeBlow = run(gale, 8).blow;
+assert.ok(galeBlow > 1.2 && gale.knots * galeBlow * (1.1 + 0.249 * gale.puff) < 70.5, 'un grain ne dépasse pas la rafale annoncée');
 console.log('Pluie, grains et brume : ok');

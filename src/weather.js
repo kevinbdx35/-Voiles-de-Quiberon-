@@ -9,9 +9,10 @@ const MARINE = 'https://marine-api.open-meteo.com/v1/marine?latitude=47.52&longi
 const FRESH = 10 * 60 * 1000; // les données changent tous les quarts d'heure
 const TIMEOUT = 7000;
 
-const KNOTS_MIN = 4;
-const GUST_MAX = 24; // au-delà, un dériveur ne sortirait pas
 const PUFF_GUST = GUST_GAIN * GUST_PEAK; // amplitude des rafales du jeu
+// Limite du modèle de risées : au-delà, les accalmies entre deux risées tomberaient trop bas.
+// Les rafales jouées atteignent donc au plus 2,1 fois le vent moyen.
+const PUFF_MAX = 4;
 
 const POINTS = ['de nord', 'de nord-est', "d'est", 'de sud-est', 'de sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'];
 export const windFromText = (deg) => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -52,8 +53,11 @@ export function readWeather(forecast, marine) {
   const visibility = Math.max(200, num(c.visibility, code === 45 || code === 48 ? 700 : 20000));
   const waves = num(marine?.current?.wave_height, null);
 
-  const puff = clamp((gust / Math.max(knots, 1) - 1.1) / PUFF_GUST, 0.5, 1.9);
-  const played = clamp(knots, KNOTS_MIN, GUST_MAX / (1.1 + PUFF_GUST * puff));
+  // Le vent moyen est joué tel quel, sans plafond ni plancher. Les rafales annoncées sont atteintes
+  // par les risées ; sous un temps à grains, le grain et les risées se les partagent.
+  const ratio = gust / Math.max(knots, 1);
+  const squall = showers ? clamp(Math.sqrt(ratio), 1, 1.6) : 1;
+  const puff = clamp((ratio / squall - 1.1) / PUFF_GUST, 0.5, PUFF_MAX);
   // La plage regarde l'est : le vent de terre laisse l'eau plate, le vent du large lève le clapot.
   const onshore = 0.5 + 0.5 * Math.cos((dir - 98) * DEG);
   return {
@@ -62,10 +66,8 @@ export function readWeather(forecast, marine) {
     temp: num(c.temperature_2m, null),
     sky: skyText(code, cloud),
     rain, showers, visibility,
-    ceiling: GUST_MAX / (1.1 + PUFF_GUST * puff),
     tide: readTide(marine),
-    played, puff,
-    limited: Math.abs(played - knots) > 0.5,
+    puff, squall,
     chop: clamp((0.6 + 0.35 * (waves ?? 0.6)) * lerp(0.65, 1, onshore), 0.5, 1.6),
     gray: clamp(((cloud - 45) / 55) * 0.8 + (code >= 45 ? 0.2 : 0), 0, 1),
   };
@@ -73,10 +75,9 @@ export function readWeather(forecast, marine) {
 
 const n = (v) => Math.round(v);
 const windText = (w) => `${n(w.knots)} nd ${windFromText(w.dir)}, rafales ${n(w.gust)}`;
-const limitText = (w) => (w.limited ? ` Vent ramené à ${n(w.played)} nd pour le jeu.` : '');
 
 /** Résumé court, affiché au départ. */
-export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}${w.rain ? `, ${w.sky}` : w.visibility < 2000 ? ', visibilité réduite' : ''}.${limitText(w)}`;
+export const weatherToast = (w) => `Météo de ${w.time} : ${windText(w)}${w.rain ? `, ${w.sky}` : w.visibility < 2000 ? ', visibilité réduite' : ''}.`;
 /** Sens du vent et marée, valables dans tous les modes. `sea` : le parcours est sur le vrai plan d'eau. */
 export const conditionsText = (w, sea) => `Vent réel ${windFromText(w.dir)}.${sea && w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
 export const conditionsToast = (w, sea) => (sea && w.tide ? `Vent réel ${windFromText(w.dir)}, mer ${w.tide.next().rising ? 'montante' : 'descendante'}` : `Vent réel ${windFromText(w.dir)}`);
@@ -87,7 +88,7 @@ export const weatherDetail = (w) => {
   if (w.visibility < 5000) more.push(`visibilité ${w.visibility < 1000 ? `${n(w.visibility / 50) * 50} m` : `${(w.visibility / 1000).toFixed(1).replace('.', ',')} km`}`);
   if (w.temp !== null) more.push(`${n(w.temp)} °C`);
   if (w.waves !== null) more.push(`vagues ${w.waves.toFixed(1).replace('.', ',')} m au large`);
-  return `À ${w.time} : ${windText(w)}. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}${limitText(w)}`;
+  return `À ${w.time} : ${windText(w)}. ${more.join(', ')}.${w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`;
 };
 
 async function getJson(url) {
