@@ -76,7 +76,7 @@ export class Hud {
               <dl>
                 <div><dt>Cap</dt><dd data-f="heading">0°</dd></div>
                 <div><dt>Angle vent</dt><dd data-f="angle">0°</dd></div>
-                <div><dt>Vent</dt><dd data-f="wind">0 nd</dd></div>
+                <div><dt data-f="windMode">Vent</dt><dd data-f="wind">0 nd</dd></div>
               </dl>
             </div>
             <div class="trim" data-f="trim">

@@ -1,5 +1,5 @@
 // Sauvegarde locale, tolérante au mode privé et aux données abîmées.
-import { COURSES, DEFAULT_BOAT, RACE_BOATS, waterOf } from './config.js';
+import { COURSES, DEFAULT_BOAT, GAME_WIND, RACE_BOATS, WIND_LEVELS, waterOf } from './config.js';
 import { classOf } from './classes.js';
 
 const KEY = 'ocean-race-3d';
@@ -8,7 +8,7 @@ const VERSION = 2;
 
 const DEFAULTS = {
   settings: { quality: 'medium', difficulty: 'normal', guide: true, gusts: true, autoTrim: true, fullscreen: true, helm: 'slider', volumes: { master: 0.7, ambient: 0.6, effects: 0.8 } },
-  selection: { course: 'kerbourgnec', water: 'bay', wind: 'medium', mode: 'race', time: 'now' },
+  selection: { course: 'kerbourgnec', water: 'bay', wind: 'medium', level: 'medium', knots: GAME_WIND.start, mode: 'race', time: 'now' },
   boat: DEFAULT_BOAT,
   best: {},
   log: [], // carnet de bord, de la plus récente sortie à la plus ancienne
@@ -37,6 +37,11 @@ export class Store {
     if (saved?.boat?.fusionHull === '#a9d8e2') saved.boat.fusionHull = DEFAULT_BOAT.fusionHull;
     Object.assign(this, merge(DEFAULTS, saved && typeof saved === 'object' ? saved : {}));
     this.selection.water = waterOf(this.selection.water);
+    // Météo jeu : force des régates (`level`) et force réglée en nœuds (`knots`), toujours valides.
+    const { selection: sel } = this;
+    if (WIND_LEVELS[sel.wind]) sel.level = sel.wind;
+    else if (!WIND_LEVELS[sel.level]) sel.level = DEFAULTS.selection.level;
+    sel.knots = Math.min(GAME_WIND.max, Math.max(GAME_WIND.min, Math.round(sel.knots) || GAME_WIND.start));
   }
 
   save() {

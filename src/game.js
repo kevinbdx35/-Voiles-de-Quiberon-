@@ -38,6 +38,9 @@ import { DEG, clamp, damp, headingOf, lerp, makeRng, smoothstep, wrap } from './
 const INTRO_TIME = 7.5;
 const BEACH_INTRO_TIME = 12.5; // l'école, le promeneur, puis le bateau
 const OFFLINE = 'Météo réelle indisponible : vent et marée habituels du parcours';
+/** Nœuds d'une force du jeu, donnée par son cran ou directement en nœuds. */
+const knotsOf = (force) => (typeof force === 'number' ? force : WIND_LEVELS[force].knots);
+const fr = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 
 /** Balade tranquille du bateau affiché derrière les menus. */
 class CruisePilot {
@@ -130,13 +133,16 @@ export class Game {
 
   // --- Mise en place ---
 
-  /** @param real conditions réelles : le parcours tourne face au vrai vent. Null derrière les menus et hors ligne. */
+  /**
+   * @param windLevel force du jeu : un cran de `WIND_LEVELS`, ou des nœuds
+   * @param real conditions réelles : le parcours tourne face au vrai vent. Null derrière les menus et hors ligne.
+   */
   setCourse(id, windLevel, free = false, real = null) {
     const base = COURSES[id];
     const def = real ? realCourse(base, { dir: real.dir, level: lowestSoon(real.tide), race: !free }) : base;
     this.course = free ? freeWaters(def) : buildCourse(def);
     const live = real && this.isLive ? real : null; // force, ciel et pluie réels en plus
-    this.wind.set(def.windFrom, live?.knots ?? WIND_LEVELS[windLevel].knots, live?.puff ?? def.puff);
+    this.wind.set(def.windFrom, live?.knots ?? knotsOf(windLevel), live?.puff ?? def.puff);
     this.waves.configure(def.windFrom * DEG, this.wind.strength, live?.chop ?? def.chop);
     this.buoys.forEach((b) => b.dispose());
     this.buoys = this.course.buoys.map((info) => {
@@ -169,6 +175,15 @@ export class Game {
   get windLevel() {
     const { wind } = this.store.selection;
     return WIND_LEVELS[wind] ? wind : LIVE_FALLBACK;
+  }
+
+  /**
+   * Force de la « Météo jeu » : réglée en nœuds en navigation libre et en balade, par crans en régate.
+   * « Météo réelle » sans données réelles retombe sur le cran de repli.
+   */
+  gameForce(free) {
+    const { wind, knots } = this.store.selection;
+    return free && wind !== LIVE_WIND ? knots : this.windLevel;
   }
 
   /** La force, le ciel et la pluie réels ne valent que pour la navigation libre, sur le vrai plan d'eau. Le sens du vent et la marée, partout. */
@@ -280,7 +295,7 @@ export class Game {
 
   /** Lieu et bateau montrés derrière le menu. */
   backdrop() {
-    this.setCourse(this.menu.place, this.windLevel);
+    this.setCourse(this.menu.place, this.gameForce(this.menu.current !== 'courses'));
     this.clearBoats();
     const c = this.course.start.center;
     const up = this.course.up;
@@ -312,7 +327,7 @@ export class Game {
     const { difficulty, autoTrim } = this.store.settings;
     const real = this.weather.data;
     this.readClock();
-    this.setCourse(course, wind, free, real);
+    this.setCourse(course, this.gameForce(free), free, real);
     this.clearBoats();
     this.controls.release();
     this.controls.maneuver = null;
@@ -350,6 +365,7 @@ export class Game {
 
     this.best = this.store.getBest(mode, free ? course : this.store.raceCourse(course), wind);
     this.hud.begin({ race: this.race, player: this.player, mode, best: this.best });
+    this.hud.f.windMode.textContent = real && this.isLive ? 'Vent réel' : 'Vent jeu';
     this.hud.f.lamp.hidden = !this.isNight;
     this.setLamp(true);
     this.hud.show(true);
@@ -370,7 +386,9 @@ export class Game {
     if (outing) this.hud.toast(`${OUTINGS[outing].title} : ${this.outing.brief}`, 'info', this.introTime - 0.5, 1);
     else {
       const place = free ? `Navigation libre : ${water.name}` : this.course.def.name;
-      this.hud.toast(real ? `${place}. ${conditionsToast(real, !!this.course.shore)}` : place, 'info', this.introTime - 0.5, 1);
+      // Le mode de météo s'annonce au départ, avec la force jouée quand elle est réglée.
+      const weather = real && this.isLive ? 'Météo réelle' : `Météo jeu, ${fr(this.wind.baseSpeed / KNOT)} nd`;
+      this.hud.toast(real ? `${place}. ${weather}. ${conditionsToast(real, !!this.course.shore)}` : `${place}. ${weather}, sens habituel du parcours`, 'info', this.introTime - 0.5, 1);
     }
     this.liveOn = real;
     this.liveCheck = this.time;
@@ -574,7 +592,7 @@ export class Game {
     } else if (what === 'place') this.follow();
     else {
       const { def } = this.course;
-      this.wind.set(def.windFrom, WIND_LEVELS[this.windLevel].knots, def.puff);
+      this.wind.set(def.windFrom, knotsOf(this.gameForce(this.menu.current !== 'courses')), def.puff);
       this.wind.blockers = [this.player.state];
       this.waves.configure(this.wind.baseDir, this.wind.strength, def.chop);
     }

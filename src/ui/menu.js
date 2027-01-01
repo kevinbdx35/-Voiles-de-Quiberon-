@@ -2,11 +2,12 @@ import { el, escapeHtml, icon, TOUCH_ONLY } from './dom.js';
 import { drawCoursePreview, drawOutingPreview, drawWaterPreview } from './minimap.js';
 import { buildCourse } from '../race.js';
 import { FreeSail, freeWaters } from '../free.js';
-import { SOURCE, conditionsText, staleText, weatherDetail } from '../weather.js';
+import { tideDetail } from '../tide.js';
+import { SOURCE, conditionsText, staleText, weatherDetail, windFromText } from '../weather.js';
 import { isDark } from '../sun.js';
 import { version } from '../../package.json';
 import { canFill, needsIcon } from './fullscreen.js';
-import { COURSES, WATERS, EVENTS, eventOf, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
+import { COURSES, WATERS, EVENTS, eventOf, WIND_LEVELS, LIVE_WIND, LIVE_FALLBACK, GAME_WIND, DIFFICULTIES, HULL_COLORS, NUMBER_COLORS } from '../config.js';
 import { SKINS } from '../sailor.js';
 import { formatMinutes, formatTime } from '../util.js';
 import { OUTINGS, OUTING_COURSE, incidents } from '../outings.js';
@@ -26,8 +27,16 @@ const swatches = (name, list, value) => `
     ${list.map(([label, hex, v = hex]) => `<button type="button" role="radio" aria-checked="${String(v) === String(value)}" data-v="${v}" title="${label}" aria-label="${label}" style="--c:${hex}"></button>`).join('')}
   </div>`;
 
-// Vent, moment et bateau se règlent dans les trois écrans de départ : une seule valeur, montrée partout.
-const windSeg = (value) => segmented('wind', { ...WIND_LEVELS, [LIVE_WIND]: 'Météo réelle' }, value);
+// Météo, moment et bateau se règlent dans les trois écrans de départ : une seule valeur, montrée partout.
+// Météo réelle : tout vient du service. Météo jeu : la force se règle, le sens du vent reste le vrai.
+// En régate, la force du jeu garde ses trois crans, auxquels les records sont attachés.
+const weatherField = (sel, id) => `
+  <div class="field"><span class="label">Météo</span>${segmented('weather', { live: 'Météo réelle', game: 'Météo jeu' }, sel.wind === LIVE_WIND ? 'live' : 'game')}
+    <div class="force" data-force>${id === 'courses' ? segmented('wind', WIND_LEVELS, sel.wind) : `
+      <label class="label" for="knots-${id}">Force du vent : <b data-knots-text></b></label>
+      <input id="knots-${id}" type="range" min="${GAME_WIND.min}" max="${GAME_WIND.max}" step="1" value="${sel.knots}" data-knots />`}
+    </div>
+    <p class="note" data-live role="status"></p></div>`;
 const timeSeg = (value) => segmented('time', { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }, value);
 const BOAT_FIELD = `
   <div class="field"><span class="label">Bateau</span>
@@ -173,8 +182,7 @@ export class Menu {
         <div class="setup-set">
           <div class="fields">
             ${BOAT_FIELD}
-            <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
-              <p class="note" data-live role="status"></p></div>
+            ${weatherField(sel, 'sail')}
             <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
               <p class="note" data-night hidden></p></div>
           </div>
@@ -195,7 +203,7 @@ export class Menu {
       n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
     });
     this.watchRecap(n);
-    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); this.showLive(); this.showRecap(); });
+    this.bindWeather(n);
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start('free'));
   }
@@ -237,8 +245,7 @@ export class Menu {
         <div class="setup-set">
           <div class="fields">
             <div class="field"><span class="label">Épreuve</span>${segmented('mode', EVENTS, this.event)}</div>
-            <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}
-              <p class="note" data-live role="status"></p></div>
+            ${weatherField(sel, 'courses')}
             <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
               <p class="note" data-night hidden></p></div>
           </div>
@@ -259,16 +266,48 @@ export class Menu {
       n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
     });
     this.watchRecap(n);
-    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.showBests(); this.api.preview('wind'); this.showLive(); this.showRecap(); });
+    this.bindWeather(n);
+    this.bindSeg(n, 'wind', (v) => { sel.wind = v; sel.level = v; this.showBests(); this.api.preview('wind'); this.showLive(); this.showRecap(); });
     this.bindSeg(n, 'mode', (v) => { sel.mode = v; this.showBests(); this.showRecap(); });
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start(this.event));
   }
 
+  /** Sélecteur de météo d'un écran de départ, et réglage de la force en « Météo jeu ». */
+  bindWeather(n) {
+    const sel = this.store.selection;
+    const changed = () => { this.showWeather(); this.showBests(); this.api.preview('wind'); this.showLive(); this.showRecap(); };
+    this.bindSeg(n, 'weather', (v) => { sel.wind = v === 'live' ? LIVE_WIND : sel.level; changed(); });
+    const slider = n.querySelector('[data-knots]');
+    slider?.addEventListener('input', () => { sel.knots = Number(slider.value); changed(); });
+    slider?.addEventListener('change', () => this.store.save());
+  }
+
+  /** Les trois écrans montrent le même mode et la même force. */
+  showWeather() {
+    const { wind, knots } = this.store.selection;
+    const live = wind === LIVE_WIND;
+    for (const b of this.root.querySelectorAll('[data-seg=weather] [data-v]')) b.setAttribute('aria-checked', (b.dataset.v === 'live') === live);
+    for (const b of this.root.querySelectorAll('[data-seg=wind] [data-v]')) b.setAttribute('aria-checked', b.dataset.v === wind);
+    for (const f of this.root.querySelectorAll('[data-force]')) f.hidden = live;
+    for (const t of this.root.querySelectorAll('[data-knots-text]')) t.textContent = `${knots} nd`;
+    for (const i of this.root.querySelectorAll('[data-knots]')) {
+      i.value = knots;
+      i.style.setProperty('--p', `${((knots - GAME_WIND.min) / (GAME_WIND.max - GAME_WIND.min)) * 100}%`);
+    }
+  }
+
+  /** Météo choisie, en clair : la force du jeu est en nœuds hors régate, en crans en régate. */
+  weatherLabel(race) {
+    const { wind, knots } = this.store.selection;
+    if (wind === LIVE_WIND) return 'Météo réelle';
+    return race ? WIND_LEVELS[wind]?.label : `Météo jeu ${knots} nd`;
+  }
+
   /** « Naviguer » annonce le plan d'eau et le vent choisis. */
   showHome() {
-    const { water, wind } = this.store.selection;
-    const force = (wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label ?? '').toLowerCase();
+    const { water } = this.store.selection;
+    const force = (this.weatherLabel(false) ?? '').toLowerCase();
     this.screens.home.querySelector('[data-sail]').textContent = [WATERS[water].name, force].filter(Boolean).join(', ');
   }
 
@@ -281,10 +320,9 @@ export class Menu {
 
   /** Rappel des choix au-dessus du bouton de départ. */
   showRecap() {
-    const { wind, time } = this.store.selection;
-    const chosen = [wind === LIVE_WIND ? 'Météo réelle' : WIND_LEVELS[wind]?.label, { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }[time]];
-    this.screens.courses.querySelector('[data-recap]').textContent = [EVENTS[this.event], ...chosen].filter(Boolean).join(', ');
-    for (const name of ['sail', 'outings']) this.screens[name].querySelector('[data-recap]').textContent = [CLASSES[this.boatClass].name, ...chosen].filter(Boolean).join(', ');
+    const moment = { now: 'Heure réelle', day: 'Jour', night: 'Nuit' }[this.store.selection.time];
+    this.screens.courses.querySelector('[data-recap]').textContent = [EVENTS[this.event], this.weatherLabel(true), moment].filter(Boolean).join(', ');
+    for (const name of ['sail', 'outings']) this.screens[name].querySelector('[data-recap]').textContent = [CLASSES[this.boatClass].name, this.weatherLabel(false), moment].filter(Boolean).join(', ');
   }
 
   showNight() {
@@ -305,15 +343,27 @@ export class Menu {
     const screen = this.current;
     const note = this.screens[screen]?.querySelector('[data-live]');
     if (!note) return;
-    const free = screen === 'sail';
+    const free = screen !== 'courses';
     const { place } = this;
-    const { wind } = this.store.selection;
+    const { wind, knots } = this.store.selection;
     const sea = !!COURSES[place].place;
     const live = wind === LIVE_WIND;
     const usual = WIND_LEVELS[LIVE_FALLBACK].label;
     note.textContent = 'Lecture de la météo...';
     const w = await this.api.weather();
-    if (this.current !== screen || this.store.selection.wind !== wind || this.place !== place) return;
+    if (this.current !== screen || this.store.selection.wind !== wind || this.store.selection.knots !== knots || this.place !== place) return;
+    if (!live) {
+      // Météo jeu : la force est la nôtre, le sens du vent et la marée restent les vrais.
+      const tag = document.createElement('b');
+      tag.className = 'tag';
+      tag.textContent = 'Météo jeu';
+      const force = free ? `Force réglée : ${knots} nd.` : `Force : ${WIND_LEVELS[wind].label.toLowerCase()}, ${String(WIND_LEVELS[wind].knots).replace('.', ',')} nd.`;
+      const sense = w
+        ? `${this.api.weatherDown() ? `${staleText(w)} ` : ''}Sens réel du vent : ${windFromText(w.dir)} (${Math.round(w.dir)}°), données de ${w.time}, source ${SOURCE}.${sea && w.tide ? ` ${tideDetail(w.tide.next())}` : ''}`
+        : `Sens réel du vent indisponible (${SOURCE} injoignable) : sens et marée habituels du parcours.`;
+      note.replaceChildren(tag, ` ${force} ${sense}`);
+      return;
+    }
     const stale = w && this.api.weatherDown() ? `${staleText(w)} ` : '';
     if (!w) note.textContent = `Météo réelle indisponible (${SOURCE} injoignable) : vent et marée habituels du parcours${live ? `, « ${usual} »` : ''}.`;
     else if (live && free && sea) {
@@ -364,7 +414,7 @@ export class Menu {
         <div class="setup-set">
           <div class="fields">
             ${BOAT_FIELD}
-            <div class="field"><span class="label">Vent</span>${windSeg(sel.wind)}</div>
+            ${weatherField(sel, 'outings')}
             <div class="field"><span class="label">Moment</span>${timeSeg(sel.time)}
               <p class="note" data-night hidden></p></div>
           </div>
@@ -383,7 +433,7 @@ export class Menu {
       n.querySelector(`.fold[data-v="${v}"]`).scrollIntoView({ block: 'nearest' });
     });
     this.watchRecap(n);
-    this.bindSeg(n, 'wind', (v) => { sel.wind = v; this.api.preview('wind'); this.showRecap(); });
+    this.bindWeather(n);
     this.bindSeg(n, 'time', (v) => { sel.time = v; this.showNight(); this.showRecap(); });
     n.querySelector('[data-a=go]').addEventListener('click', () => this.api.start('free', chosen));
   }
@@ -613,7 +663,8 @@ export class Menu {
       n.setAttribute('aria-hidden', !on);
     }
     // Le vent et le moment se règlent dans plusieurs écrans : ils montrent la même valeur.
-    for (const k of ['course', 'water', 'wind', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
+    for (const k of ['course', 'water', 'time']) for (const b of this.root.querySelectorAll(`[data-seg=${k}] [data-v]`)) b.setAttribute('aria-checked', b.dataset.v === this.store.selection[k]);
+    this.showWeather();
     for (const b of this.root.querySelectorAll('[data-boat]')) b.textContent = CLASSES[this.boatClass].name;
     this.showNight();
     this.showRecap();

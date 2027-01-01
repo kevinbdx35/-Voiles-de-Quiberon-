@@ -27,6 +27,8 @@ export const eventOf = (mode) => (Object.hasOwn(EVENTS, mode) ? mode : 'race');
 /** Vent « Météo réelle » : navigation libre dans la Baie de Quiberon. Partout ailleurs, `LIVE_FALLBACK` s'applique. */
 export const LIVE_WIND = 'live';
 export const LIVE_FALLBACK = 'medium';
+/** « Météo jeu » : la force se règle, en nœuds, en navigation libre et en balade ; le sens du vent reste le vrai. */
+export const GAME_WIND = { min: 5, max: 25, start: 12 };
 
 export const DIFFICULTIES = {
   easy: { label: 'Découverte', power: 0.86 },
