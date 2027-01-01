@@ -2,7 +2,7 @@
   "name": "ocean-race-3d",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "description": "Jeu de régate d'Optimist en 3D dans le navigateur",
   "scripts": {
