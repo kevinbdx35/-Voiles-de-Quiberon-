@@ -4,13 +4,16 @@ Document de suivi permanent. Les règles de travail sont dans `CLAUDE.md`. Les n
 
 Principe : améliorer peu à peu, publier souvent, ne jamais perdre ce qui fonctionne. La qualité prime sur la quantité de code.
 
-Dernière mise à jour : 31 décembre 2026.
+Dernière mise à jour : 1er janvier 2027.
 
 ## Versions publiées
 
 | Version | Date | Contenu |
 | --- | --- | --- |
 | 1.22.1 | 1er janvier 2027 | Pastilles de couleur plus grandes au doigt ; écran des commandes qui dit d'abord, sur écran tactile, où sont les boutons |
+| 1.22.4 | 1er janvier 2027 | Sélecteur « Météo réelle / Météo jeu » : en météo jeu, force réglable de 5 à 25 nd (navigation libre et balades), sens réel du vent conservé |
+| 1.22.3 | 1er janvier 2027 | Météo réelle affichée en entier (vent moyen, direction, rafales, heure, source) ; panne du service signalée, dernier sens du vent valide gardé |
+| 1.22.2 | 1er janvier 2027 | Météo réelle : le vent moyen réel n'est plus plafonné, les risées montent jusqu'aux rafales annoncées |
 | 1.22.0 | 1er janvier 2027 | Les voiliers du décor ne tournent plus dans les rochers, quel que soit le vent réel |
 | 1.20.1 | 31 décembre 2026 | Fluidité : personnages, oyats et buissons non dessinés au loin, arbres lointains réduits au houppier |
 | 1.20.0 | 31 décembre 2026 | Fluidité : ce qui est hors champ n'est plus dessiné (bourg, maisons, rochers, arbres, buissons, oyats, personnages), petites pièces des maisons de l'école masquées au-delà de 1,5 km |
@@ -191,6 +194,11 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 - Terminé (contrôle) : session de 30 minutes en navigation libre sur ordinateur (Intel HD 620), bateau laissé sans barreur. 53 à 60 images/s du début à la fin, tas JavaScript entre 148 et 154 Mo, 20 textures et 104 géométries constantes après le départ, aucune erreur de console. Non fait sur téléphone.
 - `npm test` complet passé avant la 1.22.1 : 13 min en local, 5 min 18 s sur le déploiement tests compris.
 - En pause à la demande de l'utilisateur depuis le 1er janvier 2027, après la 1.22.1.
+- Publié en 1.22.2 le 1er janvier 2027, contrôlé en ligne (numéro de version, aucune erreur en console à l'accueil, message de plafond absent du code servi) : défaut signalé par l'utilisateur un jour de tempête, la « Météo réelle » affichait 14 nd. Cause : `readWeather` (`src/weather.js`) plafonnait les rafales à 24 nd (« au-delà, un dériveur ne sortirait pas ») et ramenait le vent moyen en conséquence ; 29,3 nd avec rafales à 57,1 nd (Open-Meteo, 14 h 45) devenaient 15,3 nd, et la jauge lisait 14 nd entre deux risées. Correction demandée par l'utilisateur : plus de plafond ni de plancher, le vent moyen reçu va tel quel à la simulation ; l'irrégularité des risées monte jusqu'à 4 (rafales jouées jusqu'à 2,1 fois le vent moyen, limite du modèle de risées) ; sous un temps à grains, le grain et les risées se partagent l'écart jusqu'à la rafale annoncée au lieu de s'ajouter. Assertions de `tests/weather.mjs` qui vérifiaient le plafond remplacées par celles du vent non plafonné (changement voulu par la demande). Mesuré hors jeu, barreur de test : à 29 nd et rafales à 57, Optimist, Fusion et Topaz dessalent en quelques secondes au près et au travers, le J/80 tient ; aucune valeur non finie de 0 à 60 nd, tous bateaux. Le ciel, la mer et les sons plafonnent toujours à 20 nd (`Wind.strength`) : une tempête ne se voit pas plus qu'un vent de 20 nd. Comparaison du jour : MET Norway donnait 36 à 40 nd de 295° au même point, Open-Meteo 29 nd de 295° ; ce sont deux modèles, pas des mesures de station.
+- Publié en 1.22.3 le 1er janvier 2027, contrôlé en ligne : l'écran de départ annonce « Météo réelle », l'heure des données, la source (Open-Meteo), le vent moyen avec sa direction en degrés et les rafales. Service injoignable : les dernières données lues sont gardées (dernier sens du vent valide) et la panne est dite, au menu et en route ; sans aucune donnée, le message dit que la météo réelle est indisponible et que le départ se fait aux conditions habituelles du parcours.
+- Publié en 1.22.4 le 1er janvier 2027 contrôlé en ligne sur ordinateur et à 375 px (numéro de version, sélecteur et note « Météo jeu » présents, aucune erreur en console) : sélecteur « Météo réelle / Météo jeu » sur les trois écrans de départ. Météo jeu : le sens du vent reste le vrai et suit ses évolutions, seule la force est réglée, de 5 à 25 nd au curseur en navigation libre et en balade (12 nd au départ), par les trois crans habituels en régate pour garder les records. Le mode actif est dit au menu, dans le message de départ et sur la jauge (« Vent réel » ou « Vent jeu »). Mesuré hors jeu à 5 et 25 nd : tous les bateaux naviguent ; à 25 nd le Topaz et l'Optimist peuvent dessaler si la voile n'est pas choquée.
+- `npm test` complet passé avant chacune des trois versions (26 à 45 min en local sur machine très chargée ; 7 à 9 min sur le déploiement), build passé. Contrôlé dans le navigateur sur ordinateur et à 375 px. Pas d'essai sur un vrai téléphone.
+- Non fait : rendu d'une mer de tempête (voir ci-dessus) ; direction du vent réglable à la main (écartée par l'utilisateur : le sens reste le vrai).
 - À faire : défauts signalés par l'utilisateur en jouant.
 
 ## 2.0.0 : critères proposés (à valider)
