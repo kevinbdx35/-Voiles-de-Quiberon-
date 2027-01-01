@@ -143,7 +143,7 @@ export class Game {
     this.course = free ? freeWaters(def) : buildCourse(def);
     const live = real && this.isLive ? real : null; // force, ciel et pluie réels en plus
     this.wind.set(def.windFrom, live?.knots ?? knotsOf(windLevel), live?.puff ?? def.puff);
-    this.waves.configure(def.windFrom * DEG, this.wind.strength, live?.chop ?? def.chop);
+    this.waves.configure(def.windFrom * DEG, this.wind.strength, live?.chop ?? def.chop, this.wind.gale);
     this.buoys.forEach((b) => b.dispose());
     this.buoys = this.course.buoys.map((info) => {
       const b = new Buoy(info);
@@ -594,7 +594,7 @@ export class Game {
       const { def } = this.course;
       this.wind.set(def.windFrom, knotsOf(this.gameForce(this.menu.current !== 'courses')), def.puff);
       this.wind.blockers = [this.player.state];
-      this.waves.configure(this.wind.baseDir, this.wind.strength, def.chop);
+      this.waves.configure(this.wind.baseDir, this.wind.strength, def.chop, this.wind.gale);
     }
   }
 

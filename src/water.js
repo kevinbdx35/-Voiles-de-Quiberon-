@@ -220,10 +220,12 @@ export class Water {
           if (r.x > chance) return vec2(0.0);
           float life = fract(turn);
           vec2 o = q - (id + 0.5) * size - (r.yz - 0.5) * vec2(2.6, 2.4);
-          float wide = 0.7 + 1.7 * r.y * r.z + 0.5 * life;
+          // Coup de vent (chance > 0,5) : crêtes plus larges, écume étirée sous le vent.
+          float blown = clamp((chance - 0.5) / 0.4, 0.0, 1.0);
+          float wide = (0.7 + 1.7 * r.y * r.z + 0.5 * life) * (1.0 + 0.8 * blown);
           float u = o.x / wide;
           o.y += u * u * 0.5 + sin(o.x * 2.3 + h * 9.0) * 0.16; // crête cintrée, irrégulière
-          float tail = 0.35 + 3.0 * life;
+          float tail = (0.35 + 3.0 * life) * (1.0 + 1.5 * blown);
           float body = o.y > 0.0 ? smoothstep(0.3, 0.0, o.y) : smoothstep(-tail, 0.0, o.y);
           return vec2(body * smoothstep(1.0, 0.45, abs(u)) * smoothstep(0.0, 0.08, life) * pow(1.0 - life, 1.3), life);
         }
@@ -335,7 +337,9 @@ export class Water {
           foam *= smoothstep(0.02, 0.2, wake.r) * (0.4 + 0.6 * smoothstep(0.15, 0.7, wake.r));
           foam = max(foam, smoothstep(0.75, 1.0, wake.r) * 0.85 * (0.6 + 0.4 * web));
           // Premiers moutons vers 10 noeuds, plus nombreux dans les risées. Au loin, la mer blanchit à peine.
-          float chance = clamp((uStrength - 0.24) * 0.42 + gust * 0.16 * smoothstep(0.2, 0.5, uStrength), 0.0, 0.5);
+          // Au-delà de 20 nd (uStrength > 1), la mer blanchit franchement : jusqu'à neuf cases sur dix à 45 nd.
+          float gale = max(uStrength - 1.0, 0.0);
+          float chance = clamp((uStrength - 0.24) * 0.42 + gale * 0.3 + gust * 0.16 * smoothstep(0.2, 0.5, uStrength), 0.0, 0.5 + 0.4 * gale);
           if (chance > 0.0 && dist < 420.0) {
             vec2 cap = whitecap(p, chance);
             float torn = smoothstep(0.22 + cap.y * 0.45, 0.62 + cap.y * 0.4, web + cap.x * 0.3);
@@ -410,7 +414,8 @@ export class Water {
     this.uniforms.uTime.value = this.waves.time;
     this.uniforms.uGustShift.value.set(wind.shiftX, wind.shiftZ);
     this.uniforms.uGustDir.value.set(-Math.sin(wind.baseDir), Math.cos(wind.baseDir));
-    this.uniforms.uStrength.value = wind.strength;
+    // Au-delà de 20 nd, le coup de vent froisse et blanchit la mer davantage.
+    this.uniforms.uStrength.value = wind.strength + wind.gale;
     this.uniforms.uPuff.value = wind.puff;
     this.uniforms.uCenter.value.set(
       Math.round(camera.position.x / cell) * cell,

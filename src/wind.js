@@ -170,4 +170,12 @@ export class Wind {
   get strength() {
     return clamp((this.speed / KNOT - 4) / 16, 0, 1);
   }
+
+  /**
+   * Coup de vent : 0 jusqu'à 20 nd, 1 à 45 nd. S'ajoute à `strength` pour la mer seulement
+   * (houle, moutons), si bien que rien ne change en dessous de 20 nd.
+   */
+  get gale() {
+    return clamp((this.speed / KNOT - 20) / 25, 0, 1);
+  }
 }

@@ -22,9 +22,9 @@ export class Waves {
     this.configure(0, 0.5);
   }
 
-  /** Oriente et dimensionne la houle selon le vent (strength 0..1) et l'abri (chop). */
-  configure(windFrom, strength, chop = 1) {
-    const scale = (0.55 + strength * 1.05) * chop;
+  /** Oriente et dimensionne la houle selon le vent (strength 0..1, gale 0..1 au-delà de 20 nd) et l'abri (chop). */
+  configure(windFrom, strength, chop = 1, gale = 0) {
+    const scale = (0.55 + strength * 1.05 + gale * 1.2) * chop;
     SPEC.forEach(([spread, length, amp, phase], i) => {
       const to = windFrom + Math.PI + spread;
       const k = TAU / length;

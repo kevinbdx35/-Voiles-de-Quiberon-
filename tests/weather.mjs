@@ -57,6 +57,13 @@ for (let i = 0, last = wind.baseDir; i < 60 * 180; i++) {
   last = wind.baseDir;
 }
 assert.ok(Math.abs(Math.sin(wind.baseDir - (20 * Math.PI) / 180)) < 0.01 && Math.abs(wind.baseSpeed / KNOT - 15) < 0.1);
+// Mer de coup de vent : rien ne change jusqu'à 20 nd, la houle grossit au-delà.
+const { Waves } = await import('../src/waves.js');
+const swell = (knots) => { const w = new Wind(270, knots, 1); const s = new Waves(); s.configure(w.baseDir, w.strength, 1, w.gale); return { gale: w.gale, amp: s.k[0].a }; };
+assert.ok(swell(8).gale === 0 && swell(16.5).gale === 0 && swell(20).gale === 0);
+const flat = new Waves(); flat.configure(new Wind(270, 20, 1).baseDir, 1, 1);
+assert.equal(swell(20).amp, flat.k[0].a, 'houle inchangée à 20 nd');
+assert.ok(swell(29.3).amp > swell(20).amp * 1.15 && swell(45).amp > swell(29.3).amp && swell(60).amp === swell(45).amp);
 console.log('Météo réelle : ok');
 
 // Pluie, grains et brume.
