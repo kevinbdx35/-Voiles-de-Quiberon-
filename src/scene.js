@@ -14,6 +14,9 @@ import { coachBoat, committeeBoat, cruiser } from './places/boats.js';
 import { makeRng, lerp, smoothstep, DEG, clamp } from './util.js';
 
 const PIXEL_BUDGET = { low: 0.8e6, medium: 1.5e6, high: 3.2e6 };
+// Halo lumineux, en qualité haute seulement : seul ce qui dépasse nettement le blanc rayonne (éclats du soleil sur
+// l'eau, feux de nuit), pas les voiles ni l'écume en plein soleil.
+const BLOOM = { strength: 0.3, radius: 0.55, threshold: 2.2 };
 
 export class World {
   constructor(canvas, waves, quality) {
@@ -64,6 +67,45 @@ export class World {
     this.renderScale = 1;
     this.frame = { time: 0, count: 0, cooldown: 0 };
     this.applyQuality();
+    this.applyBloom();
+  }
+
+  /**
+   * Monte ou démonte la chaîne du halo selon la qualité. Ses modules ne se chargent qu'en qualité haute.
+   * Le rendu passe alors par un tampon en demi-flottants, anticrénelé, et le ton final s'applique en sortie.
+   */
+  async applyBloom() {
+    const wanted = this.quality === 'high';
+    if (wanted === !!this.composer || this.bloomLoading) return;
+    if (!wanted) {
+      this.composer.passes.forEach((p) => p.dispose?.());
+      this.composer.dispose();
+      this.composer.target.dispose();
+      this.composer = null;
+      return;
+    }
+    this.bloomLoading = true;
+    try {
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+        import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'),
+      ]);
+      if (this.quality !== 'high') return;
+      const r = this.renderer;
+      const size = r.getDrawingBufferSize(new THREE.Vector2());
+      const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+      const composer = new EffectComposer(r, target);
+      composer.target = target;
+      composer.addPass(new RenderPass(this.scene, this.camera));
+      composer.addPass(new UnrealBloomPass(size.clone(), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+      composer.addPass(new OutputPass());
+      this.composer = composer;
+      this.resize(this.width, this.height);
+    } catch {
+      // Modules injoignables : le jeu continue sans halo.
+    } finally {
+      this.bloomLoading = false;
+    }
   }
 
   applyQuality() {
@@ -82,6 +124,7 @@ export class World {
     if (q === this.quality) return;
     this.quality = q;
     this.applyQuality();
+    this.applyBloom();
     this.water.setQuality(q);
     this.fleet?.build(q);
     this.rain.quality = q;
@@ -233,6 +276,10 @@ export class World {
     const cap = Math.sqrt(PIXEL_BUDGET[this.quality] / (w * h));
     this.renderer.setPixelRatio(Math.max(0.4, Math.min(dpr, cap) * this.renderScale));
     this.renderer.setSize(w, h, false);
+    if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(w, h);
+    }
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -297,7 +344,8 @@ export class World {
     // Un reflet sur deux images suffit : la matrice de projection reste celle du reflet.
     this.tick = (this.tick || 0) + 1;
     if (this.quality === 'high' || this.tick % 2) this.water.renderReflection(r, this.scene, this.camera, [this.sky.mesh, this.spray.points, this.rain.mesh, ...this.farDetail, ...this.hiddenInMirror]);
-    r.render(this.scene, this.camera);
+    if (this.composer) this.composer.render(dt);
+    else r.render(this.scene, this.camera);
   }
 
   hiddenInMirror = [];
