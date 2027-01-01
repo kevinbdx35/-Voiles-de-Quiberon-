@@ -218,6 +218,21 @@ Derniers défauts, cohérence visuelle, ergonomie, interactions entre fonctions,
 9. Jeu essayé sur Chrome, Firefox et Safari, dont un iPhone. Ce qui n'a pas pu l'être est indiqué.
 10. Aucune régression connue ouverte dans la liste ci-dessous.
 
+### État des critères au 1er janvier 2027, avant la 2.0.0
+
+L'utilisateur a dit avoir essayé le jeu (« c'est ok ») et a demandé la publication. Critères non modifiés.
+
+1. Tenu sur une régate et deux balades jouées jusqu'au compte rendu par un pilote automatique, temps accéléré, dans Chromium.
+2. Tenu par `npm test` (toutes les régates et toutes les balades, chaque bateau) ; trois parcours rejoués dans le navigateur.
+3. `npm test` et build passent ; 7 à 9 min sur les cinq déploiements du jour : sous 10 minutes, sans marge.
+4. Tenu à la dernière mesure (850 487 triangles au pire, 1.20.1) ; non remesuré depuis.
+5. Pas de chiffre : l'utilisateur a essayé sur son téléphone et juge le jeu bon ; aucun seuil fixé.
+6. Tenu (mesuré en 1.22.0).
+7. Tenu sur ordinateur (1.22.0) ; pas sur téléphone.
+8. Tenu (1.16.0, recontrôlé en 1.22.0 et pour les écrans de départ en 1.22.4).
+9. Chromium : tout le long. Firefox (version de test, ordinateur et 375 px) : accueil, « Naviguer », départ en mer, rendu correct, aucune erreur. Safari et iPhone : non essayés par l'assistant.
+10. Aucune régression connue.
+
 ## Problèmes connus
 
 
